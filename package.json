@@ -1,0 +1,12 @@
+{
+  "name": "supertrader-crm",
+  "version": "1.0.0",
+  "description": "슈퍼트레이더 영업 CRM",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
