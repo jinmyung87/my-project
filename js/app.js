@@ -1,6 +1,6 @@
 /* =========================================
    슈퍼트레이더 영업 CRM - 메인 앱
-   Table API 기반 데이터 관리
+   localStorage 기반 데이터 관리
    ========================================= */
 
 // ==================== 상수 ====================
@@ -112,33 +112,43 @@ document.getElementById("api-modal-overlay").addEventListener("click", e => {
   if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden");
 });
 
-// ==================== Table API ====================
-async function apiGet(table, params = {}) {
-  const qs = new URLSearchParams({ limit: 500, ...params }).toString();
-  const res = await fetch(`tables/${table}?${qs}`);
-  if (!res.ok) throw new Error("GET " + table + " 실패");
-  return res.json();
+// ==================== localStorage DB ====================
+function lsKey(table) { return "crm_" + table; }
+
+function lsGet(table) {
+  try { return JSON.parse(localStorage.getItem(lsKey(table)) || "[]"); }
+  catch { return []; }
 }
+
+function lsSave(table, rows) {
+  localStorage.setItem(lsKey(table), JSON.stringify(rows));
+}
+
+async function apiGet(table) {
+  const rows = lsGet(table);
+  return { data: rows, total: rows.length };
+}
+
 async function apiCreate(table, data) {
-  const res = await fetch(`tables/${table}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  });
-  if (!res.ok) throw new Error("POST " + table + " 실패");
-  return res.json();
+  const rows = lsGet(table);
+  const newRow = { ...data, id: genId() };
+  rows.push(newRow);
+  lsSave(table, rows);
+  return newRow;
 }
+
 async function apiUpdate(table, recordId, data) {
-  const res = await fetch(`tables/${table}/${recordId}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  });
-  if (!res.ok) throw new Error("PUT " + table + " 실패");
-  return res.json();
+  const rows = lsGet(table);
+  const idx = rows.findIndex(r => r.id === recordId);
+  if (idx === -1) throw new Error("Not found");
+  rows[idx] = { ...data, id: recordId };
+  lsSave(table, rows);
+  return rows[idx];
 }
+
 async function apiDelete(table, recordId) {
-  await fetch(`tables/${table}/${recordId}`, { method: "DELETE" });
+  const rows = lsGet(table).filter(r => r.id !== recordId);
+  lsSave(table, rows);
 }
 
 // ==================== 데이터 로드 ====================
