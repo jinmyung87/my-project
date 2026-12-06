@@ -87,10 +87,13 @@ export function fmtKoUnit(n: number | null | undefined, digits = 1): string {
   if (!isNum(n)) return "-";
   const sign = n < 0 ? "-" : "";
   const abs = Math.abs(n);
-  if (abs >= 1e16) return `${sign}${trimZeros(fmtNum(abs / 1e16, digits))}경`;
-  if (abs >= 1e12) return `${sign}${trimZeros(fmtNum(abs / 1e12, digits))}조`;
-  if (abs >= 1e8) return `${sign}${fmtNum(Math.round(abs / 1e8))}억`;
-  if (abs >= 1e4) return `${sign}${fmtNum(Math.round(abs / 1e4))}만`;
+  const p = 10 ** digits;
+  // Pick the unit AFTER rounding, so a value that rounds up to 10,000 of one unit moves to the next
+  // (99,995,000 → "1억" not "10,000만"; 999,950,000,000 → "1조"; 9.99996e15 → "1경").
+  if (Math.round((abs / 1e12) * p) / p >= 1e4) return `${sign}${trimZeros(fmtNum(abs / 1e16, digits))}경`;
+  if (Math.round(abs / 1e8) >= 1e4) return `${sign}${trimZeros(fmtNum(abs / 1e12, digits))}조`;
+  if (Math.round(abs / 1e4) >= 1e4) return `${sign}${fmtNum(Math.round(abs / 1e8))}억`;
+  if (Math.round(abs) >= 1e4) return `${sign}${fmtNum(Math.round(abs / 1e4))}만`;
   return `${sign}${fmtNum(abs)}`;
 }
 

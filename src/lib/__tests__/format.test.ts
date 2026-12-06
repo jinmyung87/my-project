@@ -53,9 +53,14 @@ describe("fmtKoUnit (조/억/만)", () => {
     expect(fmtKoUnit(null)).toBe("-");
   });
 
-  // Known quirk in format.ts (reported, not fixed here): rounding happens after the unit is chosen,
-  // so 99,995,000 renders as "10,000만" instead of "1억" (same for 9,999.5억 → "10,000억", 조 → 경).
-  it.todo("carries rounding into the next unit: 99,995,000 → '1억', 999,950,000,000 → '1조'");
+  it("carries rounding into the next unit", () => {
+    expect(fmtKoUnit(99_995_000)).toBe("1억");
+    expect(fmtKoUnit(99_994_999)).toBe("9,999만");
+    expect(fmtKoUnit(999_950_000_000)).toBe("1조");
+    expect(fmtKoUnit(9.99996e15)).toBe("1경");
+    expect(fmtKoUnit(9_999.6)).toBe("1만");
+    expect(fmtKoUnit(-99_995_000)).toBe("-1억");
+  });
 
   it("composes into KRW/USD unit helpers", () => {
     expect(fmtKrwUnit(1.2345e15)).toBe("1,234.5조원");
