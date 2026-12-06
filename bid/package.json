@@ -1,0 +1,13 @@
+{
+  "name": "bid-alert",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "db:local": "wrangler d1 execute bid-alert --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute bid-alert --remote --file=schema.sql",
+    "deploy": "wrangler deploy",
+    "test": "node test/e2e.mjs"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

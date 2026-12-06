@@ -1,0 +1,31 @@
+name = "bid-alert"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# 매시 7분 공고 수집, 매일 22:00 UTC(= 한국 07:00) 수집 후 이메일 발송
+[triggers]
+crons = ["7 * * * *", "0 22 * * *"]
+
+# `npx wrangler d1 create bid-alert` 로 만든 database_id 를 넣는다
+[[d1_databases]]
+binding = "DB"
+database_name = "bid-alert"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+SITE_URL = ""                # 예: https://ipchal.kr  (이메일 속 링크에 사용, 꼭 입력)
+PRICE = "9900"               # 30일 이용권 가격(원)
+PAY_DAYS = "30"
+TRIAL_DAYS = "7"
+MAIL_FROM = "입찰알리미 <alert@YOUR-DOMAIN>"   # Resend 에서 인증한 도메인 주소
+# 상호|대표|사업자등록번호|통신판매업신고번호|이메일|전화|주소  (하단 표시·PG 심사용)
+BIZ_INFO = "(상호)|(대표자)|000-00-00000|제0000-서울00-0000호|contact@example.com|010-0000-0000|(주소)"
+ADSENSE_CLIENT = ""          # 애드센스 승인 후 ca-pub-…
+ADSENSE_SLOT = ""
+G2B_MOCK = "0"
+EMAIL_MOCK = "0"
+PAYAPP_MOCK = "0"
+# 비밀값 (npx wrangler secret put 이름):
+#   G2B_SERVICE_KEY   공공데이터포털 '조달청_나라장터 입찰공고정보서비스' 인증키
+#   RESEND_API_KEY    resend.com API 키 (월 3,000통 무료)
+#   PAYAPP_USERID / PAYAPP_LINKKEY / PAYAPP_LINKVAL
