@@ -2,6 +2,7 @@
 // 명세: 조달청_OpenAPI참고자료_나라장터_입찰공고정보서비스_1.3 (2026-11-10)
 //  - 조회기간 최대 7일, 개발계정 일 1,000회, numOfRows 최대 999
 import { mockFetch } from "./mock.js";
+import { kstNowStr } from "./util.js";
 
 const BASE = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02";
 export const KINDS = {
@@ -19,9 +20,7 @@ export function kstStamp(date) {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}`;
 }
-// API의 "YYYY-MM-DD HH:MM:SS"(KST) → 비교 가능한 문자열 그대로 사용
-export const kstNowStr = (date = new Date()) =>
-  new Date(date.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
+export { kstNowStr };
 
 function itemsOf(json) {
   const body = json?.response?.body;

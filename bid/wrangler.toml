@@ -22,6 +22,8 @@ MAIL_FROM = "입찰알리미 <alert@YOUR-DOMAIN>"   # Resend 에서 인증한 �
 BIZ_INFO = "(상호)|(대표자)|000-00-00000|제0000-서울00-0000호|contact@example.com|010-0000-0000|(주소)"
 ADSENSE_CLIENT = ""          # 애드센스 승인 후 ca-pub-…
 ADSENSE_SLOT = ""
+NAVER_VERIFY = ""            # 네이버 서치어드바이저 소유확인 메타태그의 content 값
+GOOGLE_VERIFY = ""           # 구글 서치콘솔 소유확인 메타태그의 content 값
 G2B_MOCK = "0"
 EMAIL_MOCK = "0"
 PAYAPP_MOCK = "0"
@@ -29,3 +31,4 @@ PAYAPP_MOCK = "0"
 #   G2B_SERVICE_KEY   공공데이터포털 '조달청_나라장터 입찰공고정보서비스' 인증키
 #   RESEND_API_KEY    resend.com API 키 (월 3,000통 무료)
 #   PAYAPP_USERID / PAYAPP_LINKKEY / PAYAPP_LINKVAL
+#   TRIAL_SALT        (선택) 무료 체험 중복 확인용 임의 문자열. 없으면 PAYAPP_LINKVAL 을 사용

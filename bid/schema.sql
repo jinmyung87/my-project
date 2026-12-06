@@ -65,3 +65,17 @@ CREATE TABLE IF NOT EXISTS outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_email TEXT, subject TEXT, html TEXT, status TEXT, created_at TEXT
 );
+
+-- 무료 체험 사용 기록. 이메일 원문이 아니라 비밀값을 섞은 해시만 보관한다 (수신 중단 후에도 중복 체험 방지)
+CREATE TABLE IF NOT EXISTS trials (email_hash TEXT PRIMARY KEY, used_at TEXT NOT NULL);
+
+CREATE INDEX IF NOT EXISTS idx_subs_email ON subs(email);
+CREATE INDEX IF NOT EXISTS idx_outbox_to ON outbox(to_email, created_at);
+CREATE INDEX IF NOT EXISTS idx_orders_sub ON orders(sub_id);
+CREATE INDEX IF NOT EXISTS idx_bids_category ON bids(category);
+
+-- 운영 감시: 오류 기록, 검색어 집계, 일일 성과 스냅샷 (매일 자동 점검이 읽는다)
+CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, level TEXT NOT NULL, area TEXT NOT NULL, msg TEXT);
+CREATE INDEX IF NOT EXISTS idx_logs_at ON logs(at);
+CREATE TABLE IF NOT EXISTS searches (day TEXT NOT NULL, q TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, hits INTEGER, PRIMARY KEY (day, q));
+CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, json TEXT NOT NULL, created_at TEXT NOT NULL);
