@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRO 인건비 관리 · 임금명세서 자동 발급 | 사장님 인건비 계산기</title>
+<meta name="description" content="직원 수 제한 없는 인건비 일괄 계산, 법정 기재사항을 담은 임금명세서 자동 발급(인쇄·PDF), 2027 인건비 자동계산 엑셀까지. 1년 이용권.">
+<link rel="canonical" href="/pro.html">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .hidden { display:none !important; }
+  main { max-width:1100px; }
+  #v-buy, #v-wait, #v-issued { max-width:720px; margin-left:auto; margin-right:auto; }
+  .emp-table { overflow-x:auto; }
+  .emp-table table { min-width:880px; font-size:.85rem; }
+  .emp-table th { background:var(--navy); color:#fff; padding:6px 4px; font-weight:600; }
+  .emp-table td { padding:4px 2px; text-align:center !important; }
+  .emp-table input, .emp-table select { padding:6px; font-size:.85rem; }
+  .emp-table select { width:auto; min-width:84px; }
+  .emp-table td[data-o] { white-space:nowrap; text-align:right !important; }
+  .row-actions button { font-size:.75rem; padding:5px 8px; margin:1px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .features li { margin-bottom:6px; }
+  .license-box { font-size:1.3rem; font-weight:800; letter-spacing:1px; background:#fff7d6; padding:12px; border-radius:8px; text-align:center; user-select:all; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .slip { background:#fff; border:1px solid #333; padding:22px; margin:16px 0; color:#000; }
+  .slip h3 { text-align:center; margin:0 0 12px; font-size:1.3rem; letter-spacing:6px; }
+  .slip table { border-collapse:collapse; width:100%; margin-bottom:10px; font-size:.85rem; }
+  .slip th, .slip td { border:1px solid #555; padding:5px 6px; }
+  .slip th { background:#eef1f5; width:32%; text-align:left; }
+  .slip td { text-align:right; }
+  .slip .meta td { text-align:left; }
+  @media print {
+    body { background:#fff; }
+    header, footer, main > *:not(#print-area), .no-print { display:none !important; }
+    #print-area { display:block !important; }
+    .slip { border:none; margin:0; page-break-after:always; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PRO 인건비 관리 · 임금명세서</h1>
+  <p>직원 무제한 · 임금명세서 자동 발급 · 엑셀 자동계산 파일</p>
+  <nav class="top"><a href="/">인건비 계산기</a><a href="/juhu.html">주휴수당 계산기</a><a href="/pro.html">PRO 임금명세서</a></nav>
+</header>
+<main>
+  <!-- 결제 진행 중 -->
+  <section id="v-wait" class="card hidden">
+    <h2>결제 확인 중…</h2>
+    <p id="wait-msg">결제 결과를 확인하고 있습니다. 잠시만 기다려 주세요.</p>
+  </section>
+
+  <!-- 발급 완료 -->
+  <section id="v-issued" class="card hidden">
+    <h2>✅ 결제 완료 · 이용권이 발급되었습니다</h2>
+    <p>아래 이용권 코드는 <strong>다른 기기에서 로그인할 때 필요</strong>합니다. 캡처하거나 메모해 두세요.</p>
+    <div class="license-box" id="issued-key"></div>
+    <div class="toolbar"><button class="btn navy" onclick="location.href='/pro.html'">PRO 시작하기</button></div>
+  </section>
+
+  <!-- 미구매 -->
+  <section id="v-buy" class="hidden">
+    <div class="card">
+      <span class="badge">1년 이용권</span>
+      <h2 style="margin-top:8px">사장님 PRO · <span class="price"></span></h2>
+      <ul class="features">
+        <li>✔ 직원 <strong>수 제한 없이</strong> 인건비 일괄 계산 (주휴·4대보험·3.3%·퇴직금)</li>
+        <li>✔ 법정 기재사항을 담은 <strong>임금명세서 자동 발급</strong> · 인쇄/PDF 저장</li>
+        <li>✔ 최저임금 미달 자동 경고</li>
+        <li>✔ <strong>2027 인건비 자동계산 엑셀</strong> 다운로드</li>
+        <li>✔ 입력한 직원 정보는 내 기기에만 저장 (서버로 전송하지 않음)</li>
+      </ul>
+      <p class="muted">2021년 11월부터 임금명세서 교부는 모든 사업장의 의무이며, 위반 시 과태료가 부과될 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <h2>결제하기</h2>
+      <label for="buy-phone">휴대폰 번호 (결제 확인용)</label>
+      <input id="buy-phone" type="tel" inputmode="numeric" placeholder="01012345678">
+      <p class="muted"><label style="display:inline;font-weight:400"><input type="checkbox" id="buy-agree" style="width:auto"> <a href="/terms.html" target="_blank">이용약관·환불정책·개인정보 수집</a>에 동의합니다.</label></p>
+      <button class="btn" id="buy-btn">카드/휴대폰으로 <span class="price"></span> 결제</button>
+      <p class="muted" id="buy-msg"></p>
+    </div>
+    <div class="card">
+      <h2>이미 구매하셨나요?</h2>
+      <label for="key-input">이용권 코드</label>
+      <input id="key-input" placeholder="PRO-XXXX-XXXX-XXXX">
+      <div class="toolbar"><button class="btn navy" id="key-btn">이용권 등록</button></div>
+      <p class="muted" id="key-msg"></p>
+    </div>
+  </section>
+
+  <!-- PRO 앱 -->
+  <section id="v-app" class="hidden">
+    <div class="card">
+      <h2>사업장 정보</h2>
+      <div class="grid">
+        <div><label for="biz">상호</label><input id="biz" placeholder="○○식당"></div>
+        <div><label for="month">귀속 연월</label><input id="month" type="month"></div>
+        <div><label for="payday">임금 지급일</label><input id="payday" type="date"></div>
+        <div><label for="five">상시근로자 5인 이상?</label><select id="five"><option value="0">아니오</option><option value="1">예 (가산수당 50%)</option></select></div>
+      </div>
+      <p class="muted">이용권: <span id="lic-info"></span> · <a href="#" id="logout">이 기기에서 로그아웃</a></p>
+    </div>
+    <div class="card">
+      <h2>직원 목록</h2>
+      <div class="emp-table">
+        <table>
+          <thead><tr><th>이름</th><th>생년월일</th><th>시급</th><th>주 소정<br>시간</th><th>월 야간</th><th>월 연장</th><th>월 휴일</th><th>보험</th><th>퇴직금<br>적립</th><th>세전 월급</th><th>실지급</th><th>사장님 부담</th><th></th></tr></thead>
+          <tbody id="emp-body"></tbody>
+        </table>
+      </div>
+      <div class="toolbar">
+        <button class="btn navy" id="add-emp">+ 직원 추가</button>
+        <button class="btn" id="print-all">전체 임금명세서 인쇄/PDF</button>
+        <button class="btn navy" id="dl-xlsx">엑셀 자동계산 파일 다운로드</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>이번 달 합계</h2>
+      <table>
+        <tr><td>직원 수</td><td id="s-count"></td></tr>
+        <tr><td>세전 급여 합계</td><td id="s-gross"></td></tr>
+        <tr><td>사업주 4대보험 합계</td><td id="s-emp"></td></tr>
+        <tr><td>퇴직금 적립 합계</td><td id="s-sev"></td></tr>
+        <tr class="big"><td>사장님 총 인건비</td><td id="s-total"></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <div class="ad-slot no-print">광고 영역</div>
+  <div id="print-area" class="hidden"></div>
+</main>
+<footer><span id="biz-footer"></span></footer>
+<script src="/config.js"></script>
+<script src="/calc.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { calc, won } = PayrollCalc;
+const LS_KEY = "pro_license", LS_DATA = "pro_data";
+const show = (v) => ["v-wait", "v-issued", "v-buy", "v-app"].forEach((id) => $(id).classList.toggle("hidden", id !== v));
+document.querySelectorAll(".price").forEach((el) => (el.textContent = won(SITE.proPrice)));
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  return res.json();
+}
+
+// ---------- 결제
+$("buy-btn").onclick = async () => {
+  const phone = $("buy-phone").value.replace(/\D/g, "");
+  if (!/^01\d{8,9}$/.test(phone)) return ($("buy-msg").textContent = "휴대폰 번호를 확인해 주세요.");
+  if (!$("buy-agree").checked) return ($("buy-msg").textContent = "약관에 동의해 주세요.");
+  $("buy-btn").disabled = true; $("buy-msg").textContent = "결제창을 여는 중…";
+  try {
+    const r = await api("/api/order", { phone });
+    if (!r.payurl) throw new Error(r.error || "결제 요청 실패");
+    location.href = r.payurl;
+  } catch (e) {
+    $("buy-msg").textContent = "오류: " + e.message; $("buy-btn").disabled = false;
+  }
+};
+
+async function waitForOrder(orderId) {
+  show("v-wait");
+  for (let i = 0; i < 45; i++) {
+    const r = await api("/api/order/" + encodeURIComponent(orderId)).catch(() => ({}));
+    if (r.status === "paid" && r.license) {
+      localStorage.setItem(LS_KEY, r.license);
+      $("issued-key").textContent = r.license;
+      return show("v-issued");
+    }
+    if (r.status === "canceled") break;
+    await new Promise((s) => setTimeout(s, 2000));
+  }
+  $("wait-msg").innerHTML = "결제 확인이 지연되고 있습니다. 결제를 완료하셨다면 잠시 후 이 페이지를 새로고침해 주세요.<br>주문번호: " + orderId +
+    '<br><a href="/pro.html">처음으로</a>';
+}
+
+// ---------- 이용권
+$("key-btn").onclick = async () => {
+  const key = $("key-input").value.trim().toUpperCase();
+  const r = await api("/api/license/verify", { key }).catch(() => ({}));
+  if (r.valid) { localStorage.setItem(LS_KEY, key); startApp(r); }
+  else $("key-msg").textContent = r.expired ? "이용 기간이 만료된 코드입니다." : "유효하지 않은 코드입니다.";
+};
+$("logout").onclick = (e) => { e.preventDefault(); localStorage.removeItem(LS_KEY); location.reload(); };
+
+// ---------- PRO 앱
+let state = JSON.parse(localStorage.getItem(LS_DATA) || "null") || {
+  biz: "", month: "", payday: "", five: "0",
+  emps: [{ name: "홍길동", birth: "", wage: 10700, hours: 20, night: 0, over: 0, holi: 0, ins: "33", severance: false }],
+};
+const save = () => localStorage.setItem(LS_DATA, JSON.stringify(state));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function renderRows() {
+  const body = $("emp-body");
+  body.innerHTML = "";
+  state.emps.forEach((e, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input data-k="name" value="${esc(e.name)}" style="width:80px"></td>
+      <td><input data-k="birth" value="${esc(e.birth)}" placeholder="900101" style="width:76px"></td>
+      <td><input data-k="wage" type="number" value="${esc(e.wage)}" style="width:78px"></td>
+      <td><input data-k="hours" type="number" value="${esc(e.hours)}" style="width:52px"></td>
+      <td><input data-k="night" type="number" value="${esc(e.night)}" style="width:52px"></td>
+      <td><input data-k="over" type="number" value="${esc(e.over)}" style="width:52px"></td>
+      <td><input data-k="holi" type="number" value="${esc(e.holi)}" style="width:52px"></td>
+      <td><select data-k="ins"><option value="4">4대보험</option><option value="33">3.3%</option><option value="0">없음</option></select></td>
+      <td><input data-k="severance" type="checkbox" ${e.severance ? "checked" : ""} style="width:auto"></td>
+      <td data-o="gross"></td><td data-o="net"></td><td data-o="total"></td>
+      <td class="row-actions"><button data-a="slip">명세서</button><button data-a="del">삭제</button></td>`;
+    tr.querySelector('[data-k="ins"]').value = e.ins;
+    tr.querySelectorAll("[data-k]").forEach((el) => el.addEventListener("input", () => {
+      e[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
+      save(); recalc();
+    }));
+    tr.querySelector('[data-a="del"]').onclick = () => { if (confirm(`${e.name || "직원"}을(를) 삭제할까요?`)) { state.emps.splice(i, 1); save(); renderRows(); } };
+    tr.querySelector('[data-a="slip"]').onclick = () => printSlips([e]);
+    body.appendChild(tr);
+  });
+  recalc();
+}
+
+function recalc() {
+  const opt = { five: state.five === "1" };
+  let g = 0, em = 0, sv = 0, t = 0;
+  [...$("emp-body").children].forEach((tr, i) => {
+    const r = calc(state.emps[i], opt);
+    tr.querySelector('[data-o="gross"]').textContent = won(r.gross);
+    tr.querySelector('[data-o="net"]').textContent = won(r.net);
+    tr.querySelector('[data-o="total"]').textContent = won(r.total);
+    tr.style.background = r.belowMin ? "#fde2e1" : "";
+    tr.title = r.belowMin ? "최저임금 미달" : "";
+    g += r.gross; em += r.employer; sv += r.severance; t += r.total;
+  });
+  $("s-count").textContent = state.emps.length + "명";
+  $("s-gross").textContent = won(g); $("s-emp").textContent = won(em);
+  $("s-sev").textContent = won(sv); $("s-total").textContent = won(t);
+}
+
+function slipHtml(e) {
+  const r = calc(e, { five: state.five === "1" });
+  const d = r.deductions, w = Number(e.wage) || 0;
+  const row = (k, v, how = "") => `<tr><th>${k}</th><td>${won(v)}</td><td style="text-align:left">${how}</td></tr>`;
+  const [y, m] = (state.month || "").split("-");
+  return `<div class="slip">
+    <h3>임 금 명 세 서</h3>
+    <table class="meta">
+      <tr><th>사업장</th><td>${esc(state.biz)}</td></tr>
+      <tr><th>귀속 연월</th><td>${y ? `${y}년 ${Number(m)}월` : ""}</td></tr>
+      <tr><th>임금 지급일</th><td>${esc(state.payday)}</td></tr>
+      <tr><th>성명</th><td>${esc(e.name)}</td></tr>
+      <tr><th>생년월일</th><td>${esc(e.birth)}</td></tr>
+    </table>
+    <table>
+      <tr><th>지급 항목</th><td>금액</td><td style="text-align:left">계산 방법</td></tr>
+      ${row("기본급", r.base, `${won(w)} × 주 ${e.hours}시간 × 4.345주 (월 약 ${r.monthHours}시간)`)}
+      ${row("주휴수당", r.juhu, Number(e.hours) >= 15 ? `${won(w)} × ${(Math.min(e.hours, 40) / 40 * 8).toFixed(1)}시간 × 4.345주` : "주 15시간 미만 해당 없음")}
+      ${r.extra ? row("연장·휴일 근로수당", r.extra, `${won(w)} × ${(+e.over || 0) + (+e.holi || 0)}시간`) : ""}
+      ${r.prem ? row("가산수당", r.prem, `${won(w)} × 50% × (야간 ${e.night || 0} + 연장 ${e.over || 0} + 휴일 ${e.holi || 0})시간`) : ""}
+      <tr><th>임금 총액</th><td><strong>${won(r.gross)}</strong></td><td></td></tr>
+    </table>
+    <table>
+      <tr><th>공제 항목</th><td>금액</td><td style="text-align:left">계산 방법</td></tr>
+      ${d.pension ? row("국민연금", d.pension, "기준소득월액 × 5%") : ""}
+      ${d.health ? row("건강보험", d.health, "보수월액 × 3.595%") : ""}
+      ${d.care ? row("장기요양보험", d.care, "보수월액 × 0.4724%") : ""}
+      ${d.employ ? row("고용보험", d.employ, "보수월액 × 0.9%") : ""}
+      ${d.incomeTax ? row("소득세", d.incomeTax, "지급액 × 3%") : ""}
+      ${d.localTax ? row("지방소득세", d.localTax, "소득세 × 10%") : ""}
+      <tr><th>공제 총액</th><td><strong>${won(r.deduct)}</strong></td><td></td></tr>
+      <tr><th>실지급액</th><td><strong>${won(r.net)}</strong></td><td style="text-align:left">${e.ins === "4" ? "근로소득세는 간이세액표에 따라 별도 공제" : ""}</td></tr>
+    </table>
+    <p style="font-size:.75rem">근로시간: 1주 소정 ${e.hours}시간 · 월 야간 ${e.night || 0}시간 · 월 연장 ${e.over || 0}시간 · 월 휴일 ${e.holi || 0}시간</p>
+  </div>`;
+}
+function printSlips(list) {
+  if (!state.biz || !state.payday) { alert("상호와 임금 지급일을 먼저 입력해 주세요."); return; }
+  $("print-area").innerHTML = list.map(slipHtml).join("");
+  window.print();
+}
+
+function startApp(lic) {
+  show("v-app");
+  $("lic-info").textContent = `${lic.key || localStorage.getItem(LS_KEY)} (${(lic.expiresAt || "").slice(0, 10)}까지)`;
+  ["biz", "month", "payday", "five"].forEach((k) => {
+    $(k).value = state[k] || "";
+    $(k).addEventListener("input", () => { state[k] = $(k).value; save(); recalc(); });
+  });
+  if (!state.five) $("five").value = "0";
+  $("add-emp").onclick = () => { state.emps.push({ name: "", birth: "", wage: 10700, hours: 15, night: 0, over: 0, holi: 0, ins: "4", severance: false }); save(); renderRows(); };
+  $("print-all").onclick = () => printSlips(state.emps);
+  $("dl-xlsx").onclick = () => { location.href = "/api/download?key=" + encodeURIComponent(localStorage.getItem(LS_KEY)); };
+  renderRows();
+}
+
+// ---------- 진입
+(async () => {
+  const orderId = new URLSearchParams(location.search).get("order");
+  if (orderId && !localStorage.getItem(LS_KEY)) return waitForOrder(orderId);
+  const key = localStorage.getItem(LS_KEY);
+  if (key) {
+    const r = await api("/api/license/verify", { key }).catch(() => ({}));
+    if (r.valid) return startApp(r);
+    localStorage.removeItem(LS_KEY);
+    if (r.expired) $("key-msg").textContent = "이용 기간이 만료되었습니다. 다시 구매해 주세요.";
+  }
+  show("v-buy");
+})();
+</script>
+</body>
+</html>

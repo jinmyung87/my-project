@@ -1,0 +1,28 @@
+name = "insa-calc"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# site/ 폴더(계산기·PRO 페이지)를 정적 파일로 같이 배포한다. /api/* 만 Worker 코드가 처리.
+[assets]
+directory = "../site"
+binding = "ASSETS"
+
+# 주문·이용권 저장소. `npx wrangler kv namespace create KV` 로 만든 id 를 넣는다.
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+PRICE = "9900"                         # 실제 결제 금액(원). site/config.js 의 proPrice 와 맞출 것
+GOODNAME = "사장님 인건비 PRO 1년 이용권"
+LICENSE_DAYS = "365"
+PAYAPP_MOCK = "0"                      # "1" 이면 PayApp 대신 가짜 결제창(로컬 테스트 전용)
+# 비밀값은 vars 가 아니라 secret 으로:
+#   npx wrangler secret put PAYAPP_USERID
+#   npx wrangler secret put PAYAPP_LINKKEY
+#   npx wrangler secret put PAYAPP_LINKVAL
+
+[[rules]]
+type = "Data"
+globs = ["**/*.xlsx"]
+fallthrough = true

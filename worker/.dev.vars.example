@@ -1,0 +1,5 @@
+# 로컬 테스트용 (cp .dev.vars.example .dev.vars). 실제 값은 wrangler secret put 으로 넣는다.
+PAYAPP_MOCK=1
+PAYAPP_USERID=testuser
+PAYAPP_LINKKEY=testkey
+PAYAPP_LINKVAL=testval

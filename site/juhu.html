@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 주휴수당 계산기 | 시급 10,700원 기준 주휴수당 자동 계산</title>
+<meta name="description" content="2027년 최저임금 10,700원 기준 주휴수당 계산기. 시급과 주 근무시간만 넣으면 주휴수당, 주급, 월 환산액을 바로 계산합니다. 주 15시간 미만 여부도 자동 판단합니다.">
+<link rel="canonical" href="/juhu.html">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>2027 주휴수당 계산기</h1>
+  <p>시급 · 주 근무시간만 넣으면 끝</p>
+  <nav class="top"><a href="/">인건비 계산기</a><a href="/juhu.html">주휴수당 계산기</a><a href="/pro.html">PRO 임금명세서</a></nav>
+</header>
+<main>
+  <section class="card">
+    <div class="grid">
+      <div><label for="wage">시급 (원)</label><input id="wage" type="number" inputmode="numeric" value="10700"></div>
+      <div><label for="hours">1주 소정 근로시간</label><input id="hours" type="number" inputmode="decimal" value="20"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>결과</h2>
+    <div id="warn" class="warn">⚠ 2027년 최저임금(10,700원)보다 낮습니다.</div>
+    <table>
+      <tr><td>주휴시간 (1주)</td><td id="jh"></td></tr>
+      <tr><td>주휴수당 (1주)</td><td id="jw"></td></tr>
+      <tr><td>주급 (근로 + 주휴)</td><td id="wk"></td></tr>
+      <tr class="sum"><td>주휴수당 (월 환산)</td><td id="jm"></td></tr>
+      <tr class="big"><td>월급 (근로 + 주휴)</td><td id="mm"></td></tr>
+    </table>
+    <p class="muted" id="note"></p>
+  </section>
+  <section class="card cta">
+    <span class="badge">PRO</span>
+    <p><strong>4대보험·퇴직금까지 직원 전체를 한 번에 계산하고 임금명세서를 발급하세요</strong></p>
+    <a class="btn" href="/pro.html">PRO 1년 이용권 <span class="price"></span> →</a>
+  </section>
+  <div class="ad-slot">광고 영역</div>
+  <section class="card">
+    <h2>주휴수당 계산 방법</h2>
+    <p>주휴수당 = (1주 소정근로시간 ÷ 40 × 8) × 시급 입니다. 주 40시간 이상 근무해도 주휴시간은 최대 8시간입니다.</p>
+    <p>1주 소정근로시간이 <strong>15시간 미만</strong>이면 주휴수당 지급 의무가 없습니다. 15시간 이상이면 약속한 근무일을 개근한 주에 지급해야 합니다.</p>
+    <p>월 환산은 1년 52.14주를 12개월로 나눈 4.345주를 곱해 계산합니다.</p>
+  </section>
+</main>
+<footer><span id="biz-footer"></span></footer>
+<script src="/config.js"></script>
+<script src="/calc.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const { RATES, won } = PayrollCalc;
+  function run() {
+    const w = Math.max(0, +$("wage").value || 0), h = Math.max(0, +$("hours").value || 0);
+    const jh = h >= 15 ? Math.min(h, 40) / 40 * 8 : 0;
+    $("jh").textContent = jh.toFixed(1) + "시간";
+    $("jw").textContent = won(jh * w);
+    $("wk").textContent = won((h + jh) * w);
+    $("jm").textContent = won(jh * w * RATES.weeks);
+    $("mm").textContent = won((h + jh) * w * RATES.weeks);
+    $("note").textContent = h < 15 ? "주 15시간 미만이라 주휴수당 지급 대상이 아닙니다." : "";
+    $("warn").style.display = w > 0 && w < RATES.minWage ? "block" : "none";
+  }
+  document.querySelectorAll("input").forEach((el) => el.addEventListener("input", run));
+  document.querySelectorAll(".price").forEach((el) => (el.textContent = won(SITE.proPrice)));
+  run();
+</script>
+</body>
+</html>
