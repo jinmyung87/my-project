@@ -10,10 +10,10 @@ crons = ["7 * * * *", "0 22 * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "bid-alert"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "b3fa9c97-2762-40c8-824b-3bb29ddc6e61"
 
 [vars]
-SITE_URL = ""                # 예: https://ipchal.kr  (이메일 속 링크에 사용, 꼭 입력)
+SITE_URL = "https://bid-alert.jinmyung87.workers.dev"                # 예: https://ipchal.kr  (이메일 속 링크에 사용, 꼭 입력)
 PRICE = "9900"               # 30일 이용권 가격(원)
 PAY_DAYS = "30"
 TRIAL_DAYS = "7"
