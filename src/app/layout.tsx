@@ -3,6 +3,9 @@ import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { Analytics } from "@/components/layout/Analytics";
+import { AdScripts } from "@/components/monetization/AdScripts";
+import { PremiumProvider } from "@/components/premium/PremiumProvider";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { ANALYTICS, SITE } from "@/lib/site";
 
@@ -31,15 +34,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">
-          본문 바로가기
-        </a>
-        <Header />
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:py-8">
-          {children}
-        </main>
-        <Footer />
+        <PremiumProvider>
+          <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">
+            본문 바로가기
+          </a>
+          <Header />
+          <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:py-8">
+            {children}
+          </main>
+          <Footer />
+          <AdScripts />
+        </PremiumProvider>
         <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <Analytics />
       </body>
     </html>
   );
