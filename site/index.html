@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 알바 인건비 계산기 | 최저임금 10,700원 주휴수당·4대보험 자동계산</title>
+<meta name="description" content="2027년 최저임금 시급 10,700원 기준 알바·직원 월급, 주휴수당, 4대보험(국민연금 10%·건강보험 7.19%), 3.3% 원천징수, 사장님 총 인건비를 1초 만에 계산하세요.">
+<meta property="og:title" content="2027 알바 인건비 계산기 (사장님용)">
+<meta property="og:description" content="시급·근무시간만 넣으면 주휴수당, 4대보험, 사장님 실제 부담액까지 자동 계산">
+<style>
+  :root { --navy:#1f3a5f; --accent:#c0392b; --bg:#f5f7fa; --line:#d9e0e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:#1d2733; line-height:1.55; }
+  header { background:var(--navy); color:#fff; padding:28px 16px 22px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:1.45rem; }
+  header p { margin:0; opacity:.85; font-size:.95rem; }
+  main { max-width:720px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  label { display:block; font-size:.85rem; font-weight:600; margin-bottom:4px; }
+  input, select { width:100%; padding:10px; font-size:1rem; border:1px solid var(--line); border-radius:8px; }
+  .hint { font-size:.78rem; color:#6b7785; margin-top:3px; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  td { padding:8px 4px; border-bottom:1px solid #eef1f5; }
+  td:last-child { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr.sum td { font-weight:700; border-top:2px solid var(--navy); }
+  tr.big td { font-size:1.15rem; font-weight:800; color:var(--accent); }
+  h2 { font-size:1.05rem; margin:0 0 12px; color:var(--navy); }
+  .warn { background:#fde2e1; color:var(--accent); padding:10px; border-radius:8px; font-weight:700; display:none; margin-bottom:12px; }
+  .cta { background:linear-gradient(135deg,#1f3a5f,#2e5c8a); color:#fff; text-align:center; }
+  .cta a { display:inline-block; margin-top:10px; background:#ffd75e; color:#1d2733; font-weight:800; padding:12px 22px; border-radius:999px; text-decoration:none; }
+  .ad-slot { min-height:90px; display:flex; align-items:center; justify-content:center; color:#9aa5b1; font-size:.8rem; border:1px dashed var(--line); border-radius:8px; margin-bottom:16px; }
+  details { margin-bottom:8px; }
+  summary { cursor:pointer; font-weight:600; }
+  footer { text-align:center; font-size:.78rem; color:#6b7785; padding:20px 16px 40px; }
+  @media (max-width:520px){ .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>2027 알바·직원 인건비 계산기</h1>
+  <p>최저임금 시급 10,700원 · 주휴수당 · 4대보험 · 사장님 총 부담액</p>
+</header>
+<main>
+  <section class="card">
+    <h2>입력</h2>
+    <div class="grid">
+      <div><label for="wage">시급 (원)</label><input id="wage" type="number" inputmode="numeric" value="10700" min="0" step="10"></div>
+      <div><label for="hours">1주 소정 근로시간</label><input id="hours" type="number" inputmode="decimal" value="20" min="0" max="68"><div class="hint">계약서상 매주 일하기로 한 시간</div></div>
+      <div><label for="night">월 야간 근로시간 (22~06시)</label><input id="night" type="number" inputmode="decimal" value="0" min="0"></div>
+      <div><label for="over">월 연장 근로시간</label><input id="over" type="number" inputmode="decimal" value="0" min="0"></div>
+      <div><label for="holi">월 휴일 근로시간</label><input id="holi" type="number" inputmode="decimal" value="0" min="0"></div>
+      <div><label for="five">상시근로자 5인 이상?</label><select id="five"><option value="0">아니오 (가산수당 없음)</option><option value="1">예 (연장·야간·휴일 50% 가산)</option></select></div>
+      <div><label for="ins">보험 처리</label><select id="ins"><option value="4">4대보험</option><option value="33">3.3% 사업소득</option><option value="0">없음</option></select></div>
+      <div><label for="sev">퇴직금 적립 (1년 이상 근무 예정)</label><select id="sev"><option value="0">적립 안 함</option><option value="1">월 급여의 1/12 적립</option></select></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>계산 결과 (월 기준)</h2>
+    <div id="warn" class="warn">⚠ 입력한 시급이 2027년 최저임금(10,700원)보다 낮습니다.</div>
+    <table>
+      <tr><td>기본급</td><td id="r_base"></td></tr>
+      <tr><td>주휴수당</td><td id="r_juhu"></td></tr>
+      <tr><td>연장·휴일 근로 기본분</td><td id="r_extra"></td></tr>
+      <tr><td>가산수당 (5인 이상)</td><td id="r_prem"></td></tr>
+      <tr class="sum"><td>월 총급여 (세전)</td><td id="r_gross"></td></tr>
+      <tr><td>근로자 공제 (4대보험 또는 3.3%)</td><td id="r_ded"></td></tr>
+      <tr class="sum"><td>직원 실수령액 (소득세 별도)</td><td id="r_net"></td></tr>
+      <tr><td>사업주 4대보험 부담</td><td id="r_emp"></td></tr>
+      <tr><td>퇴직금 월 적립</td><td id="r_sev"></td></tr>
+      <tr class="big"><td>사장님 월 총 인건비</td><td id="r_total"></td></tr>
+      <tr><td>연간 환산</td><td id="r_year"></td></tr>
+    </table>
+  </section>
+
+  <section class="card cta">
+    <strong>직원이 여러 명이라면?</strong>
+    <div>직원 30명까지 한 번에 · 2026 대비 인상액 비교 · 요율 직접 수정 가능</div>
+    <a id="buy" href="#" rel="nofollow">2027 인건비 자동계산 엑셀 받기 →</a>
+  </section>
+
+  <div class="ad-slot" id="ad1">광고 영역</div>
+
+  <section class="card">
+    <h2>자주 묻는 질문</h2>
+    <details><summary>2027년 최저임금은 얼마인가요?</summary><p>시간당 10,700원으로 2026년(10,320원)보다 380원(3.7%) 올랐습니다. 주 40시간 근무 시 월 환산액은 2,236,300원(209시간 기준)입니다. 2027년 1월 1일부터 모든 사업장에 적용됩니다.</p></details>
+    <details><summary>주휴수당은 언제 줘야 하나요?</summary><p>1주 소정근로시간이 15시간 이상이고 약속한 근무일을 개근하면 지급합니다. 주휴시간 = 주 소정근로시간 ÷ 40 × 8시간(최대 8시간)입니다.</p></details>
+    <details><summary>4대보험 요율은 어떻게 적용했나요?</summary><p>국민연금 10%(근로자·사업주 각 5%), 건강보험 7.19%(각 3.595%), 장기요양 소득 대비 0.9448%(2026년 값, 각 절반), 고용보험 근로자 0.9%·사업주 1.15%(150인 미만), 산재 0.8%(예시, 업종별 상이)를 적용했습니다. 월 60시간 미만 근로자는 제외됩니다.</p></details>
+    <details><summary>계산 결과를 그대로 믿어도 되나요?</summary><p>인건비 예측용 참고 자료입니다. 근로소득세, 업종별 산재요율, 연도 중 고시 변경은 반영되지 않을 수 있으니 정확한 신고는 노무사·세무사와 확인하세요.</p></details>
+  </section>
+</main>
+<footer>
+  본 계산기는 참고용이며 법률·세무 자문이 아닙니다. 월 환산 주수 365÷7÷12 기준.<br>
+  <span id="partners-note"></span>
+</footer>
+<script>
+  // 판매 링크와 제휴 문구는 여기서만 바꾸면 된다.
+  const CONFIG = {
+    buyUrl: "#",            // 크몽/스마트스토어 상품 URL로 교체
+    partnersNote: ""        // 쿠팡 파트너스 사용 시: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  };
+  const R = { min:10700, weeks:365/7/12, pension:0.10, pLo:400000, pHi:6370000,
+              health:0.0719, care:0.009448, empW:0.009, empE:0.0115, sanjae:0.008, tax33:0.03 };
+  const $ = id => document.getElementById(id);
+  const num = id => Math.max(0, parseFloat($(id).value) || 0);
+  const down10 = x => Math.floor(x / 10) * 10;
+  const won = x => Math.round(x).toLocaleString("ko-KR") + "원";
+
+  function calc() {
+    const w = num("wage"), h = num("hours"), night = num("night"), over = num("over"), holi = num("holi");
+    const five = $("five").value === "1", ins = $("ins").value, sev = $("sev").value === "1";
+    const base = Math.round(w * h * R.weeks);
+    const juhu = h >= 15 ? Math.round(w * Math.min(h, 40) / 40 * 8 * R.weeks) : 0;
+    const extra = Math.round(w * (over + holi));
+    const prem = five ? Math.round(w * 0.5 * (night + over + holi)) : 0;
+    const gross = base + juhu + extra + prem;
+    let ded = 0, emp = 0;
+    if (ins === "4" && h >= 15) {
+      const pen = down10(Math.min(Math.max(gross, R.pLo), R.pHi) * R.pension / 2);
+      const hea = down10(gross * R.health / 2), care = down10(gross * R.care / 2);
+      ded = pen + hea + care + down10(gross * R.empW);
+      emp = pen + hea + care + down10(gross * R.empE) + down10(gross * R.sanjae);
+    } else if (ins === "33") {
+      const t = down10(gross * R.tax33);
+      ded = t + down10(t * 0.1);
+    }
+    const sv = sev && h >= 15 ? Math.round(gross / 12) : 0;
+    const total = gross + emp + sv;
+    const set = (id, v) => $(id).textContent = won(v);
+    set("r_base", base); set("r_juhu", juhu); set("r_extra", extra); set("r_prem", prem);
+    set("r_gross", gross); set("r_ded", -ded); set("r_net", gross - ded);
+    set("r_emp", emp); set("r_sev", sv); set("r_total", total); set("r_year", total * 12);
+    $("warn").style.display = w > 0 && w < R.min ? "block" : "none";
+  }
+  document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", calc));
+  $("buy").href = CONFIG.buyUrl;
+  $("partners-note").textContent = CONFIG.partnersNote;
+  calc();
+</script>
+</body>
+</html>
