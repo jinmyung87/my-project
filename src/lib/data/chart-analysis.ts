@@ -71,6 +71,25 @@ export async function getChartAnalysis(id: string): Promise<ChartAnalysis | null
   }
 }
 
+/**
+ * The same analysis run on the series WITHOUT its last bar — i.e. what this page showed one daily bar earlier.
+ * Used for the honest "어제와 달라진 점" comparison (diffAnalyses in src/lib/analysis/chart/diff.ts). null when missing.
+ */
+export async function getPreviousChartAnalysis(id: string): Promise<ChartAnalysis | null> {
+  "use cache";
+  cacheLife("hours");
+  const meta = META.get(id);
+  if (!meta) return null;
+  try {
+    const points = await seriesOf(meta.id);
+    if (!points || points.length < 2) return null;
+    return analyzeChart(points.slice(0, -1), meta);
+  } catch (e) {
+    console.warn(`[chart-analysis] previous ${id}: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}
+
 /** Every asset that has data, in CHART_ASSETS order (for the hub / home). */
 export async function getAllChartAnalyses(): Promise<ChartAnalysis[]> {
   "use cache";

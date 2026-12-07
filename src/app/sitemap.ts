@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
+import { CHART_ASSETS, getAllChartAnalyses } from "@/lib/data/chart-analysis";
 import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/market";
 import { CURRENCIES, PRERENDER_COIN_IDS } from "@/lib/data/universe";
 import { absoluteUrl } from "@/lib/seo";
@@ -28,7 +29,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("hours");
 
-  const [fx, gold, crypto, stocks] = await Promise.all([safe(getFxData()), safe(getGoldData()), safe(getCryptoData()), safe(getStockData())]);
+  const [fx, gold, crypto, stocks, analyses] = await Promise.all([
+    safe(getFxData()),
+    safe(getGoldData()),
+    safe(getCryptoData()),
+    safe(getStockData()),
+    safe(getAllChartAnalyses()),
+  ]);
+  const analysisAt = new Map((analyses ?? []).map((a) => [a.meta.id, dateOf(a.asOf)]));
+  const analysisTimes = [...analysisAt.values()].filter((d): d is Date => Boolean(d)).map((d) => d.getTime());
+  const analysisHubAt = analysisTimes.length ? new Date(Math.max(...analysisTimes)) : undefined;
 
   const fxAt = dateOf(fx?.status.fetchedAt);
   const goldAt = dateOf(gold?.status.fetchedAt);
@@ -60,6 +70,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/market-cap", latest, "daily", 0.8),
     entry("/trending", latest, "hourly", 0.8),
     entry("/briefing", latest, "daily", 0.8),
+    entry("/analysis", analysisHubAt, "daily", 0.9),
+    ...CHART_ASSETS.map((m) => entry(`/analysis/${m.id}`, analysisAt.get(m.id), "daily", 0.8)),
     ...CURRENCIES.map((c) => entry(`/exchange/${c.slug}`, fxAt, "hourly", c.slug === "usd" || c.slug === "jpy" ? 0.8 : 0.7)),
     ...uniqueCoinIds.map((id, i) => entry(`/crypto/${id}`, cryptoAt, "hourly", i < 10 ? 0.7 : 0.5)),
     entry("/premium", legalAt, "monthly", 0.5),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import Link from "next/link";
 import { getCoinDetail, getCryptoData, getFxData, getLongHistory } from "@/lib/data/market";
 import { buildBitcoinContent, HALVING, range24hUsd } from "@/lib/analysis/content/crypto";
@@ -176,6 +177,8 @@ export default async function BitcoinPage() {
               </div>
             </div>
           </Section>
+
+          <ChartAnalysisEmbed id="bitcoin" />
 
           <Section id="signal" title="비트코인 추세 진단" subtitle="10년 달러 일봉 기준 · 예측이 아닌 현재 상태 요약">
             <SignalCard signal={signal} />

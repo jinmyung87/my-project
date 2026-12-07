@@ -6,6 +6,7 @@ import { DataStatusNote } from "@/components/market/DataStatusNote";
 import { Sparkline } from "@/components/market/Sparkline";
 import { AdSlot } from "@/components/monetization/AdSlot";
 import { AnalogsPanel } from "@/components/premium/AnalogsPanel";
+import { ChartAnalysisShow } from "@/components/analysis/ChartAnalysisShow";
 import { SubscribeBox } from "@/components/retention/SubscribeBox";
 import { WatchlistBar } from "@/components/retention/WatchlistBar";
 import { Badge } from "@/components/ui/Badge";
@@ -23,6 +24,11 @@ import { arrowOf, fmtKoUnit, fmtKrw, fmtKrwUnit, fmtKstDateTime, fmtKstDay, fmtN
 import { pageMetadata } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import type { DataStatus, MarketCapData, Point, TrendingData } from "@/lib/types";
+import { monthDay } from "@/lib/analysis/chart/engine";
+import { scoreText } from "@/lib/analysis/chart/page-content";
+import type { ChartAnalysis } from "@/lib/analysis/chart/contracts";
+import { getAllChartAnalyses } from "@/lib/data/chart-analysis";
+import { BiasChip } from "./analysis/_components/BiasPill";
 import { loadBriefing, type BriefingBundle } from "./briefing/_lib/load";
 
 const HOME_TITLE = `${SITE.name} — 금시세·환율·비트코인·주식 시세와 방향 분석`;
@@ -315,8 +321,10 @@ function hotTop5(t: TrendingData | null): HotRow[] {
   return [...coins.slice(0, nCoins), ...us.slice(0, nUs)].sort((a, b) => b.changePct - a.changePct);
 }
 
-function watchQuotes(b: BriefingBundle): Record<string, { price: string; changePct?: number }> {
+function watchQuotes(b: BriefingBundle, analyses: ChartAnalysis[]): Record<string, { price: string; changePct?: number }> {
   const q: Record<string, { price: string; changePct?: number }> = {};
+  // saved chart analyses (WatchButton id "analysis:<asset>") show today's structure label
+  for (const a of analyses) if (!a.insufficient) q[`analysis:${a.meta.id}`] = { price: `${a.bias.label} ${scoreText(a.bias.score)}` };
   if (b.gold) q.gold = { price: `${fmtKrw(b.gold.krwPerDon)}/돈`, changePct: b.gold.donChangePct };
   for (const r of b.fx?.rates ?? []) q[`fx:${r.def.slug}`] = { price: fmtFxRate(r.price), changePct: r.changePct };
   for (const c of b.crypto?.coins ?? []) q[`coin:${c.id}`] = { price: fmtKrw(c.upbitKrw ?? c.priceKrw), changePct: c.change24h };
@@ -355,7 +363,9 @@ function homeFaq(status: DataStatus[], asOf: number): FaqItem[] {
 /* ───────────────────────────── page ───────────────────────────── */
 
 export default async function Home() {
-  const [bundle, caps, trending] = await Promise.all([loadBriefing(), getMarketCapData(), getTrendingData()]);
+  const [bundle, caps, trending, analyses] = await Promise.all([loadBriefing(), getMarketCapData(), getTrendingData(), getAllChartAnalyses()]);
+  const btcAnalysis = analyses.find((a) => a.meta.id === "bitcoin");
+  const chipAnalyses = analyses.filter((a) => a.meta.id !== "bitcoin" && !a.insufficient).slice(0, 4);
   const { fx, gold, crypto, stocks, briefing } = bundle;
   const btc = findBtc(crypto);
   const idx = (key: string) => stocks?.indices.find((i) => i.key === key);
@@ -457,7 +467,7 @@ export default async function Home() {
       </header>
 
       <WatchlistBar
-        quotes={watchQuotes(bundle)}
+        quotes={watchQuotes(bundle, analyses)}
         suggestions={[
           { id: "fx:usd", label: "달러 환율", href: "/exchange/usd" },
           { id: "gold", label: "금시세", href: "/gold" },
@@ -475,6 +485,46 @@ export default async function Home() {
           </Link>
         </p>
       </div>
+
+      {btcAnalysis && (
+        <Section
+          id="chart-analysis"
+          title="오늘의 차트 분석"
+          subtitle={`지지선·저항선과 ICT 구조로 본 상승·하락 우위${btcAnalysis.asOf ? ` · ${monthDay(btcAnalysis.asOf)} 일봉 기준` : ""}`}
+          action={
+            <Link href="/analysis" className="link inline-flex min-h-11 items-center font-semibold">
+              전체 보기
+            </Link>
+          }
+        >
+          <div className="grid gap-4 lg:grid-cols-3">
+            <ChartAnalysisShow
+              analysis={btcAnalysis}
+              compact
+              className="lg:col-span-2"
+              footer={
+                <Link href="/analysis/bitcoin" className="link inline-flex min-h-11 items-center text-sm font-semibold">
+                  비트코인 지지선·저항선 전체 분석 보기 →
+                </Link>
+              }
+            />
+            <div className="space-y-2">
+              <p className="px-1 text-sm font-semibold text-ink">다른 자산의 오늘 구조</p>
+              <ul className="space-y-2">
+                {chipAnalyses.map((a) => (
+                  <li key={a.meta.id}>
+                    <BiasChip analysis={a} />
+                  </li>
+                ))}
+              </ul>
+              <Link href="/analysis" className="link inline-flex min-h-11 items-center px-1 text-sm font-semibold">
+                9개 자산 차트 분석 모두 보기 →
+              </Link>
+              <p className="px-1 text-xs leading-5 text-muted">일봉 종가로 계산한 구조 진단이며 매매 권유가 아닙니다. 매일 새 일봉이 확정되면 다시 그립니다.</p>
+            </div>
+          </div>
+        </Section>
+      )}
 
       <AdSlot slot="top" />
 

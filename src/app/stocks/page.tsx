@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import Link from "next/link";
 import { getLongHistory, getStockData } from "@/lib/data/market";
 import { buildIndexProfile, buildStocksContent, indexByKey, seriesWithQuote, vixRegime } from "@/lib/analysis/content/stocks";
@@ -156,6 +157,8 @@ export default async function StocksPage() {
               )}
             </div>
           </Section>
+
+          <ChartAnalysisEmbed id="kospi" />
 
           <Section id="signal" title="지수 추세 진단" subtitle="현재까지의 흐름을 규칙으로 요약한 진단이며 예측이나 투자 권유가 아닙니다.">
             <div className="grid gap-4 md:grid-cols-2">

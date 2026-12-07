@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import { getFxData } from "@/lib/data/market";
 import { fmtNum, fmtPct, isNum, toneOf } from "@/lib/format";
 import type { Quote } from "@/lib/types";
@@ -139,6 +140,8 @@ export default async function ExchangePage() {
               />
             </div>
           </Section>
+
+          <ChartAnalysisEmbed id="usdkrw" />
 
           <Section id="timing" title="환전 타이밍 미터" subtitle="오늘 환율이 최근 1년 범위에서 어디쯤인지 (위치 설명, 권유 아님)">
             <div className="space-y-3">

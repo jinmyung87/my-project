@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCoinDetail, getCryptoData } from "@/lib/data/market";
@@ -215,6 +216,8 @@ export default async function CoinPage({ params }: PageProps<"/crypto/[id]">) {
               <p className="card text-sm text-muted">차트 데이터를 불러오지 못했습니다.</p>
             )}
           </Section>
+
+          {(id === "ethereum" || id === "ripple") && <ChartAnalysisEmbed id={id} />}
 
           {signal && (
             <Section id="signal" title={`${name} 추세 진단`} subtitle="업비트 원화 일봉 기준 · 예측이 아닌 현재 상태 요약">

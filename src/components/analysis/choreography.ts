@@ -775,21 +775,33 @@ export function declutterTags(marks: Mark[], plot: Geometry["plot"]): Mark[] {
     m.anchor === "middle" ? m.x - w / 2 : m.anchor === "end" ? m.x - w : m.x;
   // pills (verdict chip, price tag) never move; every other tag avoids them
   for (const m of marks) {
+    // swing / verdict dots are fixed too: a tag must not sit on top of a marker circle
+    if (m.kind === "dot") {
+      boxes.push({ x0: m.x - m.r - 1, x1: m.x + m.r + 1, y0: m.y - m.r - 1, y1: m.y + m.r + 1 });
+      continue;
+    }
     if (m.kind !== "tag" || !m.filled) continue;
     const size = m.size ?? 10;
     const w = textWidth(m.text, size);
     const x0 = left(m, w);
     boxes.push({ x0: x0 - 6, x1: x0 + w + 6, y0: m.y - size - 2, y1: m.y + 7 });
   }
-  return marks.map((m) => {
-    if (m.kind !== "tag" || m.filled) return m;
+  // Structure tags (BOS/CHoCH, zone, range, liquidity labels) are placed first; the many short swing labels
+  // (HH/HL/LH/LL) fill the remaining space and are dropped when they would collide — the dots stay.
+  const minor = (m: Mark) => m.kind === "tag" && !m.filled && /^(HH|HL|LH|LL|H|L)$/.test(m.text);
+  const order = marks.map((_, i) => i).sort((a, b) => Number(minor(marks[a])) - Number(minor(marks[b])) || a - b);
+  const out: (Mark | null)[] = marks.slice();
+  for (const i of order) {
+    const m = marks[i];
+    if (m.kind !== "tag" || m.filled) continue;
+    const isMinor = minor(m);
     const size = m.size ?? 10;
     const w = textWidth(m.text, size);
     const x0 = left(m, w);
     const line = size + 3;
     const hits = (dy: number) => boxes.some((b) => x0 < b.x1 && x0 + w > b.x0 && m.y + dy - size < b.y1 && m.y + dy + 3 > b.y0);
-    let best = 0;
-    for (const dy of [0, -line, line, -2 * line, 2 * line]) {
+    let best: number | null = null;
+    for (const dy of isMinor ? [0] : [0, -line, line, -2 * line, 2 * line]) {
       const y = m.y + dy;
       if (y - size < plot.top || y + 3 > plot.bottom + 2) continue;
       if (!hits(dy)) {
@@ -797,9 +809,15 @@ export function declutterTags(marks: Mark[], plot: Geometry["plot"]): Mark[] {
         break;
       }
     }
-    boxes.push({ x0: x0 - 2, x1: x0 + w + 2, y0: m.y + best - size - 1, y1: m.y + best + 4 });
-    return best ? { ...m, y: m.y + best } : m;
-  });
+    if (best === null && isMinor) {
+      out[i] = null;
+      continue;
+    }
+    const dy = best ?? 0;
+    boxes.push({ x0: x0 - 2, x1: x0 + w + 2, y0: m.y + dy - size - 1, y1: m.y + dy + 4 });
+    out[i] = dy ? { ...m, y: m.y + dy } : m;
+  }
+  return out.filter((m): m is Mark => m !== null);
 }
 
 /* ───────────────────────────── evaluation ───────────────────────────── */

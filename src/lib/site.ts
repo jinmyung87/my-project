@@ -35,6 +35,7 @@ export const NAV: NavItem[] = [
   { href: "/gold", label: "금시세", keyword: "금시세" },
   { href: "/exchange", label: "환율", keyword: "달러 환율" },
   { href: "/bitcoin", label: "비트코인", keyword: "비트코인 시세" },
+  { href: "/analysis", label: "차트분석", keyword: "차트 분석 지지선 저항선" },
   { href: "/crypto", label: "코인", keyword: "코인 시세" },
   { href: "/stocks", label: "주식", keyword: "주식 시세" },
   { href: "/market-cap", label: "시총순위", keyword: "시가총액 순위" },

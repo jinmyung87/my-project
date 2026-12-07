@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import Link from "next/link";
 import { getFxData, getGoldData, getLongHistory, getStockData } from "@/lib/data/market";
 import { DON_GRAMS, TROY_OZ_GRAMS } from "@/lib/data/universe";
@@ -168,6 +169,8 @@ export default async function GoldPage() {
               />
             </div>
           </Section>
+
+          <ChartAnalysisEmbed id="gold" />
 
           <Section id="trend" title="금값 추세 진단" subtitle="이동평균·모멘텀으로 본 현재 흐름 (예측·권유 아님)">
             <div className="space-y-3">
