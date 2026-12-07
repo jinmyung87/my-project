@@ -32,10 +32,11 @@ describe("GET /api/premium/analogs", () => {
   });
 
   it("400 for an unknown or missing asset", async () => {
-    for (const q of ["?asset=doge", "?asset=", ""]) {
+    // kospi/spx are rejected on purpose: no paid stock-index statistics before 유사투자자문업 신고.
+    for (const q of ["?asset=doge", "?asset=kospi", "?asset=spx", "?asset=", ""]) {
       const res = await GET(req(q, "st_premium=1"));
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalid_asset", allowed: ["btc", "gold", "usdkrw", "kospi", "spx"] });
+      expect(await res.json()).toMatchObject({ error: "invalid_asset", allowed: ["btc", "gold", "usdkrw"] });
     }
     expect(mocks.getLongHistory).not.toHaveBeenCalled();
   });
@@ -65,8 +66,8 @@ describe("GET /api/premium/analogs", () => {
   });
 
   it("uses trading-day wording for exchange-traded assets", async () => {
-    mocks.getLongHistory.mockResolvedValue(history("kospi", "코스피", 2500));
-    const body = await (await GET(req("?asset=kospi", "st_premium=1"))).json();
+    mocks.getLongHistory.mockResolvedValue(history("gold", "금", 2500));
+    const body = await (await GET(req("?asset=gold", "st_premium=1"))).json();
     expect(body.conditions.some((c: string) => c.startsWith("최근 20거래일 "))).toBe(true);
   });
 
