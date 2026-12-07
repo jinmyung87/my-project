@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: PageProps<"/crypto/[id]">): P
   if (isNum(c.kimchiPct)) bits.push(`김치프리미엄 ${fmtPct(c.kimchiPct)}`);
   bits.push(`시가총액 ${c.rank}위 ${fmtKrwUnit(c.marketCapUsd * crypto.usdkrw, 1)}`);
   const meta = pageMetadata({
-    title: `${c.nameKo} 시세 오늘 — ${c.symbol} 실시간 원화 가격·김프·전망 분석`,
+    title: `${c.nameKo} 시세 오늘 — ${c.symbol} 원화 가격·김프·전망 분석`,
     description: `${bits.join(", ")}. ${c.isStable ? "페그 이탈 폭과 국내 프리미엄" : "비트코인 대비 성과, 회전율, 추세 진단"}을 데이터로 정리했습니다.`,
     path,
     keywords: [`${c.nameKo} 시세`, `${c.nameKo} 가격`, `${c.nameKo} 전망`, `${c.symbol} 시세`, `${c.nameKo} 김프`, `${c.nameKo} 코인`, `${c.name} 시세`],

@@ -5,7 +5,7 @@ import { findBtc, fmtFxRate } from "@/lib/analysis/content/briefing";
 import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/market";
 import { fmtKrw, fmtNum } from "@/lib/format";
 import { SITE } from "@/lib/site";
-import { OG_CONTENT_TYPE, OG_SIZE, OG_FONT_FILE, OgBoard, ogFonts, type OgBoardRow } from "./briefing/_lib/og";
+import { OG_CONTENT_TYPE, OG_SIZE, OgBoard, ogFonts, type OgBoardRow } from "./briefing/_lib/og";
 
 /** Site-wide Open Graph image (also the default for every page: DEFAULT_OG_IMAGE in src/lib/seo.ts). */
 export const alt = `${SITE.name} — 오늘의 원/달러 환율, 금 1돈, 비트코인, 코스피 시세`;
@@ -13,7 +13,7 @@ export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 // Read once at module scope (not inside the handler) so the image stays prerenderable.
-const font = await readFile(join(process.cwd(), OG_FONT_FILE));
+const font = await readFile(join(process.cwd(), "src/assets/fonts/Pretendard-Bold.subset.woff"));
 
 export default async function Image() {
   const [fx, gold, crypto, stocks] = await Promise.all([getFxData(), getGoldData(), getCryptoData(), getStockData()]);

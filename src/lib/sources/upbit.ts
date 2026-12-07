@@ -90,6 +90,7 @@ interface RawCandle {
 export async function fetchUpbitDailyCandles(market: string, count = 200): Promise<Point[]> {
   const raw = await fetchJson<RawCandle[]>(
     `${BASE}/candles/days?market=${encodeURIComponent(market)}&count=${Math.min(200, count)}`,
+    { retries: 4 },
   );
   if (!Array.isArray(raw) || !raw.length) throw new Error(`upbit candles ${market}: empty`);
   return raw

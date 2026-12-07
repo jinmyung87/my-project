@@ -24,7 +24,7 @@ import { MoverTable, type MoverRow } from "./MoverTable";
 
 const PATH = "/trending";
 const H1 = "지금 뜨는 급등 코인·주식";
-const TITLE = "급등 코인·주식 TOP — 실시간 거래대금·검색 급상승 종목";
+const TITLE = "급등 코인·주식 TOP — 거래대금·검색 급상승 종목";
 const KEYWORDS = ["급등 코인", "급등주", "거래량 상위", "업비트 거래대금 순위", "인기 코인", "미국 급등주", "핫한 종목"];
 
 export async function generateMetadata(): Promise<Metadata> {

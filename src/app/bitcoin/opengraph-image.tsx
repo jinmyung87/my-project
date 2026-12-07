@@ -5,14 +5,14 @@ import { findBtc } from "@/lib/analysis/content/briefing";
 import { getCryptoData } from "@/lib/data/market";
 import { fmtNum, fmtPct, fmtUsd, isNum } from "@/lib/format";
 import { SITE } from "@/lib/site";
-import { OG_CONTENT_TYPE, OG_SIZE, OG_FONT_FILE, OgQuote, ogFonts, type OgChip } from "../briefing/_lib/og";
+import { OG_CONTENT_TYPE, OG_SIZE, OgQuote, ogFonts, type OgChip } from "../briefing/_lib/og";
 
 export const alt = `비트코인 시세 — 원화 가격, 24시간 등락, 김치프리미엄 | ${SITE.name}`;
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 // Read once at module scope (not inside the handler) so the image stays prerenderable.
-const font = await readFile(join(process.cwd(), OG_FONT_FILE));
+const font = await readFile(join(process.cwd(), "src/assets/fonts/Pretendard-Bold.subset.woff"));
 
 export default async function Image() {
   const crypto = await getCryptoData();

@@ -46,7 +46,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
 
   const coinIds = crypto?.coins.length ? crypto.coins.map((c) => c.id) : PRERENDER_COIN_IDS;
-  const uniqueCoinIds = Array.from(new Set(coinIds)).filter((id) => /^[a-z0-9-_.]+$/i.test(id));
+  const uniqueCoinIds = Array.from(new Set(coinIds))
+    // /crypto/bitcoin declares /bitcoin as its canonical, so it stays out of the sitemap.
+    .filter((id) => id !== "bitcoin" && /^[a-z0-9-_.]+$/i.test(id));
 
   return [
     entry("/", latest, "hourly", 1),

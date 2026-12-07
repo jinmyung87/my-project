@@ -33,7 +33,7 @@ import { ReturnCalculator } from "@/components/tools/ReturnCalculator";
 import { toKimchiCoins } from "@/components/tools/calc";
 import { FearGreedGauge } from "./FearGreedGauge";
 
-const TITLE = "비트코인 시세 오늘 — 실시간 원화·달러 가격, 김치프리미엄, 공포탐욕지수";
+const TITLE = "비트코인 시세 오늘 — 원화·달러 가격, 김치프리미엄, 공포탐욕지수";
 const KEYWORDS = ["비트코인 시세", "비트코인 가격", "비트코인 전망", "비트코인 김프", "김치프리미엄", "공포탐욕지수", "비트코인 반감기", "BTC 시세"];
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AnalogsPanel } from "@/components/premium/AnalogsPanel";
-import { DEMO_DAYS } from "@/components/premium/PremiumProvider";
 import { Badge } from "@/components/ui/Badge";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Callout } from "@/components/ui/Callout";
@@ -13,7 +12,7 @@ import { Toc } from "@/components/ui/Toc";
 import type { FaqItem } from "@/lib/analysis/contracts";
 import { fmtNum } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
-import { FREE_WATCHLIST_LIMIT, PLANS, SITE } from "@/lib/site";
+import { FREE_WATCHLIST_LIMIT, PLANS, SITE, DEMO_DAYS } from "@/lib/site";
 import { josa } from "../terms/_shared/legal";
 import { PricingPlans } from "./_components/PricingPlans";
 

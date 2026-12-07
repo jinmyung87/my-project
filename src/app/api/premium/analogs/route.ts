@@ -1,5 +1,5 @@
 /**
- * GET /api/premium/analogs?asset=btc|gold|usdkrw|kospi|spx — "과거 유사 국면" statistics (premium).
+ * GET /api/premium/analogs?asset=btc|gold|usdkrw — "과거 유사 국면" statistics (premium).
  *
  * Responses (JSON):
  *  200 AnalogResult + { status: DataStatus }   Cache-Control: private, max-age=300
@@ -22,12 +22,12 @@ import { getLongHistory } from "@/lib/data/market";
 import type { DataStatus, LongHistoryKey } from "@/lib/types";
 
 /** 365 for crypto (trades every day), 252 for exchange-traded assets and FX */
-const ASSETS: Record<LongHistoryKey, { periodsPerYear: number }> = {
+// Stock indices (kospi, spx) are deliberately NOT offered: nothing about stocks/ETFs/indices is sold
+// before 유사투자자문업 신고 (자본시장법 제101조).
+const ASSETS: Partial<Record<LongHistoryKey, { periodsPerYear: number }>> = {
   btc: { periodsPerYear: 365 },
   gold: { periodsPerYear: 252 },
   usdkrw: { periodsPerYear: 252 },
-  kospi: { periodsPerYear: 252 },
-  spx: { periodsPerYear: 252 },
 };
 
 const PREMIUM_COOKIE = "st_premium";
@@ -45,7 +45,7 @@ async function loadAnalogs(asset: LongHistoryKey): Promise<(AnalogResult & { sta
   const result = computeAnalogs(history.points, {
     asset,
     assetName: history.name,
-    periodsPerYear: ASSETS[asset].periodsPerYear,
+    periodsPerYear: ASSETS[asset]?.periodsPerYear ?? 252,
   });
   return result ? { ...result, status: history.status } : null;
 }

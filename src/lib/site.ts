@@ -76,12 +76,12 @@ export const PLANS: Plan[] = [
     priceMonthly: 9900,
     priceYearly: 99000,
     highlight: true,
-    summary: "데이터로 확인하는 과거 유사 국면과 심층 리포트",
+    summary: "코인·환율·금의 과거 유사 국면 통계와 도구",
     features: [
-      "과거 10년 유사 국면 통계 (이후 수익률 분포)",
-      "주요 레벨·시나리오 심층 리포트",
+      "코인·환율·금 유사 국면 통계 (과거 이후 수익률 분포)",
+      "코인·환율·금 데이터 리포트",
       "가격·김프·공포탐욕 지수 알림",
-      "매일 아침 프리미엄 브리핑 (이메일·카카오톡)",
+      "매일 아침 브리핑 이메일",
       "관심자산 무제한 · 광고 제거",
     ],
   },
@@ -100,6 +100,9 @@ export const PLANS: Plan[] = [
     ],
   },
 ];
+
+/** Length of the no-payment demo trial (days). Shared by server pages and the client PremiumProvider. */
+export const DEMO_DAYS = 7;
 
 /** Free-plan watchlist limit */
 export const FREE_WATCHLIST_LIMIT = 5;

@@ -44,7 +44,9 @@ export async function fetchJson<T>(url: string, opts: FetchJsonOptions = {}): Pr
       lastErr = err;
       // Don't hammer on client errors other than rate limiting.
       if (err instanceof HttpError && err.status < 500 && err.status !== 429) break;
-      if (attempt < retries) await sleep(500 * (attempt + 1));
+      // Rate limits (429) get a longer, jittered backoff so parallel prerender workers spread out.
+      const rateLimited = err instanceof HttpError && err.status === 429;
+      if (attempt < retries) await sleep(rateLimited ? 800 * (attempt + 1) + Math.random() * 1200 : 500 * (attempt + 1));
     } finally {
       clearTimeout(timer);
     }

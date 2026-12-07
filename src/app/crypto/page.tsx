@@ -28,7 +28,7 @@ import { KimchiCalculator } from "@/components/tools/KimchiCalculator";
 import { toKimchiCoins } from "@/components/tools/calc";
 import { FearGreedGauge } from "../bitcoin/FearGreedGauge";
 
-const TITLE = "코인 시세 — 실시간 암호화폐 시세·시가총액 순위·김치프리미엄";
+const TITLE = "코인 시세 — 오늘 암호화폐 시세·시가총액 순위·김치프리미엄";
 const KEYWORDS = ["코인 시세", "코인 순위", "암호화폐 시세", "가상화폐 시세", "알트코인 시세", "김프 순위", "업비트 거래대금 순위"];
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -151,7 +151,7 @@ export default async function CryptoPage() {
 
       <header className="card">
         <p className="text-xs font-semibold text-muted">암호화폐 시가총액 상위 100 · 약 1분 간격 갱신</p>
-        <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">실시간 코인 시세</h1>
+        <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">오늘 코인 시세</h1>
         {crypto && g ? (
           <>
             <div className="mt-3">

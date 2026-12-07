@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_DAYS } from "@/lib/site";
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { PlanId } from "@/lib/site";
 
@@ -28,7 +29,7 @@ export interface PremiumState {
 
 export const PLAN_STORAGE_KEY = "st_plan";
 export const PREMIUM_COOKIE = "st_premium";
-export const DEMO_DAYS = 7;
+export { DEMO_DAYS };
 const DEMO_SECONDS = DEMO_DAYS * 24 * 60 * 60; // 604800
 
 interface Stored {
