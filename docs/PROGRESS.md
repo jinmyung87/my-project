@@ -19,8 +19,8 @@
 | M7 | /stocks, /market-cap, /trending | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
 | M8 | 홈(/), /briefing, /rss.xml, OG 이미지 | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
 | M9 | /premium, /about, /terms, /privacy, /disclaimer, sitemap·robots·manifest·아이콘·에러 페이지 | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
-| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [~] | pc | |
-| M11 | 다관점 리뷰·수정 (정확성·계산·SEO·UX/모바일·준법 문구) | [ ] | pc | |
+| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [x] | pc | 오프라인·실데이터 빌드 성공, 전 라우트 200, OG·API·링크 점검 통과(커밋 283e989, 2e7f459) |
+| M11 | 다관점 리뷰·수정 (정확성·계산·SEO·UX/모바일·준법 문구) | [~] | pc | 리뷰 에이전트 3개(금·환율 / 코인·주식 / 홈·프리미엄·공용) 진행 중 사용량 한도 도달 — 아래 메모 |
 | M12 | README·.env.example·docs/DATA_SOURCES.md·마무리 | [ ] | pc | |
 
 ## 메모
@@ -36,3 +36,4 @@
 - [pc 2026-12-07] 브랜드명 확정: **시세나침반**(영문 SiseCompass). 이어받기 merge 직후 src/lib/site.ts 의 SITE.name·englishName·url 기본값과 README·components/README·http.ts 의 브랜드 문자열을 바꾼다. 폴더명·package.json name·브랜치명은 그대로 둔다. 상표(키프리스 36·9·42류)·도메인 확인은 사용자 몫.
 - [pc 2026-12-07] 사용자가 클라우드 세션을 삭제함(푸시 안 된 작업은 유실). 원격 213bcd7 기준으로 PC 가 M1·M5~M12 전부 이어받음. src/app 에는 임시 page.tsx 만 있어 M5~M9 는 새로 만든다(서브에이전트 병렬). 브랜드명 시세나침반 적용 완료.
 - [pc 2026-12-07] M5~M9 구현 완료(서브에이전트 병렬). M10·M11 에서 처리할 이슈: (1) /api/premium/analogs 가 kospi·spx 를 유료로 제공 → 8-0 규칙 1 위반, 제거 필요. (2) PLANS.premium/pro 기능 목록의 미구현·주식 관련 문구 정리(STRATEGY 8장). (3) 제목·H1 의 '실시간' 표현(/crypto, /crypto/[id], /bitcoin, /trending) → 실제 갱신 주기와 맞추기. (4) /crypto/bitcoin canonical=/bitcoin 이므로 sitemap 에서 제외. (5) crypto.ts '조원로' 조사 버그. (6) 금 투자 비교표·통화 배경 설명 정적 사실은 출시 전 검증 필요(기준일 2026-12-07 표기). (7) manifest 192/512 PNG 아이콘 없음. (8) 키트 공백: PriceHero digits/라벨, josa 공용화, 법적 컴포넌트 — 동작에는 문제없어 보류.
+- [pc 2026-12-07 15:35 KST] **사용량 한도로 중단.** M10 완료. M11 은 리뷰 에이전트 3개가 영역별로 파일을 고치던 중이라 작업 트리에 미완성 변경이 있을 수 있다(이 커밋은 WIP). 재개 시: (1) `git status` 로 남은 변경을 WIP 커밋, (2) `npx next typegen && npx tsc --noEmit -p . && npx eslint . && npx vitest run` 으로 상태 확인 후 깨진 곳부터 수정, (3) 지시서 10장 체크리스트로 M11 을 영역별로 마저 리뷰(계산 손검증, JSON-LD, 390px 모바일, 준법 문구, STRATEGY 8장 반영), (4) M10 검증 재실행, (5) M12: README.md(한국어)·.env.example(환경변수 목록은 `grep -rhoE "process\.env\.[A-Z0-9_]+" src`)·docs/DATA_SOURCES.md 작성, `npm run snapshot`, 오프라인 빌드, PROGRESS 전부 [x], `git push -u origin pc-work`(사용자 동의함). next.config.ts 보안 헤더는 M11 공용 리뷰어가 제안하면 반영.
