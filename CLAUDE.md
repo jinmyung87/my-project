@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# superTrader (슈퍼트레이더) — 프로젝트 규칙
+# 시세나침반 (SiseCompass) — 프로젝트 규칙 (구 임시명 superTrader; 폴더·패키지명은 그대로)
 
 Korean premium market-information site: 금시세 · 환율(달러시세) · 비트코인 · 코인 · 주식 · 시총순위 · 핫한 종목.
 Not just prices — every page answers **"왜 움직였나 / 어디로 향하나(추세 진단) / 내게 어떤 영향인가"**.

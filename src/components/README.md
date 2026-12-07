@@ -1,6 +1,6 @@
 # Component catalog (src/components)
 
-Everything a page needs to render a superTrader market page. Server Components unless marked **(client)**.
+Everything a page needs to render a 시세나침반(SiseCompass) market page. Server Components unless marked **(client)**.
 Calculators live in [`./tools/README.md`](./tools/README.md) (documented by the tools agent).
 
 ## Ground rules

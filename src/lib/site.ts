@@ -4,12 +4,12 @@
  */
 
 export const SITE = {
-  name: "슈퍼트레이더",
-  englishName: "superTrader",
+  name: "시세나침반",
+  englishName: "SiseCompass",
   tagline: "시세 너머, 방향과 영향까지",
   description:
     "금시세·달러환율·비트코인·코인·주식 시세를 한눈에. 왜 움직였는지, 어떤 추세인지, 내 지갑에 어떤 영향인지까지 매일 분석합니다.",
-  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://supertrader.example.com").replace(/\/$/, ""),
+  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://sisecompass.example.com").replace(/\/$/, ""),
   locale: "ko_KR",
   /** contact shown in footer / legal pages (set NEXT_PUBLIC_CONTACT_EMAIL) */
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "contact@example.com",

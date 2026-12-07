@@ -5,23 +5,23 @@
 - 각 마일스톤의 상세 스펙과 동기화 규칙은 docs/PC_CLAUDE_PROMPT.md(PC용 통합 지시서)에 있습니다.
 - 새 세션은 이 파일과 지시서 3장(동기화)부터 읽습니다. 한 마일스톤은 한쪽(cloud 또는 pc)만 만듭니다.
 
-마지막 갱신: 2026-12-07 10:13 KST (cloud)
+마지막 갱신: 2026-12-07 (pc)
 
 | ID | 마일스톤 | 상태 | 담당 | 메모 |
 |---|---|---|---|---|
 | M0 | 기반: 데이터 계층·스냅샷·분석 코어(series/indicators/signal/contracts)·레이아웃·기본 컴포넌트 | [x] | cloud | 커밋 c2e33ba, a77655a |
-| M1 | 전략 문서 docs/STRATEGY.md (+ research 03 법·규제, 04 유입·유닛이코노믹스) | [~] | cloud | 리서치 01~04 완료(docs/research/). STRATEGY.md 초안 → 3관점 비판 → 수정 진행 예정 |
+| M1 | 전략 문서 docs/STRATEGY.md (+ research 03 법·규제, 04 유입·유닛이코노믹스) | [ ] | pc | 리서치 01~04 완료(docs/research/). STRATEGY.md 초안 → 3관점 비판 → 수정 진행 예정 |
 | M2 | 분석 코어: analogs.ts, drivers.ts, /api/premium/analogs, vitest 설정·테스트 | [x] | cloud | 커밋 22dafe8, 테스트 99+개 통과 |
 | M3 | UI 키트: ui/market/premium/monetization/retention 컴포넌트, /api/subscribe, Analytics, layout 연결, components/README.md | [x] | cloud | 카탈로그: src/components/README.md |
 | M4 | 계산기: 환전·금·김프·수익률 (src/components/tools) | [x] | cloud | 카탈로그: src/components/tools/README.md |
-| M5 | /gold, /exchange, /exchange/[currency] | [~] | cloud | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M6 | /bitcoin, /crypto, /crypto/[id] | [~] | cloud | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M7 | /stocks, /market-cap, /trending | [~] | cloud | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M8 | 홈(/), /briefing, /rss.xml, OG 이미지 | [~] | cloud | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M9 | /premium, /about, /terms, /privacy, /disclaimer, sitemap·robots·manifest·아이콘·에러 페이지 | [~] | cloud | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [ ] | cloud 예정 | |
-| M11 | 다관점 리뷰·수정 (정확성·계산·SEO·UX/모바일·준법 문구) | [ ] | cloud 예정 | |
-| M12 | README·.env.example·docs/DATA_SOURCES.md·마무리 | [ ] | cloud 예정 | |
+| M5 | /gold, /exchange, /exchange/[currency] | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
+| M6 | /bitcoin, /crypto, /crypto/[id] | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
+| M7 | /stocks, /market-cap, /trending | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
+| M8 | 홈(/), /briefing, /rss.xml, OG 이미지 | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
+| M9 | /premium, /about, /terms, /privacy, /disclaimer, sitemap·robots·manifest·아이콘·에러 페이지 | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
+| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [ ] | pc | |
+| M11 | 다관점 리뷰·수정 (정확성·계산·SEO·UX/모바일·준법 문구) | [ ] | pc | |
+| M12 | README·.env.example·docs/DATA_SOURCES.md·마무리 | [ ] | pc | |
 
 ## 메모
 - 클라우드 세션은 브랜치 `ccr-f514baed-k2at71` 에, PC 세션은 브랜치 `pc-work` 에 커밋합니다.
@@ -34,3 +34,4 @@
 - [pc 2026-12-07] 사용자 요청: 설치된 스킬을 디자인·기능 개선·자동화·마케팅에 적용. 계획 — M5~M9 페이지: frontend-design, copywriting, schema, programmatic-seo(/crypto/[id]·/exchange/[currency]), pricing·paywalls(/premium), signup·popups(SubscribeBox). M10: verification-before-completion, performance-optimization, security-and-hardening(/api/*). M1 전략 문서: marketing-plan, ads, content-strategy, analytics·conversion-tracking, emails, marketing-loops(자동화). M11 리뷰: seo-audit, ai-seo, web-design-guidelines, unslop, cro, copy-editing. 해당 없음(지금 단계): cold-email, sms, aso, events, prospecting, sales-enablement, revops 등. 스킬 지침이 지시서 8-0 준법 규칙과 다르면 준법 규칙 우선.
 - [pc 2026-12-07] 새 이름 후보(공개 검색에서 동일 이름 서비스 미발견, 상표·도메인은 미확인): 시세나침반, 시세결, 무브노트, 흐름판, 시세온. 사용자 선택 대기.
 - [pc 2026-12-07] 브랜드명 확정: **시세나침반**(영문 SiseCompass). 이어받기 merge 직후 src/lib/site.ts 의 SITE.name·englishName·url 기본값과 README·components/README·http.ts 의 브랜드 문자열을 바꾼다. 폴더명·package.json name·브랜치명은 그대로 둔다. 상표(키프리스 36·9·42류)·도메인 확인은 사용자 몫.
+- [pc 2026-12-07] 사용자가 클라우드 세션을 삭제함(푸시 안 된 작업은 유실). 원격 213bcd7 기준으로 PC 가 M1·M5~M12 전부 이어받음. src/app 에는 임시 page.tsx 만 있어 M5~M9 는 새로 만든다(서브에이전트 병렬). 브랜드명 시세나침반 적용 완료.

@@ -2,7 +2,7 @@
  * Minimal JSON fetcher with timeout + retry. No Next.js imports (also used by scripts/build-snapshot.ts).
  */
 
-export const USER_AGENT = "Mozilla/5.0 (compatible; superTrader/1.0; +market-info)";
+export const USER_AGENT = "Mozilla/5.0 (compatible; SiseCompass/1.0; +market-info)";
 
 export class HttpError extends Error {
   constructor(
