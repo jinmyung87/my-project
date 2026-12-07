@@ -68,6 +68,8 @@ export interface GoldDecomposition extends KrwChangeDecomposition {
   assetKrw: number;
   /** 환율 효과 (KRW per 돈) */
   fxKrw: number;
+  /** 교차효과 (KRW per 돈): 두 효과가 겹친 부분. assetKrw + fxKrw + crossKrw === totalKrw */
+  crossKrw: number;
   headline: string;
   /** "1돈 환산가 -1.20% = 국제 금값 -0.80% + 환율 -0.40%" */
   formula: string;
@@ -82,6 +84,7 @@ export function goldDecomposition(gold: GoldData): GoldDecomposition {
   const prev = gold.krwPerDon / (1 + d.total / 100);
   const assetKrw = (prev * a) / 100;
   const fxKrw = (prev * f) / 100;
+  const crossKrw = (prev * a * f) / 10_000;
   const dA = dirOf(a);
   const dF = dirOf(f);
   let headline: string;
@@ -95,9 +98,11 @@ export function goldDecomposition(gold: GoldData): GoldDecomposition {
   else headline = `원/달러 환율 ${moveNoun(f)}의 영향이 더 컸습니다`;
   const formula = describeKrwChange(d, { total: "1돈 환산가", asset: "국제 금값", fx: "환율" });
   const body =
-    `${formula}. 1돈 기준으로 국제 금값 효과 ${signedWon(assetKrw)}, 환율 효과 ${signedWon(fxKrw)}입니다. ` +
+    `${formula}. 1돈 기준으로 국제 금값 효과 ${signedWon(assetKrw)}, 환율 효과 ${signedWon(fxKrw)}` +
+    (Math.abs(crossKrw) >= 0.5 ? `, 두 효과가 겹친 교차효과 ${signedWon(crossKrw)}` : "") +
+    `을 더해 합계 ${signedWon(gold.krwPerDon - prev)}입니다. ` +
     "국내 환산가는 국제 금값(달러)에 원/달러 환율을 곱해 계산하므로, 국제 금값이 그대로여도 환율이 움직이면 원화 가격이 달라집니다.";
-  return { ...d, totalKrw: gold.krwPerDon - prev, assetKrw, fxKrw, headline, formula, body };
+  return { ...d, totalKrw: gold.krwPerDon - prev, assetKrw, fxKrw, crossKrw, headline, formula, body };
 }
 
 export interface GoldDriverRow {
@@ -214,19 +219,24 @@ export interface LongGoldStats {
   firstAt: number;
 }
 
-export function longGoldStats(long: Point[] | null | undefined): LongGoldStats | null {
+/**
+ * `current` (live USD/oz) replaces the last daily close when given, so "최고가 대비" matches the price
+ * shown elsewhere on the page (the long series is refreshed less often than the quote).
+ */
+export function longGoldStats(long: Point[] | null | undefined, current?: number): LongGoldStats | null {
   const pts = (long ?? []).filter((p) => isNum(p[1]) && p[1] > 0);
   if (pts.length < 250) return null;
   const first = pts[0];
   const last = pts[pts.length - 1];
   let hi = first;
   for (const p of pts) if (p[1] > hi[1]) hi = p;
+  const now = isNum(current) && current > 0 ? current : last[1];
   const years = (last[0] - first[0]) / (365.25 * 86400);
   return {
     years,
     high: hi[1],
     highAt: hi[0],
-    fromHigh: (last[1] / hi[1] - 1) * 100,
+    fromHigh: Math.min(0, (now / hi[1] - 1) * 100),
     ret1y: changeOverDays(pts, 365),
     ret5y: years >= 5 ? changeOverDays(pts, 365 * 5) : undefined,
     retAll: (last[1] / first[1] - 1) * 100,
@@ -256,7 +266,7 @@ export function buildGoldView(input: GoldContentInput): GoldView {
     decomposition: goldDecomposition(gold),
     drivers: goldDrivers(input),
     purity: goldPurityRows(gold),
-    long: longGoldStats(input.long),
+    long: longGoldStats(input.long, gold.intl.price),
     goldSilverRatio: gold.silver && gold.silver.price > 0 ? gold.intl.price / gold.silver.price : undefined,
   };
 }
@@ -283,7 +293,7 @@ export const GOLD_INVEST_METHODS: GoldInvestMethod[] = [
     unit: "1g 단위 (증권사 금현물 계좌)",
     cost: "증권사 매매 수수료(증권사별 상이, 통상 0.2~0.3% 안팎) + 일부 보관 수수료",
     vat: "장내 매매는 없음. 실물로 인출할 때 10% + 인출 비용",
-    tax: "매매차익 비과세(양도·배당소득세 없음)",
+    tax: "현행 세법상 매매차익 비과세(양도·배당소득세 없음)",
     note: "거래 시간은 주식시장과 같고, 가격은 국제 환산가와 차이(괴리)가 날 수 있습니다.",
   },
   {
@@ -292,7 +302,7 @@ export const GOLD_INVEST_METHODS: GoldInvestMethod[] = [
     unit: "판매처별 중량(예: 3.75g·10g·100g·1kg)",
     cost: "살 때·팔 때 가격 차이(스프레드) + 제작·세공비",
     vat: "살 때 10% (팔 때 돌려받지 못함)",
-    tax: "개인의 매매차익에는 과세 없음",
+    tax: "개인이 보유하던 금을 팔 때 매매차익에는 현행 세법상 과세 없음",
     note: "보관·분실 위험을 본인이 부담합니다. 산 직후 되팔면 부가세와 스프레드만큼 손실이 납니다.",
   },
   {
@@ -301,7 +311,7 @@ export const GOLD_INVEST_METHODS: GoldInvestMethod[] = [
     unit: "1주 단위 (주식 계좌)",
     cost: "총보수(연 단위, 상품별 상이) + 증권사 매매 수수료",
     vat: "없음",
-    tax: "매매차익에 배당소득세 15.4% (금융소득종합과세 대상에 포함)",
+    tax: "매매차익에 배당소득세 15.4% 원천징수(금융소득종합과세 대상에 포함)",
     note: "환헤지 여부에 따라 환율 영향이 다릅니다. 연금·ISA 계좌에서는 과세 방식이 다릅니다.",
   },
   {
@@ -310,7 +320,7 @@ export const GOLD_INVEST_METHODS: GoldInvestMethod[] = [
     unit: "0.01g 단위 (은행 계좌)",
     cost: "살 때·팔 때 스프레드(은행별 상이, 통상 기준가격의 1% 안팎)",
     vat: "계좌 거래는 없음. 실물로 인출할 때 10%",
-    tax: "매매차익에 배당소득세 15.4%",
+    tax: "매매차익에 배당소득세 15.4% 원천징수",
     note: "예금자보호 대상이 아닙니다.",
   },
 ];
@@ -336,7 +346,7 @@ export function buildGoldContent(input: GoldContentInput, view: GoldView = build
 
   /* summary */
   const line1 =
-    `순금 1돈(${DON_GRAMS}g)의 국제시세 환산가는 ${won(gold.krwPerDon)}으로 전일 대비 ` +
+    `${fmtKstDate(asOf)} 기준 순금 1돈(${DON_GRAMS}g)의 국제시세 환산가는 ${won(gold.krwPerDon)}으로 전일 대비 ` +
     (dToday === "flat" ? "거의 변동이 없습니다." : `${won(Math.abs(d.totalKrw))}(${fmtPct(gold.donChangePct)}) ${dToday === "up" ? "올랐습니다" : "내렸습니다"}.`);
   const line2 = `${d.headline}: 국제 금값 ${fmtPct(d.asset)}(온스당 ${fmtUsd(gold.intl.price)}), 원/달러 환율 ${fmtPct(d.fx)}(${fmtNum(gold.usdkrw.price, 2)}원).`;
   const line3 = `1돈을 금은방에 팔면 약 ${rangeK(r.sellLow, r.sellHigh)}, 살 때는 약 ${rangeK(r.buyLow, r.buyHigh)}으로 추정됩니다(업체·공임에 따라 다름).`;
@@ -385,7 +395,7 @@ export function buildGoldContent(input: GoldContentInput, view: GoldView = build
       kind: "context",
       title: `은 온스당 ${fmtUsd(gold.silver.price)} (${fmtPct(gold.silver.changePct)}) · 금은비 ${fmtNum(view.goldSilverRatio, 1)}`,
       body: `국제 은 시세는 오늘 ${moveSentence(gold.silver.changePct)}. 금 1온스로 은 ${fmtNum(view.goldSilverRatio, 1)}온스를 살 수 있는 비율(금은비)이며, 원화로 환산한 은 1돈(${DON_GRAMS}g)은 약 ${won(((gold.silver.price * gold.usdkrw.price) / TROY_OZ_GRAMS) * DON_GRAMS)}입니다(국제시세 환산, 부가세·수수료 제외).`,
-      tone: dirOf(gold.silver.changePct),
+      tone: "flat",
     });
   }
 
@@ -424,7 +434,8 @@ export function buildGoldContent(input: GoldContentInput, view: GoldView = build
       metric: `오늘 환율 효과 ${signedWon(d.fxKrw)}`,
       body:
         `국내 환산가는 국제 금값(달러)×원/달러 환율이어서 환율이 1% 오르면 국제 금값이 그대로여도 1돈이 약 ${wonK(fxPer1pct)} 오릅니다. ` +
-        `오늘 1돈 변동 ${signedWon(d.totalKrw)} 가운데 환율 효과는 ${signedWon(d.fxKrw)}, 국제 금값 효과는 ${signedWon(d.assetKrw)}입니다.`,
+        `오늘 1돈 변동 ${signedWon(d.totalKrw)} 가운데 환율 효과는 ${signedWon(d.fxKrw)}, 국제 금값 효과는 ${signedWon(d.assetKrw)}` +
+        (Math.abs(d.crossKrw) >= 0.5 ? `, 교차효과는 ${signedWon(d.crossKrw)}입니다.` : "입니다."),
       sentiment: "neutral",
       href: "/exchange",
     },

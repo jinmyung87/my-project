@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { getFxData } from "@/lib/data/market";
 import { fmtNum, fmtPct, isNum, toneOf } from "@/lib/format";
+import type { Quote } from "@/lib/types";
 import { pageMetadata } from "@/lib/seo";
-import { buildFxContent, buildFxHubView, currencyProfile, fmtRate, fxMetaLead } from "@/lib/analysis/content/fx";
+import { FX_PROFILE_AS_OF, buildFxContent, buildFxHubView, currencyProfile, fmtRate, fxMetaLead } from "@/lib/analysis/content/fx";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { Callout } from "@/components/ui/Callout";
@@ -52,6 +53,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const pctOrDash = (n: number | undefined) => (isNum(n) ? fmtPct(n) : "-");
 const spark = (history: [number, number][] | undefined) => history?.slice(-30).map((p) => p[1]);
+/** 금리는 수준(%)의 변동을 %p로 적는다 — 금리 자체의 등락률(%)과 혼동하지 않도록. */
+const yieldSub = (q: Quote) => (isNum(q.change) ? `금리 · 전일 대비 ${q.change > 0.005 ? "+" : q.change < -0.005 ? "-" : ""}${fmtNum(Math.abs(q.change), 2)}%p` : "금리");
 
 export default async function ExchangePage() {
   const fx = await getFxData();
@@ -99,7 +102,7 @@ export default async function ExchangePage() {
         status={fx.status}
       >
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <WatchButton item={{ id: "fx:usd", label: "달러 환율", href: "/exchange/usd" }} />
+          <WatchButton item={{ id: "fx:usd", label: "달러 환율", href: "/exchange" }} />
           <span className="text-xs text-muted">현찰·송금 환율은 통상적인 은행 스프레드를 적용한 추정치입니다.</span>
         </div>
       </PriceHero>
@@ -221,7 +224,7 @@ export default async function ExchangePage() {
               <DataStatusNote status={fx.status} className="mt-3" />
             </div>
             <Callout tone="estimate" className="mt-3" title="현찰·송금 환율은 추정치입니다">
-              매매기준율(시장 환율)에 통화별 통상 스프레드(달러·엔 현찰 1.75%, 송금 1% 등)를 적용해 계산했습니다. 은행마다 고시 환율과 스프레드, 우대율이 다르므로
+              매매기준율(시장 환율)에 통화별 통상 스프레드(달러·엔 현찰 1.75%, 송금 1% 등, {FX_PROFILE_AS_OF} 기준 가정)를 적용해 계산했습니다. 은행마다 고시 환율과 스프레드, 우대율이 다르므로
               실제 환전 전에 이용할 은행·앱의 고시 환율을 확인하세요. 엔화·베트남 동은 100단위 기준입니다.
             </Callout>
           </Section>
@@ -241,7 +244,7 @@ export default async function ExchangePage() {
           <Section title="함께 보는 지표">
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               {fx.dxy && <MiniQuote name="달러인덱스" sub="주요 6개 통화 대비" price={fx.dxy.price} currency="pt" changePct={fx.dxy.changePct} spark={spark(fx.dxy.history)} />}
-              {fx.us10y && <MiniQuote name="미 국채 10년물" sub="금리" href="/stocks" price={fx.us10y.price} currency="%" changePct={fx.us10y.changePct} spark={spark(fx.us10y.history)} />}
+              {fx.us10y && <MiniQuote name="미 국채 10년물" sub={yieldSub(fx.us10y)} href="/stocks" price={fx.us10y.price} currency="%" spark={spark(fx.us10y.history)} />}
             </div>
           </Section>
           <Section title="통화별 환율 페이지">
@@ -256,7 +259,7 @@ export default async function ExchangePage() {
       <RelatedLinks
         current="/exchange"
         extra={[
-          { href: "/exchange/usd", label: "미국 달러 환율 상세", desc: "원/달러 1년 위치, 기간별 변화와 환차손익 계산" },
+          { href: "/exchange/usd", label: "달러 환전·환산표", desc: "100달러·1,000달러 원화 환산, 우대율별 환전 금액과 평가손익 계산" },
           { href: "/exchange/jpy", label: "엔화 환율", desc: "100엔 기준 엔화 시세와 여행 환전 계산" },
         ]}
       />

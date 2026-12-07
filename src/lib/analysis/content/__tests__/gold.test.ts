@@ -27,7 +27,8 @@ describe("goldDecomposition", () => {
     const d = goldDecomposition(gold);
     expect(d.asset + d.fx + d.cross).toBeCloseTo(d.total, 10);
     expect(d.total).toBeCloseTo(gold.donChangePct, 10);
-    expect(Math.abs(d.assetKrw + d.fxKrw - d.totalKrw)).toBeLessThan(gold.krwPerDon * 0.0001); // differs only by the tiny cross term
+    expect(d.assetKrw + d.fxKrw + d.crossKrw).toBeCloseTo(d.totalKrw, 6); // KRW parts sum exactly once the cross term is included
+    expect(d.body).toContain("합계");
     expect(d.headline).toBe("국제 금값 상승분을 환율 하락이 일부 상쇄했습니다");
     expect(d.formula).toContain("국제 금값 +0.80%");
     expect(d.formula).toContain("환율 -0.30%");
@@ -166,5 +167,21 @@ describe("금 투자 방법 비교", () => {
       for (const re of BANNED) expect(`${m.cost}${m.note}${m.tax}`).not.toMatch(re);
     }
     expect(GOLD_INVEST_AS_OF).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("M11 review fixes", () => {
+  it("measures the distance from the long-run high with the live price, never above 0", () => {
+    const long = series(2600, 1200, 2650, 0);
+    const base = longGoldStats(long)!;
+    const live = longGoldStats(long, base.high * 0.9)!;
+    expect(live.fromHigh).toBeCloseTo(-10, 6);
+    expect(longGoldStats(long, base.high * 1.05)!.fromHigh).toBe(0);
+  });
+
+  it("first summary line is a dated direct answer", () => {
+    for (const s of SCENARIOS) {
+      expect(buildGoldContent(inputOf(s)).summary[0]).toMatch(/^\d{4}\.\d{2}\.\d{2} 기준 순금 1돈\(3\.75g\)의 국제시세 환산가는 [\d,]+원/);
+    }
   });
 });

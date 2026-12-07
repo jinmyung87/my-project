@@ -100,6 +100,7 @@ export default async function GoldPage() {
   const content = buildGoldContent(input, view);
   const d = view.decomposition;
   const longPoints = long ? thinHistory(long.points) : [];
+  const us10yText = view.drivers.find((row) => row.key === "us10y")?.changeText;
   const silverDon = gold.silver ? ((gold.silver.price * gold.usdkrw.price) / TROY_OZ_GRAMS) * DON_GRAMS : undefined;
 
   return (
@@ -110,7 +111,7 @@ export default async function GoldPage() {
         kicker="국제 금시세 환산 · 순금(24K)"
         priceLabel={`순금 1돈(${DON_GRAMS}g) 국제시세 환산가`}
         price={Math.round(gold.krwPerDon)}
-        change={Math.round(d.totalKrw)}
+        change={Math.abs(d.totalKrw) >= 100 ? Math.round(d.totalKrw) : undefined}
         changePct={gold.donChangePct}
         priceSuffix="/ 1돈"
         subs={[
@@ -275,7 +276,14 @@ export default async function GoldPage() {
                 {view.long && (
                   <p className="mt-3 text-sm leading-6 text-sub">
                     최근 약 {fmtNum(view.long.years, 0)}년 최고가는 온스당 <span className="num font-semibold text-ink">{fmtUsd(view.long.high)}</span>(
-                    {fmtKstDate(view.long.highAt)})이며, 현재가는 그보다 <span className="num font-semibold text-ink">{fmtPct(view.long.fromHigh, 1)}</span> 수준입니다.
+                    {fmtKstDate(view.long.highAt)})이며, 현재가 {fmtUsd(gold.intl.price)}는{" "}
+                    {view.long.fromHigh > -0.5 ? (
+                      "그 부근입니다."
+                    ) : (
+                      <>
+                        그보다 <span className="num font-semibold text-ink">{fmtPct(Math.abs(view.long.fromHigh), 1, false)}</span> 낮습니다.
+                      </>
+                    )}{" "}
                     과거 수익률은 앞으로의 수익을 뜻하지 않습니다.
                   </p>
                 )}
@@ -303,7 +311,7 @@ export default async function GoldPage() {
                 spark={gold.usdkrw.history?.slice(-30).map((p) => p[1])}
               />
               {dxy && <MiniQuote name="달러인덱스" href="/exchange" price={dxy.price} currency="pt" changePct={dxy.changePct} spark={dxy.history?.slice(-30).map((p) => p[1])} />}
-              {us10y && <MiniQuote name="미 국채 10년물" sub="금리" href="/stocks" price={us10y.price} currency="%" changePct={us10y.changePct} spark={us10y.history?.slice(-30).map((p) => p[1])} />}
+              {us10y && <MiniQuote name="미 국채 10년물" sub={us10yText ? `금리 · 전일 대비 ${us10yText}` : "금리"} href="/stocks" price={us10y.price} currency="%" spark={us10y.history?.slice(-30).map((p) => p[1])} />}
               {vix && <MiniQuote name="VIX 공포지수" href="/stocks" price={vix.price} currency="pt" changePct={vix.changePct} spark={vix.history?.slice(-30).map((p) => p[1])} />}
               {gold.silver && (
                 <MiniQuote name="국제 은" sub="온스당" price={gold.silver.price} currency="USD" changePct={gold.silver.changePct} spark={gold.silver.history?.slice(-30).map((p) => p[1])} />
@@ -316,7 +324,7 @@ export default async function GoldPage() {
         </aside>
       </div>
 
-      <RelatedLinks current="/gold" extra={[{ href: "/exchange/usd", label: "미국 달러 환율", desc: "금값에 영향을 주는 원/달러 환율의 1년 위치와 추세" }]} />
+      <RelatedLinks current="/gold" extra={[{ href: "/exchange/usd", label: "달러 환전·환산표", desc: "달러 금액별 원화 환산과 우대율별 환전 금액, 평가손익 계산" }]} />
       <Disclaimer
         extra={[
           "이 페이지의 금 가격은 국제 금 선물 가격과 시장 환율로 환산한 값이며, KRX 금시장·한국금거래소 등의 국내 고시가와 다릅니다.",

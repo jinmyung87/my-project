@@ -10,7 +10,7 @@ export function CurrencyLinks({ current, className = "" }: { current?: string; c
         <li key={c.code}>
           <Link href={`/exchange/${c.slug}`} className="chip hover:border-brand-2/40 hover:text-ink">
             <span aria-hidden="true">{c.flag}</span>
-            {currencyProfile(c).short} 환율
+            {c.code === "USD" ? "달러 환전·환산표" : `${currencyProfile(c).short} 환율`}
           </Link>
         </li>
       ))}

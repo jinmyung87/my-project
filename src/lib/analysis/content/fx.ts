@@ -104,6 +104,9 @@ export interface CurrencyProfile {
 
 type ProfileSeed = Omit<CurrencyProfile, "code" | "unitLabel">;
 
+/** 통화 배경 설명(제도·달러인덱스 비중·페그 범위 등)을 정리한 기준일. 내용이 바뀌면 함께 갱신한다. */
+export const FX_PROFILE_AS_OF = "2026-12-07";
+
 const PROFILE_SEEDS: Record<string, ProfileSeed> = {
   USD: {
     short: "달러",
@@ -180,7 +183,7 @@ const PROFILE_SEEDS: Record<string, ProfileSeed> = {
     cardAmount: 3_000,
     remitAmount: 30_000,
     background:
-      "대만 달러는 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편입니다. 그래서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
+      "대만 달러의 정식 명칭은 신 대만 달러(TWD, NT$)입니다. 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편이어서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
   },
   THB: {
     short: "바트",
@@ -191,7 +194,7 @@ const PROFILE_SEEDS: Record<string, ProfileSeed> = {
     cardAmount: 3_000,
     remitAmount: 30_000,
     background:
-      "태국 바트는 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편입니다. 그래서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
+      "태국 바트(THB)는 1바트가 100사땅인 통화입니다. 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편이어서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
   },
   VND: {
     short: "베트남 동",
@@ -213,7 +216,7 @@ const PROFILE_SEEDS: Record<string, ProfileSeed> = {
     cardAmount: 5_000,
     remitAmount: 50_000,
     background:
-      "필리핀 페소는 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편입니다. 그래서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
+      "필리핀 페소(PHP)는 1페소가 100센타보인 통화입니다. 국내 은행의 현찰 스프레드가 달러·엔·유로보다 큰 편이어서 매매기준율과 실제 환전 금액의 차이가 주요 통화보다 크게 납니다.",
   },
   AUD: {
     short: "호주 달러",
@@ -275,10 +278,14 @@ export function currencyProfile(def: CurrencyDef): CurrencyProfile {
   return { ...seed, code: def.code, unitLabel: `${fmtNum(def.unit)}${seed.noun}` };
 }
 
-/** H1: "오늘 엔화 환율 (100엔)" / "오늘 유로 환율" / "오늘 미국 달러 환율" */
+/**
+ * H1: "오늘 엔화 환율 (100엔)" / "오늘 유로 환율".
+ * USD is different on purpose: /exchange owns the "달러 환율" query, so /exchange/usd targets the
+ * 환전·환산 intent ("100달러 얼마", "달러 환전 계산") to avoid two pages competing for one keyword.
+ */
 export function currencyH1(def: CurrencyDef): string {
   const p = currencyProfile(def);
-  if (def.code === "USD") return "오늘 미국 달러 환율";
+  if (def.code === "USD") return "달러 환전·환산표 (미국 달러 환율)";
   return `오늘 ${p.short} 환율${def.unit !== 1 ? ` (${p.unitLabel})` : ""}`;
 }
 
@@ -309,7 +316,14 @@ export function periodChanges(history: Point[] | undefined): PeriodChanges {
   const h = history ?? [];
   if (h.length < 2) return {};
   const spanDays = (h[h.length - 1][0] - h[0][0]) / 86400;
-  const pick = (days: number) => (spanDays >= days * 0.9 ? changeOverDays(h, days) : undefined);
+  const lastV = h[h.length - 1][1];
+  const pick = (days: number) => {
+    const c = changeOverDays(h, days);
+    if (c !== undefined) return c;
+    // A "1년" feed usually starts a few days short of 365 days back, so there is no point at or before
+    // the target day. When the history covers ≥ 97% of the horizon, compare with its first point.
+    return spanDays >= days * 0.97 && h[0][1] > 0 ? (lastV / h[0][1] - 1) * 100 : undefined;
+  };
   return { d7: pick(7), d30: pick(30), d90: pick(90), d365: pick(365) };
 }
 
@@ -394,7 +408,12 @@ export function computeRangeMeter(history: Point[] | undefined, fmt: (n: number)
     band,
     where,
     headline: `${where} — ${ZONE_TEXT[zone]}`,
-    detail: `최근 1년 최저 ${fmt(lo[1])}(${fmtKstDate(lo[0])})과 최고 ${fmt(hi[1])}(${fmtKstDate(hi[0])}) 사이에서 현재 ${fmt(price)}은 아래에서 ${fmtNum(position, 0)}% 지점입니다. 최근 1년 일별 값의 ${fmtNum(percentile, 0)}%가 지금보다 낮았습니다.`,
+    detail:
+      band === "최저치"
+        ? `현재 ${fmt(price)}은 최근 1년 일별 값 가운데 가장 낮습니다. 최근 1년 최고는 ${fmt(hi[1])}(${fmtKstDate(hi[0])})이었습니다.`
+        : band === "최고치"
+          ? `현재 ${fmt(price)}은 최근 1년 일별 값 가운데 가장 높습니다. 최근 1년 최저는 ${fmt(lo[1])}(${fmtKstDate(lo[0])})이었습니다.`
+          : `최근 1년 최저 ${fmt(lo[1])}(${fmtKstDate(lo[0])})과 최고 ${fmt(hi[1])}(${fmtKstDate(hi[0])}) 사이에서 현재 ${fmt(price)}은 아래에서 ${fmtNum(position, 0)}% 지점입니다. 최근 1년 일별 값의 ${fmtNum(percentile, 0)}%가 지금보다 낮았습니다.`,
   };
 }
 
@@ -739,7 +758,8 @@ export function buildCurrencyContent(fx: FxData, rate: FxRate, view: CurrencyVie
 
   /* summary */
   const line1 =
-    `${p.short} 매매기준율은 ${p.unitLabel}당 ${fmtRate(rate.price)}` +
+    `${fmtKstDate(asOf)} 기준 ${p.short} 매매기준율은 ${p.unitLabel}당 ${fmtRate(rate.price)}` +
+    (isUsd ? `(100달러 ${won(100 * rate.price)})` : "") +
     (hasHistory ? `으로 전일 대비 ${dayMove(rate.change, rate.changePct)}.` : "입니다(전일 대비 변동은 제공되지 않습니다).");
   let line2: string;
   if (isUsd && view.usdSplit) line2 = `${view.usdSplit.headline}: 달러인덱스 ${fmtPct(view.usdSplit.dollar)}, 원화 고유 요인 ${fmtPct(view.usdSplit.won)}p.`;
@@ -794,13 +814,13 @@ export function buildCurrencyContent(fx: FxData, rate: FxRate, view: CurrencyVie
           ? `1년 전 ${josa(p.unitLabel, "은/는")} 약 ${fmtRate(valueBefore(rate.price, view.periods.d365))}이었고 지금은 ${fmtRate(rate.price)}입니다. `
           : "") +
         `환율이 오르면 ${josa(p.short, "을/를")} 살 때 원화가 더 들고, 내리면 덜 듭니다.`,
-      tone: dirOf(view.periods.d30),
+      tone: "flat",
     });
   }
   insights.push({
     kind: "context",
     title: `${p.short} 환전 스프레드: 현찰 ${fmtPct(rate.def.cashSpread * 100, 2, false)}, 송금 ${fmtPct(rate.def.wireSpread * 100, 2, false)} (추정)`,
-    body: `${p.background} 이 페이지의 현찰·송금 환율은 통상적인 은행 스프레드를 매매기준율에 적용한 추정치입니다.`,
+    body: `${p.background} 이 페이지의 현찰·송금 환율은 통상적인 은행 스프레드를 매매기준율에 적용한 추정치입니다. 통화 설명은 ${FX_PROFILE_AS_OF} 기준 일반 정보이며 제도와 은행 스프레드는 바뀔 수 있으니, 환전 전에 이용할 은행의 고시 환율을 확인하세요.`,
     tone: "flat",
   });
 
@@ -811,7 +831,15 @@ export function buildCurrencyContent(fx: FxData, rate: FxRate, view: CurrencyVie
   /* faq */
   const pref = preferenceSaving(rate, p.travelKrw, 90);
   const faq: FaqItem[] = [
-    { q: `오늘 ${p.short} 환율은 얼마인가요?`, a: todayAnswer(rate, p, asOf) },
+    isUsd
+      ? {
+          q: "100달러는 한국 돈으로 얼마인가요?",
+          a:
+            `${fmtKstDate(asOf)} 매매기준율 ${fmtRate(rate.price)} 기준으로 100달러는 ${won(100 * rate.price)}, 1,000달러는 ${won(1_000 * rate.price)}입니다. ` +
+            `은행에서 현찰로 살 때는 100달러에 약 ${won(100 * rate.cashBuy)}, 현찰로 팔 때는 약 ${won(100 * rate.cashSell)}으로 추정됩니다(우대 없음). ` +
+            "추정치는 통상적인 은행 스프레드를 적용한 값이라 은행·우대율에 따라 달라집니다.",
+        }
+      : { q: `오늘 ${p.short} 환율은 얼마인가요?`, a: todayAnswer(rate, p, asOf) },
     {
       q: `${manwon(p.travelKrw)}으로 ${josa(p.short, "을/를")} 얼마나 환전할 수 있나요?`,
       a:
@@ -819,7 +847,17 @@ export function buildCurrencyContent(fx: FxData, rate: FxRate, view: CurrencyVie
         (pref ? `환율 우대 90%를 받으면 약 ${fxRo(pref.fx, rate.def)}, 우대 없이 같은 외화를 살 때보다 약 ${won(pref.savingsKrw)}을 아끼는 셈입니다. ` : "") +
         "아래 환전 계산기에서 금액과 우대율을 바꿔 볼 수 있습니다. 실제 적용 환율은 은행·환전 방법에 따라 다릅니다.",
     },
-    { q: `${p.short} 현찰 살 때와 팔 때 가격은 왜 다른가요?`, a: spreadAnswer(rate, p) },
+    isUsd
+      ? {
+          q: "환율이 10원 움직이면 1,000달러의 원화 금액은 얼마나 달라지나요?",
+          a:
+            "원/달러 환율이 10원 오르거나 내리면 1,000달러의 원화 금액은 10,000원, 10,000달러는 100,000원 달라집니다. " +
+            (hasHistory && dToday !== "flat" && isNum(rate.change)
+              ? `오늘은 환율이 전일보다 ${fmtRate(Math.abs(rate.change))} ${dToday === "up" ? "올라" : "내려"} 1,000달러의 원화 금액이 약 ${won(Math.abs(rate.change) * 1_000)} ${dToday === "up" ? "늘었습니다" : "줄었습니다"}. `
+              : "") +
+            "보유 달러의 평가손익은 아래 평가손익 계산기에서 평균 매입 환율을 넣어 계산할 수 있습니다.",
+        }
+      : { q: `${p.short} 현찰 살 때와 팔 때 가격은 왜 다른가요?`, a: spreadAnswer(rate, p) },
     {
       q: `${p.short} 환율은 최근 1년 중 어느 수준인가요?`,
       a: view.meter
@@ -882,6 +920,18 @@ export function buildFxHubView(fx: FxData): FxHubView {
   };
 }
 
+/** How the day looked across currencies, from the largest and smallest KRW moves (보합은 방향으로 치지 않는다). */
+export function breadthSentence(maxPct: number, minPct: number): string {
+  const hi = dirOf(maxPct);
+  const lo = dirOf(minPct);
+  if (hi === "flat" && lo === "flat") return "모든 통화가 원화 대비 거의 움직이지 않은 날입니다.";
+  if (lo === "up") return "모든 통화가 원화 대비 올라 원화가 전반적으로 약했던 날입니다.";
+  if (hi === "down") return "모든 통화가 원화 대비 내려 원화가 전반적으로 강했던 날입니다.";
+  if (hi === "flat") return "오른 통화 없이 보합이거나 내려, 원화가 대체로 강했던 날입니다.";
+  if (lo === "flat") return "내린 통화 없이 보합이거나 올라, 원화가 대체로 약했던 날입니다.";
+  return "통화마다 방향이 엇갈려 원화 요인보다 각 통화 자체의 움직임이 더 드러난 날입니다.";
+}
+
 function tradeImpact(usd: FxRate, periods: PeriodChanges): Impact {
   const y = periods.d365;
   const m = periods.d30;
@@ -918,7 +968,7 @@ export function buildFxContent(fx: FxData, view: FxHubView = buildFxHubView(fx))
 
   /* summary */
   const line1 =
-    `원/달러 환율(매매기준율)은 ${fmtRate(usd.price)}으로 전일 대비 ${dayMove(usd.change, usd.changePct)}.`;
+    `${fmtKstDate(asOf)} 기준 원/달러 환율(매매기준율)은 1달러당 ${fmtRate(usd.price)}으로 전일 대비 ${dayMove(usd.change, usd.changePct)}.`;
   const line2 = view.usdSplit
     ? `${view.usdSplit.headline}: 달러인덱스 ${fmtPct(view.usdSplit.dollar)}, 원화 고유 요인 ${fmtPct(view.usdSplit.won)}p.`
     : isNum(m1)
@@ -950,11 +1000,7 @@ export function buildFxContent(fx: FxData, view: FxHubView = buildFxHubView(fx))
       body:
         `달러를 제외한 ${fx.rates.length - 1}개 통화 가운데 원화 대비 변동률이 가장 높은 통화는 ${sp.short}(${sp.unitLabel} ${fmtRate(s.price)}, ${fmtPct(s.changePct)}), ` +
         `가장 낮은 통화는 ${wp.short}(${wp.unitLabel} ${fmtRate(w.price)}, ${fmtPct(w.changePct)})입니다. ` +
-        (dirOf(s.changePct) === "up" && dirOf(w.changePct) === "up"
-          ? "모든 통화가 원화 대비 올라 원화가 전반적으로 약했던 날입니다."
-          : dirOf(s.changePct) === "down" && dirOf(w.changePct) === "down"
-            ? "모든 통화가 원화 대비 내려 원화가 전반적으로 강했던 날입니다."
-            : "통화마다 방향이 엇갈려 원화 요인보다 각 통화 자체의 움직임이 더 드러난 날입니다."),
+        breadthSentence(s.changePct, w.changePct),
       tone: "flat",
     });
   }
@@ -966,7 +1012,7 @@ export function buildFxContent(fx: FxData, view: FxHubView = buildFxHubView(fx))
       body:
         (isNum(view.periods.d365) ? `1년 전 원/달러 환율은 약 ${fmtRate(valueBefore(usd.price, view.periods.d365))}이었고 지금은 ${fmtRate(usd.price)}입니다. ` : "") +
         "변화율은 달력일 기준이며, 환율이 오르면(원화 약세) 달러를 살 때 원화가 더 들고 내리면 덜 듭니다.",
-      tone: dirOf(m1),
+      tone: "flat",
     });
   }
 

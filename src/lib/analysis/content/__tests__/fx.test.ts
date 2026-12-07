@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CURRENCIES } from "../../../data/universe";
 import {
+  breadthSentence,
   buildCurrencyContent,
   buildCurrencyView,
   buildFxContent,
@@ -271,5 +272,55 @@ describe("buildCurrencyContent (/exchange/[currency])", () => {
     const gbp = fx.rates.find((r) => r.code === "GBP")!;
     const c = buildCurrencyContent(fx, gbp);
     expect(c.impacts[0].audience).toBe("영국 유학·해외 송금");
+  });
+});
+
+describe("M11 review fixes", () => {
+  it("periodChanges falls back to the first point when a 1-year feed starts just short of 365 days", () => {
+    const pc = periodChanges(series(362, 100, 120, 0));
+    expect(pc.d365).toBeCloseTo(20, 6);
+    // not enough coverage → still undefined
+    expect(periodChanges(series(300, 100, 120, 0)).d365).toBeUndefined();
+  });
+
+  it("range meter at the 1-year low/high describes the extreme instead of '0% 지점'", () => {
+    const low = computeRangeMeter(series(300, 1500, 1300, 0))!;
+    expect(low.band).toBe("최저치");
+    expect(low.detail).toContain("가장 낮습니다");
+    expect(low.detail).not.toContain("0% 지점");
+    const high = computeRangeMeter(series(300, 1300, 1500, 0))!;
+    expect(high.band).toBe("최고치");
+    expect(high.detail).toContain("가장 높습니다");
+  });
+
+  it("breadth sentence does not call a flat-vs-down day '엇갈려'", () => {
+    expect(breadthSentence(0.01, -0.71)).toContain("원화가 대체로 강했던");
+    expect(breadthSentence(0.6, -0.02)).toContain("원화가 대체로 약했던");
+    expect(breadthSentence(0.6, 0.2)).toContain("모든 통화가 원화 대비 올라");
+    expect(breadthSentence(-0.1, -0.7)).toContain("모든 통화가 원화 대비 내려");
+    expect(breadthSentence(0.4, -0.4)).toContain("엇갈려");
+    expect(breadthSentence(0.01, -0.01)).toContain("거의 움직이지 않은");
+  });
+
+  it("USD page differs from the /exchange hub: own H1 and FAQ questions, dated first summary line", () => {
+    const fx = makeFx("down");
+    const usdDef = CURRENCIES.find((c) => c.code === "USD")!;
+    expect(currencyH1(usdDef)).toBe("달러 환전·환산표 (미국 달러 환율)");
+    const hub = buildFxContent(fx);
+    const usd = buildCurrencyContent(fx, fx.usd);
+    const hubQs = new Set(hub.faq.map((f) => f.q));
+    expect(usd.faq.filter((f) => hubQs.has(f.q))).toEqual([]);
+    expect(usd.faq[0].q).toBe("100달러는 한국 돈으로 얼마인가요?");
+    expect(usd.faq[0].a).toContain(`${Math.round(100 * fx.usd.price).toLocaleString("ko-KR")}원`);
+    expect(hub.summary[0]).toMatch(/^\d{4}\.\d{2}\.\d{2} 기준 원\/달러 환율/);
+    expect(usd.summary[0]).toMatch(/^\d{4}\.\d{2}\.\d{2} 기준 달러 매매기준율/);
+  });
+
+  it("every currency background is unique and carries the 기준일 note", () => {
+    const fx = makeFx("up");
+    const backgrounds = CURRENCIES.map((c) => currencyProfile(c).background);
+    expect(new Set(backgrounds).size).toBe(CURRENCIES.length);
+    const jpy = fx.rates.find((r) => r.code === "JPY")!;
+    expect(allText(buildCurrencyContent(fx, jpy))).toContain("기준 일반 정보");
   });
 });

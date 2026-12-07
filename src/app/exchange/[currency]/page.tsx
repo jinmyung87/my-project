@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFxData } from "@/lib/data/market";
 import { CURRENCIES, currencyBySlug } from "@/lib/data/universe";
-import { fmtNum, fmtPct, isNum } from "@/lib/format";
+import { fmtKstDate, fmtNum, fmtPct, isNum } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
-import type { FxRate } from "@/lib/types";
+import type { FxRate, Quote } from "@/lib/types";
 import {
   buildCurrencyContent,
   buildCurrencyView,
@@ -46,12 +46,21 @@ import { CurrencyLinks } from "../_components/CurrencyLinks";
 import { DecompositionCard } from "../_components/DecompositionCard";
 import { TimingMeter } from "../_components/TimingMeter";
 
+const pctOrDash = (n: number | undefined) => (isNum(n) ? fmtPct(n) : "-");
+const spark = (history: [number, number][] | undefined) => history?.slice(-30).map((p) => p[1]);
+const won = (n: number) => `${fmtNum(Math.round(n))}원`;
+/** 금리는 수준(%)의 변동을 %p로 적는다 — 금리 자체의 등락률(%)과 혼동하지 않도록. */
+const yieldSub = (q: Quote) => (isNum(q.change) ? `금리 · 전일 대비 ${q.change > 0.005 ? "+" : q.change < -0.005 ? "-" : ""}${fmtNum(Math.abs(q.change), 2)}%p` : "금리");
+/** /exchange 가 "달러 환율" 검색어를 맡으므로 달러 상세 페이지는 환전·환산 검색어를 쓴다. */
+const USD_KEYWORDS = ["달러 환전", "달러 환전 계산기", "달러 환산", "100달러 한국돈", "1달러 원화", "달러 환차익 계산", "미국 달러 환율", "USD KRW"];
+
 export function generateStaticParams() {
   return CURRENCIES.map((c) => ({ currency: c.slug }));
 }
 
 function titleOf(p: CurrencyProfile): string {
-  if (p.code === "USD") return "미국 달러 환율(USD/KRW) — 1년 범위 내 위치·추세 진단·환차손익 계산";
+  // "달러 환율" itself belongs to /exchange; this page targets the 환전·환산 intent.
+  if (p.code === "USD") return "달러 환전 계산기·환산표 — 100달러·1,000달러 원화 금액과 평가손익 (USD/KRW)";
   return `${p.short} 환율 오늘 — ${p.unitLabel} 원화 시세·현찰 살 때/팔 때·환전 계산기`;
 }
 
@@ -62,19 +71,21 @@ export async function generateMetadata({ params }: PageProps<"/exchange/[currenc
   const p = currencyProfile(def);
   const fx = await getFxData();
   const rate = fx?.rates.find((r) => r.code === def.code);
+  const asOf = rate?.time || fx?.status.fetchedAt;
+  const isUsd = def.code === "USD";
   return pageMetadata({
     title: titleOf(p),
-    description: rate
-      ? `${fxMetaLead(rate, rate.time || fx?.status.fetchedAt || 0)} ${p.place} 여행·송금 시 받는 금액, 최근 1년 범위 내 위치와 추세 진단.`
-      : `${def.name}(${def.code}) 원화 환율과 현찰 살 때·팔 때 추정 환율, 최근 1년 범위 내 위치, 환전 계산기를 제공합니다.`,
+    description:
+      rate && asOf
+        ? isUsd
+          ? `${fmtKstDate(asOf)} 기준 100달러는 약 ${won(100 * rate.price)}(매매기준율 ${fmtRate(rate.price)}), 현찰로 살 때 약 ${won(100 * rate.cashBuy)}(추정). 달러 금액별 원화 환산표, 우대율별 환전 금액, 평가손익 계산기.`
+          : `${fxMetaLead(rate, asOf)} ${p.place} 여행·송금 시 받는 금액, 최근 1년 범위 내 위치와 추세 진단.`
+        : `${def.name}(${def.code}) 원화 환율과 현찰 살 때·팔 때 추정 환율, 최근 1년 범위 내 위치, 환전 계산기를 제공합니다.`,
     path: `/exchange/${def.slug}`,
-    keywords: def.keywords,
+    keywords: isUsd ? USD_KEYWORDS : def.keywords,
   });
 }
 
-const pctOrDash = (n: number | undefined) => (isNum(n) ? fmtPct(n) : "-");
-const spark = (history: [number, number][] | undefined) => history?.slice(-30).map((p) => p[1]);
-const won = (n: number) => `${fmtNum(Math.round(n))}원`;
 
 /** Smallest row of the conversion table: a round foreign amount worth roughly 1,000–10,000원. */
 function tableBase(rate: FxRate): number {
@@ -96,7 +107,7 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
     <Breadcrumbs
       items={[
         { name: "환율", href: "/exchange" },
-        { name: `${p.short} 환율`, href: path },
+        { name: isUsd ? "달러 환전·환산표" : `${p.short} 환율`, href: path },
       ]}
     />
   );
@@ -138,7 +149,7 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
         priceLabel={`${def.name} ${p.unitLabel}`}
         price={rate.price}
         currency=""
-        change={hasHistory ? rate.change : undefined}
+        change={hasHistory && Math.abs(rate.change) >= 1 ? rate.change : undefined}
         changePct={hasHistory ? rate.changePct : undefined}
         priceSuffix="원"
         subs={[
@@ -154,7 +165,7 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
         status={fx.status}
       >
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <WatchButton item={{ id: `fx:${def.slug}`, label: `${p.short} 환율`, href: path }} />
+          <WatchButton item={{ id: `fx:${def.slug}`, label: `${p.short} 환율`, href: isUsd ? "/exchange" : path }} />
           <span className="text-xs text-muted">
             {def.unit !== 1 ? `${p.unitLabel} 기준입니다. ` : ""}현찰·송금 환율은 통상적인 은행 스프레드를 적용한 추정치입니다.
           </span>
@@ -399,7 +410,7 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
               )}
               {fx.dxy && <MiniQuote name="달러인덱스" sub="주요 6개 통화 대비" href="/exchange" price={fx.dxy.price} currency="pt" changePct={fx.dxy.changePct} spark={spark(fx.dxy.history)} />}
               {isUsd && fx.us10y && (
-                <MiniQuote name="미 국채 10년물" sub="금리" href="/stocks" price={fx.us10y.price} currency="%" changePct={fx.us10y.changePct} spark={spark(fx.us10y.history)} />
+                <MiniQuote name="미 국채 10년물" sub={yieldSub(fx.us10y)} href="/stocks" price={fx.us10y.price} currency="%" spark={spark(fx.us10y.history)} />
               )}
             </div>
           </Section>
