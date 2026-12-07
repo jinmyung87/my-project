@@ -196,18 +196,32 @@ export function computeSignal(points: Point[] | undefined, opts: SignalOptions =
   return { score, label, tone, summary: summarize(subject, score, label, stats), factors, stats, enoughData: true };
 }
 
+/** "금값" → "금값은", "S&P 500" → "S&P 500은", "Pi Network" → "Pi Network는" (topic particle by final sound). */
+export function topic(word: string): string {
+  const w = word.trim();
+  const ch = w.replace(/[\s)\]"'’.]+$/, "").slice(-1);
+  if (!ch) return `${w}은(는)`;
+  const code = ch.charCodeAt(0);
+  let batchim: boolean;
+  if (code >= 0xac00 && code <= 0xd7a3) batchim = (code - 0xac00) % 28 !== 0;
+  else if (/[0-9]/.test(ch)) batchim = "013678".includes(ch);
+  else if (/[a-z]/i.test(ch)) batchim = "lmnr".includes(ch.toLowerCase());
+  else return `${w}은(는)`;
+  return `${w}${batchim ? "은" : "는"}`;
+}
+
 function summarize(subject: string, score: number, label: SignalLabel, s: SignalStats): string {
   const parts: string[] = [];
   const trend =
     label === "강한 상승 추세"
-      ? `${subject}은(는) 단기·중기·장기 평균선 위에서 강한 상승 추세를 보이고 있습니다`
+      ? `${topic(subject)} 단기·중기·장기 평균선 위에서 강한 상승 추세를 보이고 있습니다`
       : label === "상승 우위"
-        ? `${subject}은(는) 평균선 대비 위쪽에 머물며 상승 우위 흐름입니다`
+        ? `${topic(subject)} 평균선 대비 위쪽에 머물며 상승 우위 흐름입니다`
         : label === "중립·횡보"
-          ? `${subject}은(는) 뚜렷한 방향 없이 평균선 부근에서 횡보하고 있습니다`
+          ? `${topic(subject)} 뚜렷한 방향 없이 평균선 부근에서 횡보하고 있습니다`
           : label === "하락 우위"
-            ? `${subject}은(는) 평균선 아래에서 하락 우위 흐름입니다`
-            : `${subject}은(는) 주요 평균선을 모두 밑도는 강한 하락 추세입니다`;
+            ? `${topic(subject)} 평균선 아래에서 하락 우위 흐름입니다`
+            : `${topic(subject)} 주요 평균선을 모두 밑도는 강한 하락 추세입니다`;
   parts.push(`${trend} (추세 점수 ${score > 0 ? "+" : ""}${score}).`);
   if (s.rsi14 !== undefined && s.rsi14 >= 70) parts.push(`RSI ${s.rsi14.toFixed(0)}로 단기 과열 구간이라 급등락에 유의할 필요가 있습니다.`);
   else if (s.rsi14 !== undefined && s.rsi14 <= 30) parts.push(`RSI ${s.rsi14.toFixed(0)}로 단기 과매도 구간입니다. 반등과 추가 하락이 모두 가능한 변동성 구간입니다.`);
