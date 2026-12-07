@@ -531,6 +531,10 @@ export async function getMarketCapData(): Promise<MarketCapData | null> {
     image: c.image,
   }));
 
+  /** Foreign companies that appear in the US screener (ADRs / US listings) → home country. */
+  const US_LISTED_FOREIGN: Record<string, string> = {
+    TSM: "TW", ASML: "NL", SKHY: "KR", NVO: "DK", SAP: "DE", TM: "JP", BABA: "CN", AZN: "GB", SHEL: "GB", HSBC: "GB", NVS: "CH", SONY: "JP", PDD: "CN", ARM: "GB", SHOP: "CA", RY: "CA", TD: "CA", MUFG: "JP", SAN: "ES", UL: "GB", BHP: "AU", TTE: "FR", HDB: "IN", INFY: "IN",
+  };
   const usCaps: AssetCap[] = (stocks?.us ?? [])
     .filter((s) => s.marketCap)
     .map((s) => ({
@@ -538,7 +542,7 @@ export async function getMarketCapData(): Promise<MarketCapData | null> {
       name: s.name,
       nameEn: s.symbol,
       kind: "stock" as const,
-      country: s.symbol === "TSM" ? "TW" : "US",
+      country: US_LISTED_FOREIGN[s.symbol] ?? "US",
       symbol: s.symbol,
       marketCapUsd: s.marketCap as number,
       marketCapKrw: toKrw(s.marketCap as number),
@@ -571,7 +575,9 @@ export async function getMarketCapData(): Promise<MarketCapData | null> {
     extras.push({ key: w.key, name: w.name, nameEn: w.nameEn, kind: "stock", country: w.country, symbol: w.symbol, marketCapUsd: usd, marketCapKrw: toKrw(usd), price: s.price, priceCurrency: w.currency, changePct: s.changePct, estimated: true });
   }
 
-  const world = [...commodities, ...cryptoCaps.filter((c) => !STABLECOINS.has(c.symbol ?? "")), ...usCaps, ...krCaps, ...extras]
+  // A Korean company listed both in Seoul (krCaps, 추정) and in the US (e.g. SK hynix "SKHY") must be counted once in the world ranking.
+  const usCapsForWorld = krCaps.length ? usCaps.filter((c) => c.country !== "KR") : usCaps;
+  const world = [...commodities, ...cryptoCaps.filter((c) => !STABLECOINS.has(c.symbol ?? "")), ...usCapsForWorld, ...krCaps, ...extras]
     .filter((a) => a.marketCapUsd > 0)
     .sort((a, b) => b.marketCapUsd - a.marketCapUsd)
     .slice(0, 50);
