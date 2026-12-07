@@ -11,8 +11,10 @@ import {
   analysisKeywords,
   analysisTitle,
   HUB_FAQ,
+  groupByBias,
   nearestZone,
   READING_GUIDE,
+  sameBiasAssets,
   subj,
 } from "../page-content";
 
@@ -157,5 +159,45 @@ describe("diffAnalyses", () => {
     const d = diffAnalyses(prev, cur)!;
     expect(d.newEvents.length).toBeGreaterThanOrEqual(1);
     expect(d.lines.some((l) => l.startsWith("새 구조 신호"))).toBe(true);
+  });
+});
+
+describe("coin-group page content", () => {
+  const SOL: ChartAssetMeta = { id: "solana", name: "솔라나", pairLabel: "SOL/KRW (업비트)", currency: "KRW", digits: 0, marketHref: "/crypto/solana", group: "coin", symbol: "SOL" };
+  const ADA: ChartAssetMeta = { id: "cardano", name: "에이다", pairLabel: "ADA/KRW (업비트)", currency: "KRW", digits: 1, marketHref: "/crypto/cardano", group: "coin", symbol: "ADA" };
+
+  it("title / H1 / keywords carry Korean name + symbol", () => {
+    expect(analysisTitle(SOL)).toContain("솔라나 지지선·저항선 오늘 — SOL 차트 분석");
+    const a = analyzeChart(series(200, (i) => 200_000 * Math.exp(0.003 * i) * wave(i)), SOL);
+    const h1 = analysisH1(SOL, a.asOf);
+    expect(h1.startsWith("솔라나 지지선·저항선 오늘 — SOL 차트 분석 (")).toBe(true);
+    clean(h1);
+    const kw = analysisKeywords(SOL);
+    for (const k of ["솔라나 지지선", "솔라나 저항선", "SOL 차트 분석", "SOL support resistance", "SOL chart analysis"]) expect(kw).toContain(k);
+    // core asset titles unchanged
+    expect(analysisTitle(BTC)).toBe("비트코인 지지선·저항선 오늘 — 차트 분석·ICT 구조·상승/하락 우위 진단");
+  });
+
+  it("coin FAQ has live numbers and clean particles", () => {
+    const a = analyzeChart(series(200, (i) => 600 * Math.exp(-0.002 * i) * wave(i)), ADA);
+    const faq = analysisFaq(a);
+    const item = faq.find((f) => f.q.includes("ADA"));
+    expect(item?.a).toContain("KRW-ADA");
+    expect(item?.a).toContain("200개");
+    for (const f of faq) {
+      clean(f.q);
+      clean(f.a);
+    }
+    expect(faq.some((f) => f.q.includes("에이다는 상승 우위"))).toBe(true);
+  });
+
+  it("same-bias strip and bias groups", () => {
+    const up1 = analyzeChart(UP, BTC);
+    const up2 = analyzeChart(UP, SOL);
+    const down = analyzeChart(DOWN, ADA);
+    expect(sameBiasAssets(up1, [up1, up2, down]).map((x) => x.meta.id)).toEqual(up1.bias.side === up2.bias.side ? ["solana"] : []);
+    const g = groupByBias([up1, up2, down]);
+    expect(g.up.length + g.neutral.length + g.down.length).toBe(3);
+    expect(g.down.every((x) => x.bias.side === "down")).toBe(true);
   });
 });

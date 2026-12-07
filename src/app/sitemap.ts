@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
-import { CHART_ASSETS, getAllChartAnalyses } from "@/lib/data/chart-analysis";
+import { analysisSitemapEntries, getAllChartAnalyses } from "@/lib/data/chart-analysis";
 import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/market";
 import { CURRENCIES, PRERENDER_COIN_IDS } from "@/lib/data/universe";
 import { absoluteUrl } from "@/lib/seo";
+import { convertSitemapEntries } from "@/lib/analysis/content/convert";
 import { LEGAL_UPDATED } from "./terms/_shared/legal";
 
 type Entry = MetadataRoute.Sitemap[number];
@@ -71,9 +72,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/trending", latest, "hourly", 0.8),
     entry("/briefing", latest, "daily", 0.8),
     entry("/analysis", analysisHubAt, "daily", 0.9),
-    ...CHART_ASSETS.map((m) => entry(`/analysis/${m.id}`, analysisAt.get(m.id), "daily", 0.8)),
+    ...(await analysisSitemapEntries()),
     ...CURRENCIES.map((c) => entry(`/exchange/${c.slug}`, fxAt, "hourly", c.slug === "usd" || c.slug === "jpy" ? 0.8 : 0.7)),
+    ...convertSitemapEntries().map((e) => entry(e.path, e.kind === "gold" ? goldAt : fxAt, e.changeFrequency, e.priority)),
     ...uniqueCoinIds.map((id, i) => entry(`/crypto/${id}`, cryptoAt, "hourly", i < 10 ? 0.7 : 0.5)),
+    entry("/alerts", legalAt, "monthly", 0.5),
     entry("/premium", legalAt, "monthly", 0.5),
     entry("/about", legalAt, "monthly", 0.5),
     entry("/terms", legalAt, "yearly", 0.2),

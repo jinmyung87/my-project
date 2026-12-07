@@ -1,0 +1,55 @@
+/* Subtle background flash when a live value changes: red = up, blue = down (Korean market colours). */
+.flashUp,
+.flashDown {
+  border-radius: 4px;
+  animation-duration: 1.4s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.flashUp {
+  animation-name: flash-up;
+}
+.flashDown {
+  animation-name: flash-down;
+}
+@keyframes flash-up {
+  0% {
+    background-color: var(--color-up-soft);
+    box-shadow: 0 0 0 2px var(--color-up-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+@keyframes flash-down {
+  0% {
+    background-color: var(--color-down-soft);
+    box-shadow: 0 0 0 2px var(--color-down-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flashUp,
+  .flashDown {
+    animation: none;
+  }
+}
+
+/* "자동 갱신 중" dot */
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+}
+.dotIdle {
+  background: var(--color-flat);
+}
+.dotError {
+  background: #d97706;
+}

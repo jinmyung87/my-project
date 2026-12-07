@@ -64,7 +64,12 @@ export function WatchlistBar({
             </span>
           )}
         </h2>
-        <p className="text-[11px] text-muted">이 기기 브라우저에만 저장됩니다</p>
+        <p className="flex items-center gap-2 text-[11px] text-muted">
+          이 기기 브라우저에만 저장됩니다
+          <Link href="/alerts" className="inline-flex min-h-11 items-center font-semibold text-brand-2 underline underline-offset-2">
+            내 알림
+          </Link>
+        </p>
       </div>
 
       {!ready ? (

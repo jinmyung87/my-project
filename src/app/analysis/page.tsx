@@ -14,11 +14,11 @@ import { Toc } from "@/components/ui/Toc";
 import { ANALYSIS_NOTES } from "@/components/analysis/notes";
 import type { ChartAnalysis } from "@/lib/analysis/chart/contracts";
 import { monthDay } from "@/lib/analysis/chart/engine";
-import { HUB_FAQ, READING_GUIDE, scoreText } from "@/lib/analysis/chart/page-content";
+import { BIAS_SIDE_LABEL, groupByBias, HUB_FAQ, READING_GUIDE, scoreText } from "@/lib/analysis/chart/page-content";
 import { CHART_ASSETS, getAllChartAnalyses, getPreviousChartAnalysis } from "@/lib/data/chart-analysis";
 import { fmtKstDateTime } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
-import { AnalysisCard } from "./_components/BiasPill";
+import { AnalysisCard, BiasChip } from "./_components/BiasPill";
 
 const H1 = "오늘의 차트 분석 — 지지선·저항선·ICT 구조";
 
@@ -43,13 +43,26 @@ export async function generateMetadata(): Promise<Metadata> {
   const c = counts(list);
   const btc = list.find((a) => a.meta.id === "bitcoin" && !a.insufficient);
   const description = c.total
-    ? `${asOf ? `${monthDay(asOf)} 일봉 종가 기준 ` : ""}비트코인·이더리움·금·환율·코스피·나스닥 등 ${c.total}개 자산의 지지선·저항선과 ICT 구조(BOS·CHoCH·유동성·프리미엄/디스카운트)를 자동으로 그렸습니다. 상승 우위 ${c.up}개, 중립 ${c.neutral}개, 하락 우위 ${c.down}개${btc ? `, 비트코인 ${btc.bias.label}(${scoreText(btc.bias.score)})` : ""}.`
+    ? `${asOf ? `${monthDay(asOf)} 일봉 종가 기준 ` : ""}비트코인·금·환율·코스피·나스닥과 솔라나·도지코인 등 코인 TOP 20까지 ${c.total}개 자산의 지지선·저항선과 ICT 구조(BOS·CHoCH·유동성·프리미엄/디스카운트)를 자동으로 그렸습니다. 상승 우위 ${c.up}개, 중립 ${c.neutral}개, 하락 우위 ${c.down}개${btc ? `, 비트코인 ${btc.bias.label}(${scoreText(btc.bias.score)})` : ""}.`
     : "비트코인·금·환율·코스피 등 주요 자산의 지지선·저항선과 ICT 시장 구조를 일봉 종가로 자동 분석하는 차트 구조 진단.";
   return pageMetadata({
-    title: "오늘의 차트 분석 — 비트코인·금·환율·코스피 지지선·저항선과 ICT 구조 진단",
+    title: "오늘의 차트 분석 — 비트코인·코인 TOP 20·금·환율·코스피 지지선·저항선과 ICT 구조 진단",
     description,
     path: "/analysis",
-    keywords: ["차트 분석", "지지선 저항선", "ICT 이론", "BOS CHoCH", "비트코인 차트 분석", "코스피 차트 분석", "환율 차트 분석", "금 차트 분석", "기술적 분석"],
+    keywords: [
+      "차트 분석",
+      "지지선 저항선",
+      "ICT 이론",
+      "BOS CHoCH",
+      "비트코인 차트 분석",
+      "코인 차트 분석",
+      "알트코인 지지선",
+      ...list.filter((a) => a.meta.group === "coin" && !a.insufficient).slice(0, 8).map((a) => `${a.meta.name} 차트 분석`),
+      "코스피 차트 분석",
+      "환율 차트 분석",
+      "금 차트 분석",
+      "기술적 분석",
+    ],
   });
 }
 
@@ -60,6 +73,10 @@ export default async function AnalysisHubPage() {
   const featured = list.find((a) => a.meta.id === "bitcoin") ?? list[0];
   const asOf = latestAsOf(list);
   const c = counts(list);
+  const ready = list.filter((a) => !a.insufficient);
+  const coreList = CHART_ASSETS.map((m) => list.find((a) => a.meta.id === m.id)).filter((a): a is ChartAnalysis => Boolean(a));
+  const coinList = ready.filter((a) => a.meta.group === "coin");
+  const byBias = groupByBias(list);
   const changedCount = list.filter((a) => !a.insufficient && prevLabel.has(a.meta.id) && prevLabel.get(a.meta.id) !== a.bias.label).length;
 
   const quotes: Record<string, { price: string }> = {};
@@ -89,7 +106,9 @@ export default async function AnalysisHubPage() {
       <Toc
         items={[
           { id: "featured", label: "비트코인 분석 과정" },
-          { id: "assets", label: "자산별 분석" },
+          { id: "by-bias", label: "우위별 보기" },
+          { id: "assets", label: "주요 자산" },
+          { id: "coins", label: "코인 TOP 20" },
           { id: "guide", label: "읽는 법" },
           { id: "faq", label: "자주 묻는 질문" },
         ]}
@@ -112,17 +131,52 @@ export default async function AnalysisHubPage() {
         </Callout>
       )}
 
-      <Section id="assets" title="자산별 차트 분석" subtitle="구조 점수(-100~+100)와 가장 가까운 지지·저항 구간 · 상승 우위 빨강, 하락 우위 파랑">
-        {list.length ? (
+      {ready.length > 0 && (
+        <Section id="by-bias" title="우위별로 보기 — 상승 우위 · 중립 · 하락 우위" subtitle="구조 점수 순으로 정렬 · 이름을 누르면 지지선·저항선 상세 분석으로 이동합니다">
+          <div className="grid gap-3 md:grid-cols-3">
+            {(["up", "neutral", "down"] as const).map((side) => (
+              <div key={side} className="card">
+                <h3 className={`text-sm font-bold ${side === "up" ? "text-up" : side === "down" ? "text-down" : "text-muted"}`}>
+                  {BIAS_SIDE_LABEL[side]} <span className="num font-semibold text-muted">{byBias[side].length}개</span>
+                </h3>
+                {byBias[side].length ? (
+                  <ul className="mt-2 space-y-1.5">
+                    {byBias[side].map((a) => (
+                      <li key={a.meta.id}>
+                        <BiasChip analysis={a} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-muted">오늘은 해당하는 자산이 없습니다.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section id="assets" title="주요 자산 차트 분석" subtitle="비트코인·이더리움·리플·금·환율·주가지수 · 구조 점수(-100~+100)와 가장 가까운 지지·저항 구간">
+        {coreList.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {CHART_ASSETS.map((m) => list.find((a) => a.meta.id === m.id))
-              .filter((a): a is ChartAnalysis => Boolean(a))
-              .map((a) => (
-                <AnalysisCard key={a.meta.id} analysis={a} prevLabel={prevLabel.get(a.meta.id)} />
-              ))}
+            {coreList.map((a) => (
+              <AnalysisCard key={a.meta.id} analysis={a} prevLabel={prevLabel.get(a.meta.id)} />
+            ))}
           </ul>
         ) : (
           <p className="card text-sm text-muted">자산별 분석 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p>
+        )}
+      </Section>
+
+      <Section id="coins" title="코인 TOP 20 차트 분석" subtitle="업비트 원화마켓에 상장된 시가총액 상위 코인(스테이블코인 제외) · 업비트 일봉 종가 기준">
+        {coinList.length ? (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {coinList.map((a) => (
+              <AnalysisCard key={a.meta.id} analysis={a} prevLabel={prevLabel.get(a.meta.id)} />
+            ))}
+          </ul>
+        ) : (
+          <p className="card text-sm text-muted">코인 일봉 데이터를 아직 불러오지 못했습니다. 데이터가 쌓이면 코인별 지지선·저항선 분석이 자동으로 채워집니다.</p>
         )}
         <p className="mt-2 px-1 text-xs leading-5 text-muted">
           구조 점수는 과거 가격 패턴을 요약한 값이며 예측이 아닙니다. 지지·저항은 과거에 가격이 돌아섰던 구간으로, 같은 결과를 보장하지 않습니다. 자동 생성된
@@ -171,14 +225,18 @@ export default async function AnalysisHubPage() {
           <SubscribeBox
             source="analysis"
             title="매일 아침 차트 분석 요약 받기"
-            description="9개 자산의 상승·하락 우위와 가까운 지지·저항 구간을 한 번에 정리해 보내 드립니다. 정보성 안내이며 투자 권유가 아닙니다."
+            description="주요 자산과 코인 TOP 20의 상승·하락 우위와 가까운 지지·저항 구간을 한 번에 정리해 보내 드립니다. 정보성 안내이며 투자 권유가 아닙니다."
           />
         </div>
       </div>
 
       <RelatedLinks
         current="/analysis"
-        extra={CHART_ASSETS.slice(0, 6).map((m) => ({ href: `/analysis/${m.id}`, label: `${m.name} 차트 분석`, desc: `${m.name} 지지선·저항선과 구조 진단` }))}
+        extra={[...CHART_ASSETS.slice(0, 4), ...coinList.slice(0, 4).map((a) => a.meta)].map((m) => ({
+          href: `/analysis/${m.id}`,
+          label: `${m.name} 차트 분석`,
+          desc: `${m.name} 지지선·저항선과 구조 진단`,
+        }))}
       />
 
       <Disclaimer extra="차트 분석은 일봉 종가로 계산한 규칙 기반 구조 진단입니다. 매매 권유가 아니며, 자동 생성된 해설에는 오류가 있을 수 있습니다." />

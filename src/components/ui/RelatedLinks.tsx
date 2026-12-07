@@ -31,6 +31,11 @@ export const POPULAR_SUB_PAGES: RelatedLink[] = [
   { href: "/crypto/solana", label: "솔라나 시세", desc: "솔라나(SOL) 원화 시세와 추세 진단" },
 ];
 
+/** Tool pages appended after the popular sub pages (return-visit features). */
+export const TOOL_PAGES: RelatedLink[] = [
+  { href: "/alerts", label: "내 가격 알림", desc: "정한 가격·등락폭·김프·지지/저항 구간 도달 시 브라우저 알림" },
+];
+
 const KEYWORD_LABEL: Record<string, string> = {
   "/gold": "오늘 금시세",
   "/exchange": "달러 환율",
@@ -67,7 +72,7 @@ export function RelatedLinks({
   const hubs: RelatedLink[] = NAV.map((n) => ({ href: n.href, label: KEYWORD_LABEL[n.href] ?? n.label, desc: HUB_DESC[n.href] }));
   const seen = new Set<string>();
   const links: RelatedLink[] = [];
-  for (const l of [...extra, ...hubs, ...POPULAR_SUB_PAGES]) {
+  for (const l of [...extra, ...hubs, ...POPULAR_SUB_PAGES, ...TOOL_PAGES]) {
     const href = l.href.replace(/\/$/, "") || "/";
     if (href === current || seen.has(href)) continue;
     seen.add(href);

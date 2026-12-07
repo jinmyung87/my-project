@@ -13,17 +13,27 @@
  */
 import type { Point } from "@/lib/types";
 
-/** Slugs used in /analysis/[asset]. Keep in sync with CHART_ASSETS in engine/data loader. */
-export type ChartAssetId =
-  | "bitcoin"
-  | "ethereum"
-  | "ripple"
-  | "gold"
-  | "usdkrw"
-  | "kospi"
-  | "kosdaq"
-  | "spx"
-  | "nasdaq";
+/** The 9 hand-configured assets (indices, FX, gold, BTC/ETH/XRP). Their ids and URLs never change. */
+export const CORE_CHART_ASSET_IDS = ["bitcoin", "ethereum", "ripple", "gold", "usdkrw", "kospi", "kosdaq", "spx", "nasdaq"] as const;
+export type CoreChartAssetId = (typeof CORE_CHART_ASSET_IDS)[number];
+
+/**
+ * Slug used in /analysis/[asset]: one of CORE_CHART_ASSET_IDS or a CoinGecko coin id (same slug as /crypto/[id]).
+ * A plain string at the type level — validate with `isChartAssetSlug()` (shape) and the loader's
+ * `isChartAssetId()` (membership in the current asset list).
+ */
+export type ChartAssetId = string;
+
+const SLUG_RE = /^[a-z0-9]+(?:[-.][a-z0-9]+)*$/;
+
+/** Shape check for an asset slug (lower-case CoinGecko-style id, ≤ 64 chars). Pure; does not check membership. */
+export function isChartAssetSlug(id: unknown): id is ChartAssetId {
+  return typeof id === "string" && id.length > 0 && id.length <= 64 && SLUG_RE.test(id);
+}
+
+export function isCoreChartAssetId(id: string): id is CoreChartAssetId {
+  return (CORE_CHART_ASSET_IDS as readonly string[]).includes(id);
+}
 
 export interface ChartAssetMeta {
   id: ChartAssetId;
@@ -35,8 +45,12 @@ export interface ChartAssetMeta {
   currency: "USD" | "KRW" | "";
   /** digits for price labels on the chart (0 for KRW coins & indices with big values, 2 for FX…) */
   digits: number;
-  /** Related market page, e.g. "/bitcoin", "/gold", "/exchange", "/stocks" */
+  /** Related market page, e.g. "/bitcoin", "/gold", "/exchange", "/stocks", "/crypto/solana" */
   marketHref: string;
+  /** "core" = the 9 configured assets, "coin" = Upbit-listed top coins added from the market-cap list. Default "core". */
+  group?: "core" | "coin";
+  /** Ticker for coins, e.g. "SOL" (keywords, titles). */
+  symbol?: string;
 }
 
 /** A confirmed swing point (fractal pivot on closes: higher/lower than `k` bars on each side). */

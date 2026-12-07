@@ -398,9 +398,13 @@ export async function getCoinDetail(id: string): Promise<{ coin: Coin; krwHistor
 
 export async function getUpbitDailyCandles(market: string): Promise<{ points: Point[]; status: DataStatus } | null> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 600, expire: 86400 });
   const f = await safe(C.upbitCandles(market));
-  if (!f) return null;
+  if (!f) {
+    // usually a 429: try again soon instead of keeping "no data" for 10 minutes
+    cacheLife("minutes");
+    return null;
+  }
+  cacheLife({ stale: 300, revalidate: 600, expire: 86400 });
   return { points: f.data, status: statusOf([f]) };
 }
 

@@ -17,7 +17,7 @@ import { RelatedLinks } from "@/components/ui/RelatedLinks";
 import { Section } from "@/components/ui/Section";
 import { Toc } from "@/components/ui/Toc";
 import type { AffiliateCategory } from "@/lib/affiliates";
-import type { ChartAnalysis, ChartAssetId, ChartAssetMeta, PriceZone } from "@/lib/analysis/chart/contracts";
+import type { ChartAnalysis, ChartAssetMeta, PriceZone } from "@/lib/analysis/chart/contracts";
 import { diffAnalyses } from "@/lib/analysis/chart/diff";
 import { fmtBand, fmtLevel, monthDay } from "@/lib/analysis/chart/engine";
 import {
@@ -26,21 +26,30 @@ import {
   analysisH1,
   analysisKeywords,
   analysisTitle,
+  nextAsset,
+  BIAS_SIDE_LABEL,
   NOT_ADVICE,
+  sameBiasAssets,
   scoreText,
-
 } from "@/lib/analysis/chart/page-content";
-import { CHART_ASSETS, chartAssetMeta, getAllChartAnalyses, getChartAnalysis, getPreviousChartAnalysis } from "@/lib/data/chart-analysis";
+import {
+  getAllChartAnalyses,
+  getChartAnalysis,
+  getChartAssetIds,
+  getPreviousChartAnalysis,
+  resolveChartAsset,
+  sufficientAnalyses,
+} from "@/lib/data/chart-analysis";
 import { fmtKstDateTime, fmtPct, toneClass, toneOf } from "@/lib/format";
 import { articleJsonLd, pageMetadata } from "@/lib/seo";
 import { BiasChip, BiasPill } from "../_components/BiasPill";
 
 export async function generateStaticParams(): Promise<Array<{ asset: string }>> {
-  return CHART_ASSETS.map((m) => ({ asset: m.id }));
+  return (await getChartAssetIds()).map((asset) => ({ asset }));
 }
 
-/** Affiliate category of the related market page (stock indices: none — 8-0 rule 1). */
-const AFFILIATE: Partial<Record<ChartAssetId, AffiliateCategory>> = {
+/** Affiliate category of the related market page (stock indices: none — 8-0 rule 1). Coins: "crypto". */
+const AFFILIATE: Partial<Record<string, AffiliateCategory>> = {
   bitcoin: "crypto",
   ethereum: "crypto",
   ripple: "crypto",
@@ -48,7 +57,7 @@ const AFFILIATE: Partial<Record<ChartAssetId, AffiliateCategory>> = {
   usdkrw: "fx",
 };
 
-const MARKET_LABEL: Record<ChartAssetId, string> = {
+const MARKET_LABEL: Record<string, string> = {
   bitcoin: "비트코인 시세",
   ethereum: "이더리움 시세",
   ripple: "리플 시세",
@@ -60,6 +69,9 @@ const MARKET_LABEL: Record<ChartAssetId, string> = {
   nasdaq: "주식 시세 (나스닥)",
 };
 
+const affiliateOf = (meta: ChartAssetMeta): AffiliateCategory | undefined => (meta.group === "coin" ? "crypto" : AFFILIATE[meta.id]);
+const marketLabel = (meta: ChartAssetMeta): string => MARKET_LABEL[meta.id] ?? `${meta.name} 시세`;
+
 const TREND_KO: Record<ChartAnalysis["trend"], string> = {
   up: "상승 구조 — 고점과 저점이 함께 높아지고 있습니다(HH·HL).",
   down: "하락 구조 — 고점과 저점이 함께 낮아지고 있습니다(LH·LL).",
@@ -70,9 +82,12 @@ const ogPath = (id: string) => `/analysis/${id}/opengraph-image`;
 
 export async function generateMetadata({ params }: PageProps<"/analysis/[asset]">): Promise<Metadata> {
   const { asset } = await params;
-  const meta = chartAssetMeta(asset);
-  if (!meta) return pageMetadata({ title: "차트 분석", description: "요청한 차트 분석을 찾을 수 없습니다.", path: "/analysis", noindex: true });
-  const a = await getChartAnalysis(asset);
+  const resolved = await resolveChartAsset(asset);
+  if (!resolved) return pageMetadata({ title: "차트 분석", description: "요청한 차트 분석을 찾을 수 없습니다.", path: "/analysis", noindex: true });
+  const a = await getChartAnalysis(resolved.id);
+  const meta = a?.meta ?? resolved;
+  // Thin pages (no data / not enough daily closes) stay out of the index until the analysis fills in.
+  const thin = !a || a.insufficient;
   return pageMetadata({
     title: analysisTitle(meta),
     description: analysisDescription(a, meta),
@@ -81,6 +96,7 @@ export async function generateMetadata({ params }: PageProps<"/analysis/[asset]"
     type: "article",
     modifiedAt: a?.asOf || undefined,
     ogImage: false, // colocated opengraph-image.tsx
+    noindex: thin,
   });
 }
 
@@ -132,18 +148,30 @@ function ZoneTable({ zones, meta, price }: { zones: PriceZone[]; meta: ChartAsse
 
 export default async function AnalysisAssetPage({ params }: PageProps<"/analysis/[asset]">) {
   const { asset } = await params;
-  const meta = chartAssetMeta(asset);
-  if (!meta) notFound();
+  const resolved = await resolveChartAsset(asset);
+  if (!resolved) notFound();
 
-  const [a, prev, all] = await Promise.all([getChartAnalysis(meta.id), getPreviousChartAnalysis(meta.id), getAllChartAnalyses()]);
+  const [a, prev, all] = await Promise.all([getChartAnalysis(resolved.id), getPreviousChartAnalysis(resolved.id), getAllChartAnalyses()]);
+  // the analysed meta carries the label digits derived from the series (coins)
+  const meta = a?.meta ?? resolved;
   const path = `/analysis/${meta.id}`;
   const ok = a && !a.insufficient ? a : null;
   const h1 = analysisH1(meta, ok?.asOf);
   const change = diffAnalyses(prev, a);
-  const others = CHART_ASSETS.filter((m) => m.id !== meta.id)
-    .map((m) => all.find((x) => x.meta.id === m.id))
-    .filter((x): x is ChartAnalysis => Boolean(x));
-  const affiliate = AFFILIATE[meta.id];
+  const ready = sufficientAnalyses(all);
+  const next = nextAsset(
+    ready.map((x) => x.meta),
+    meta.id,
+  );
+  const sameBias = ok ? sameBiasAssets(ok, ready, 6) : [];
+  const group = meta.group ?? "core";
+  // sidebar / related: same group first (주요 자산 or 코인 TOP 20), then a few from the other group
+  const others = [
+    ...all.filter((x) => x.meta.id !== meta.id && (x.meta.group ?? "core") === group),
+    ...ready.filter((x) => x.meta.id !== meta.id && (x.meta.group ?? "core") !== group).slice(0, 3),
+  ].slice(0, 10);
+  const affiliate = affiliateOf(meta);
+  const mLabel = marketLabel(meta);
   const faq = ok ? analysisFaq(ok) : [];
   const swingsShown = ok ? ok.swings.slice(-8) : [];
 
@@ -217,14 +245,57 @@ export default async function AnalysisAssetPage({ params }: PageProps<"/analysis
         <section id="show" className="scroll-mt-20">
           <ChartAnalysisShow analysis={a} />
         </section>
+      ) : group === "coin" ? (
+        <Callout tone="info" title="구조를 읽기에 데이터가 아직 부족합니다">
+          업비트 원화마켓 일봉 종가를 아직 충분히 불러오지 못했습니다. 일별 종가가 쌓이면 지지·저항 구간과 구조 분석이 자동으로 채워집니다. 그동안{" "}
+          <Link href={meta.marketHref} className="link">
+            {mLabel}
+          </Link>{" "}
+          페이지와 <Link href="/analysis" className="link">다른 자산의 차트 분석</Link>을 볼 수 있습니다.
+        </Callout>
       ) : (
         <Callout tone="warn" title={`${meta.name} 차트 데이터를 불러오지 못했습니다`}>
           가격 데이터 공급원의 응답이 늦어지고 있습니다. 잠시 후 새로 고침해 주세요. 그동안{" "}
           <Link href={meta.marketHref} className="link">
-            {MARKET_LABEL[meta.id]}
+            {mLabel}
           </Link>{" "}
           페이지와 <Link href="/analysis" className="link">다른 자산의 차트 분석</Link>을 볼 수 있습니다.
         </Callout>
+      )}
+
+      <nav aria-label="다음 차트 분석" className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+        {next && (
+          <Link
+            href={`/analysis/${next.id}`}
+            className="flex min-h-12 flex-1 items-center justify-between gap-3 rounded-2xl bg-brand px-4 py-3 text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-2"
+          >
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold opacity-80">{next.name} 지지선·저항선</span>
+              <span className="block truncate text-base font-bold">다음 분석 보기 →</span>
+            </span>
+          </Link>
+        )}
+        <Link
+          href={meta.marketHref}
+          className="flex min-h-12 items-center justify-center rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-bg"
+        >
+          이 자산 시세 보기 ({mLabel})
+        </Link>
+      </nav>
+
+      {ok && sameBias.length > 0 && (
+        <section aria-labelledby="same-bias-title" className="space-y-2">
+          <h2 id="same-bias-title" className="text-sm font-bold text-ink">
+            같은 우위인 자산 <span className="font-semibold text-muted">· {BIAS_SIDE_LABEL[ok.bias.side]}</span>
+          </h2>
+          <ul className="flex snap-x gap-2 overflow-x-auto pb-1">
+            {sameBias.map((o) => (
+              <li key={o.meta.id} className="w-56 shrink-0 snap-start">
+                <BiasChip analysis={o} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -414,17 +485,17 @@ export default async function AnalysisAssetPage({ params }: PageProps<"/analysis
             </Link>
           </Section>
           <div className="card">
-            <p className="text-sm font-bold text-ink">{MARKET_LABEL[meta.id]}</p>
+            <p className="text-sm font-bold text-ink">{mLabel}</p>
             <p className="mt-1 text-sm text-sub">가격, 추세 진단, 내게 미치는 영향은 시세 페이지에서 확인하세요.</p>
             <Link href={meta.marketHref} className="link mt-1 inline-flex min-h-11 items-center text-sm font-semibold">
-              {MARKET_LABEL[meta.id]} 보기 →
+              {mLabel} 보기 →
             </Link>
           </div>
           {affiliate && <AffiliateCard category={affiliate} />}
           <SubscribeBox
             source={`analysis-${meta.id}`}
             title="매일 아침 차트 분석 요약 받기"
-            description="9개 자산의 상승·하락 우위와 가까운 지지·저항 구간을 한 번에 정리해 보내 드립니다. 정보성 안내이며 투자 권유가 아닙니다."
+            description="주요 자산과 코인 TOP 20의 상승·하락 우위와 가까운 지지·저항 구간을 한 번에 정리해 보내 드립니다. 정보성 안내이며 투자 권유가 아닙니다."
           />
         </aside>
       </div>
@@ -433,8 +504,8 @@ export default async function AnalysisAssetPage({ params }: PageProps<"/analysis
         current={path}
         title="함께 보면 좋은 분석과 시세"
         extra={[
-          { href: meta.marketHref, label: MARKET_LABEL[meta.id], desc: `${meta.name} 가격과 추세 진단` },
-          ...others.map((o) => ({ href: `/analysis/${o.meta.id}`, label: `${o.meta.name} 차트 분석`, desc: `${o.meta.name} 지지선·저항선과 구조 진단` })),
+          { href: meta.marketHref, label: mLabel, desc: `${meta.name} 가격과 추세 진단` },
+          ...others.slice(0, 8).map((o) => ({ href: `/analysis/${o.meta.id}`, label: `${o.meta.name} 차트 분석`, desc: `${o.meta.name} 지지선·저항선과 구조 진단` })),
         ]}
       />
 

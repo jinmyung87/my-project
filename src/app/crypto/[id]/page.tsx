@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ChartAnalysisEmbed } from "@/components/analysis/ChartAnalysisEmbed";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getChartAnalysis, isChartAssetId } from "@/lib/data/chart-analysis";
 import { getCoinDetail, getCryptoData } from "@/lib/data/market";
 import { PRERENDER_COIN_IDS } from "@/lib/data/universe";
 import { buildCoinContent, josa, range24hUsd } from "@/lib/analysis/content/crypto";
@@ -108,6 +109,9 @@ export default async function CoinPage({ params }: PageProps<"/crypto/[id]">) {
   const idx = sorted.findIndex((c) => c.id === coin.id);
   const neighbours = sorted.filter((c, i) => c.id !== coin.id && Math.abs(i - idx) <= 3).slice(0, 6);
   const kimchiCoins = listed ? toKimchiCoins(crypto.coins, 100) : [];
+  // compact "차트 분석" embed for every coin in the analysis list (core BTC/ETH/XRP + 코인 TOP 20) with enough data
+  const chartAnalysis = (await isChartAssetId(coin.id)) ? await getChartAnalysis(coin.id) : null;
+  const showChartAnalysis = Boolean(chartAnalysis && !chartAnalysis.insufficient);
 
   const subs: HeroSub[] = [
     { label: "달러 가격 (24시간)", value: fmtUsd(coin.priceUsd), pct: coin.change24h },
@@ -217,7 +221,7 @@ export default async function CoinPage({ params }: PageProps<"/crypto/[id]">) {
             )}
           </Section>
 
-          {(id === "ethereum" || id === "ripple") && <ChartAnalysisEmbed id={id} />}
+          {showChartAnalysis && <ChartAnalysisEmbed id={coin.id} />}
 
           {signal && (
             <Section id="signal" title={`${name} 추세 진단`} subtitle="업비트 원화 일봉 기준 · 예측이 아닌 현재 상태 요약">

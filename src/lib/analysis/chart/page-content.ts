@@ -43,17 +43,24 @@ export const scoreText = (score: number) => `${signed(Math.round(score))}점`;
 
 /* ───────────────────────────── metadata ───────────────────────────── */
 
+const isCoin = (meta: ChartAssetMeta) => meta.group === "coin" && Boolean(meta.symbol);
+
 export function analysisTitle(meta: ChartAssetMeta): string {
+  if (isCoin(meta)) return `${meta.name} 지지선·저항선 오늘 — ${meta.symbol} 차트 분석·상승/하락 우위 진단`;
   return `${meta.name} 지지선·저항선 오늘 — 차트 분석·ICT 구조·상승/하락 우위 진단`;
 }
 
 export function analysisH1(meta: ChartAssetMeta, asOf: number | null | undefined): string {
+  if (isCoin(meta)) {
+    const base = `${meta.name} 지지선·저항선 오늘 — ${meta.symbol} 차트 분석`;
+    return asOf ? `${base} (${monthDay(asOf)})` : base;
+  }
   return asOf ? `${meta.name} 차트 분석 — 지지선·저항선 (${monthDay(asOf)})` : `${meta.name} 차트 분석 — 지지선·저항선`;
 }
 
 export function analysisKeywords(meta: ChartAssetMeta): string[] {
   const n = meta.name;
-  return [
+  const base = [
     `${n} 지지선`,
     `${n} 저항선`,
     `${n} 차트 분석`,
@@ -61,13 +68,52 @@ export function analysisKeywords(meta: ChartAssetMeta): string[] {
     `${n} 기술적 분석`,
     `${n} 전망`,
     `${n} ICT`,
-    "지지선 저항선",
-    "ICT 이론",
-    "BOS CHoCH",
-    "유동성 스윕",
-    "프리미엄 디스카운트",
-    "OTE",
   ];
+  const sym = meta.symbol;
+  const symbolWords = sym
+    ? [
+        `${sym} 지지선`,
+        `${sym} 저항선`,
+        `${sym} 차트 분석`,
+        `${sym} 차트`,
+        `${sym} chart analysis`,
+        `${sym} support resistance`,
+        `${sym}/KRW`,
+        ...(meta.group === "coin" ? [`${n} 코인 차트`, `${n} 시세 차트`] : []),
+      ]
+    : [];
+  return [...base, ...symbolWords, "지지선 저항선", "ICT 이론", "BOS CHoCH", "유동성 스윕", "프리미엄 디스카운트", "OTE"];
+}
+
+/* ───────────────────────────── navigation helpers ───────────────────────────── */
+
+/** The asset after `id` in `list` (wraps around to the first). null when the list has no other asset. */
+export function nextAsset<T extends { id: string }>(list: readonly T[], id: string): T | null {
+  if (!list.length) return null;
+  const i = list.findIndex((m) => m.id === id);
+  if (i < 0) return list[0];
+  if (list.length === 1) return null;
+  return list[(i + 1) % list.length];
+}
+
+/** Other sufficient analyses on the same bias side as `a`, strongest-first (by |score|), at most `limit`. */
+export function sameBiasAssets(a: ChartAnalysis, all: readonly ChartAnalysis[], limit = 6): ChartAnalysis[] {
+  return all
+    .filter((x) => x.meta.id !== a.meta.id && !x.insufficient && x.bias.side === a.bias.side)
+    .sort((x, y) => Math.abs(y.bias.score) - Math.abs(x.bias.score))
+    .slice(0, limit);
+}
+
+export const BIAS_SIDE_LABEL: Record<ChartAnalysis["bias"]["side"], string> = { up: "상승 우위", neutral: "중립", down: "하락 우위" };
+
+/** Sufficient analyses split by bias side, each sorted by score (up: highest first, down: lowest first, neutral: by |score|). */
+export function groupByBias(list: readonly ChartAnalysis[]): Record<ChartAnalysis["bias"]["side"], ChartAnalysis[]> {
+  const ok = list.filter((a) => !a.insufficient);
+  return {
+    up: ok.filter((a) => a.bias.side === "up").sort((x, y) => y.bias.score - x.bias.score),
+    neutral: ok.filter((a) => a.bias.side === "neutral").sort((x, y) => Math.abs(x.bias.score) - Math.abs(y.bias.score)),
+    down: ok.filter((a) => a.bias.side === "down").sort((x, y) => x.bias.score - y.bias.score),
+  };
 }
 
 export function analysisDescription(a: ChartAnalysis | null, meta: ChartAssetMeta): string {
@@ -125,6 +171,14 @@ export function analysisFaq(a: ChartAnalysis): FaqItem[] {
       a: `${date} 기준 ${name}의 구조 점수는 ${scoreText(a.bias.score)}(범위 -100~+100)으로 '${a.bias.label}'입니다.${reasons.length ? `\n근거: ${reasons.join(" / ")}.` : ""}\n${NOT_ADVICE}`,
     },
     { q: "BOS·CHoCH란 무엇인가요?", a: `${EVENT_GENERIC}${evText}` },
+    ...(meta.group === "coin" && meta.symbol
+      ? [
+          {
+            q: `${name}(${meta.symbol}) 차트 분석은 어떤 가격으로 계산하나요?`,
+            a: `업비트 원화마켓(KRW-${meta.symbol}) 일봉 종가 ${a.points.length}개를 썼습니다. ${date} 종가는 ${fmtLevel(a.price, meta)}이고, 분석 기간 중 가장 높은 종가는 ${fmtLevel(highs, meta)}, 가장 낮은 종가는 ${fmtLevel(lows, meta)}입니다. 해외 거래소 달러 가격과는 김치 프리미엄만큼 차이가 날 수 있습니다.`,
+          },
+        ]
+      : []),
     {
       q: `${name} 차트 분석은 언제 갱신되나요?`,
       a: `매일 새 일봉 종가가 확정되면 지지·저항 구간과 구조를 다시 계산합니다. 지금 보이는 분석은 ${date} 일봉까지 반영했습니다. 고가·저가가 아닌 일봉 종가만 쓰는 근사 분석이어서 장중 움직임은 반영하지 않습니다.`,

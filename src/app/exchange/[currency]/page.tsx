@@ -42,6 +42,7 @@ import { WatchButton } from "@/components/retention/WatchButton";
 import { ExchangeCalculator } from "@/components/tools/ExchangeCalculator";
 import { ReturnCalculator } from "@/components/tools/ReturnCalculator";
 import { toExchangeRates } from "@/components/tools/calc";
+import { ConvertLinks } from "../_components/ConvertLinks";
 import { CurrencyLinks } from "../_components/CurrencyLinks";
 import { DecompositionCard } from "../_components/DecompositionCard";
 import { TimingMeter } from "../_components/TimingMeter";
@@ -126,6 +127,7 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
           </Link>
         </Callout>
         <CurrencyLinks current={def.slug} />
+        <ConvertLinks def={def} />
         <RelatedLinks current={path} />
         <Disclaimer />
       </div>
@@ -370,6 +372,8 @@ export default async function CurrencyPage({ params }: PageProps<"/exchange/[cur
           <Section id="calculator" title={`${p.short} 환전 계산기`} subtitle="금액과 환율 우대율을 넣으면 받는 외화와 아끼는 금액을 계산합니다">
             <ExchangeCalculator rates={toExchangeRates(fx.rates)} defaultCode={def.code} defaultKrw={p.travelKrw} asOf={fx.status.fetchedAt} />
           </Section>
+
+          <ConvertLinks def={def} />
 
           {isUsd && (
             <>

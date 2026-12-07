@@ -1,6 +1,6 @@
 /**
  * Per-asset Open Graph image for /analysis/[asset] (1200×630): name, date, bias gauge (SVG), nearest support/resistance.
- * Font subset has no arrow glyphs — the gauge and marks are SVG shapes. Prerendered per CHART_ASSETS id
+ * Font subset has no arrow glyphs — the gauge and marks are SVG shapes. Prerendered per asset id (core + coin group)
  * (generateStaticParams is re-exported by the metadata route loader); data come from the 'use cache' getter.
  */
 import { readFile } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { ImageResponse } from "next/og";
 import type { ChartAnalysis, PriceZone } from "@/lib/analysis/chart/contracts";
 import { fmtBand, fmtLevel, monthDay } from "@/lib/analysis/chart/engine";
 import { nearestZone } from "@/lib/analysis/chart/page-content";
-import { CHART_ASSETS, chartAssetMeta, getChartAnalysis } from "@/lib/data/chart-analysis";
+import { getChartAnalysis, getChartAssetIds, resolveChartAsset } from "@/lib/data/chart-analysis";
 import { fmtPct } from "@/lib/format";
 import { SITE } from "@/lib/site";
 import { OG_CONTENT_TYPE, OG_SIZE, ogFonts } from "../../briefing/_lib/og";
@@ -19,7 +19,7 @@ export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
 export async function generateStaticParams(): Promise<Array<{ asset: string }>> {
-  return CHART_ASSETS.map((m) => ({ asset: m.id }));
+  return (await getChartAssetIds()).map((asset) => ({ asset }));
 }
 
 // Read once at module scope (not inside the handler) so the image stays prerenderable.
@@ -88,7 +88,7 @@ function ZoneBox({ zone, a, kind }: { zone?: PriceZone; a: ChartAnalysis; kind: 
 
 export default async function Image({ params }: { params: Promise<{ asset: string }> }) {
   const { asset } = await params;
-  const meta = chartAssetMeta(asset);
+  const meta = await resolveChartAsset(asset);
   if (!meta) return new Response("Not Found", { status: 404 });
   const a = await getChartAnalysis(meta.id);
   const ok = a && !a.insufficient ? a : null;
@@ -113,7 +113,7 @@ export default async function Image({ params }: { params: Promise<{ asset: strin
               {ok ? `${monthDay(ok.asOf)} 일봉 종가 기준 · ${meta.pairLabel}` : meta.pairLabel}
             </div>
             {ok ? (
-              <div style={{ display: "flex", fontSize: 64, marginTop: 10, letterSpacing: -2 }}>{fmtLevel(ok.price, meta)}</div>
+              <div style={{ display: "flex", fontSize: 64, marginTop: 10, letterSpacing: -2 }}>{fmtLevel(ok.price, ok.meta)}</div>
             ) : (
               <div style={{ display: "flex", fontSize: 44, marginTop: 24 }}>분석 데이터를 준비하고 있습니다</div>
             )}

@@ -86,8 +86,21 @@ interface RawCandle {
   trade_price: number;
 }
 
+/**
+ * Upbit allows only a few candle requests per second per IP. A build prerenders dozens of coin pages at once,
+ * so candle requests in one process are started one at a time, at least CANDLE_GAP_MS apart.
+ */
+const CANDLE_GAP_MS = 160;
+let candleGate: Promise<void> = Promise.resolve();
+function nextCandleSlot(): Promise<void> {
+  const slot = candleGate;
+  candleGate = slot.then(() => new Promise<void>((r) => setTimeout(r, CANDLE_GAP_MS)));
+  return slot;
+}
+
 /** Daily closes (KRW), oldest first. `count` ≤ 200. */
 export async function fetchUpbitDailyCandles(market: string, count = 200): Promise<Point[]> {
+  await nextCandleSlot();
   const raw = await fetchJson<RawCandle[]>(
     `${BASE}/candles/days?market=${encodeURIComponent(market)}&count=${Math.min(200, count)}`,
     { retries: 4 },

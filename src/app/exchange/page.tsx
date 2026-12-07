@@ -30,6 +30,7 @@ import { SubscribeBox } from "@/components/retention/SubscribeBox";
 import { WatchButton } from "@/components/retention/WatchButton";
 import { ExchangeCalculator } from "@/components/tools/ExchangeCalculator";
 import { toExchangeRates } from "@/components/tools/calc";
+import { ConvertLinks } from "./_components/ConvertLinks";
 import { CurrencyLinks } from "./_components/CurrencyLinks";
 import { DecompositionCard } from "./_components/DecompositionCard";
 import { TimingMeter } from "./_components/TimingMeter";
@@ -70,6 +71,7 @@ export default async function ExchangePage() {
           환율 데이터를 가져오지 못해 오늘 시세를 표시할 수 없습니다. 잠시 후 다시 확인해 주세요. 통화별 페이지는 아래에서 이동할 수 있습니다.
         </Callout>
         <CurrencyLinks />
+        <ConvertLinks />
         <RelatedLinks current="/exchange" />
         <Disclaimer />
       </div>
@@ -237,6 +239,8 @@ export default async function ExchangePage() {
           <Section id="calculator" title="환전 계산기" subtitle="금액과 환율 우대율을 넣으면 받는 외화와 아끼는 금액을 계산합니다">
             <ExchangeCalculator rates={toExchangeRates(fx.rates)} defaultCode="USD" asOf={fx.status.fetchedAt} />
           </Section>
+
+          <ConvertLinks />
 
           <AnalogsPanel asset="usdkrw" assetName="원/달러 환율" />
           <AdSlot slot="middle" />

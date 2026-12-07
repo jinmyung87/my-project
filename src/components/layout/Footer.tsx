@@ -42,6 +42,11 @@ export function Footer() {
             <p className="font-semibold text-ink">서비스</p>
             <ul className="mt-1">
               <li>
+                <Link href="/alerts" className="inline-block py-1.5 hover:text-ink hover:underline">
+                  내 알림 (가격 알림)
+                </Link>
+              </li>
+              <li>
                 <Link href="/premium" className="inline-block py-1.5 hover:text-ink hover:underline">
                   프리미엄 멤버십
                 </Link>

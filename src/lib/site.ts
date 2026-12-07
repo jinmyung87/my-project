@@ -90,7 +90,7 @@ export const PLANS: Plan[] = [
     features: [
       { text: "코인·환율·금 유사 국면 통계 (비슷했던 과거 시점 이후의 등락 분포)", status: "available" },
       { text: "관심자산 무제한 · 광고 제거", status: "available" },
-      { text: "직접 정한 조건의 가격·김프·공포탐욕지수 알림", status: "soon" },
+      { text: "브라우저를 닫아도 오는 가격·김프·공포탐욕지수 알림 (탭이 열려 있을 때의 알림은 무료)", status: "soon" },
       { text: "코인·환율·금 데이터 리포트", status: "soon" },
       { text: "매일 아침 브리핑 이메일 (코인·환율·금)", status: "soon" },
     ],

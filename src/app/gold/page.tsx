@@ -38,6 +38,7 @@ import { WatchButton } from "@/components/retention/WatchButton";
 import { GoldCalculator } from "@/components/tools/GoldCalculator";
 import { DecompositionCard } from "../exchange/_components/DecompositionCard";
 import { TimingMeter } from "../exchange/_components/TimingMeter";
+import { GoldWeightLinks } from "./_components/GoldWeightLinks";
 
 const TITLE = "금시세 오늘 — 금 1돈 가격·국제 금값·살 때/팔 때 시세";
 const KEYWORDS = [
@@ -86,6 +87,7 @@ export default async function GoldPage() {
           국제 금값 또는 원/달러 환율 데이터를 가져오지 못해 오늘 시세를 표시할 수 없습니다. 잠시 후 다시 확인해 주세요. 아래 금 투자 방법 비교는 시세와 무관한
           일반 정보입니다.
         </Callout>
+        <GoldWeightLinks />
         <InvestCompare />
         <RelatedLinks current="/gold" />
         <Disclaimer />
@@ -271,6 +273,8 @@ export default async function GoldPage() {
           <Section id="calculator" title="내 금 계산기" subtitle="무게와 순도를 넣으면 팔 때·살 때 예상 금액을 계산합니다">
             <GoldCalculator krwPerDon={gold.krwPerDon} retail={gold.retail} asOf={gold.status.fetchedAt} />
           </Section>
+
+          <GoldWeightLinks />
 
           {longPoints.length > 1 && long && (
             <Section id="long" title="국제 금값 10년 차트" subtitle="COMEX 금 선물, 달러/트로이온스">

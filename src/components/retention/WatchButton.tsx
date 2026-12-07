@@ -6,6 +6,7 @@ import { FREE_WATCHLIST_LIMIT } from "@/lib/site";
 import { usePremium } from "@/components/premium/PremiumProvider";
 import { trackEvent } from "@/components/layout/Analytics";
 import { toggleWatch, useWatchlist, type WatchItem } from "./watchlistStore";
+import { AlertButton } from "./AlertButton";
 
 function StarIcon({ filled }: { filled: boolean }) {
   return (
@@ -18,8 +19,20 @@ function StarIcon({ filled }: { filled: boolean }) {
 /**
  * "☆ 관심 추가" toggle. Saves {id,label,href} to localStorage (see watchlistStore id convention).
  * Free plan: up to FREE_WATCHLIST_LIMIT items, then an inline message linking /premium.
+ * Also shows "알림 받기" (browser condition alerts, see components/live) for ids with live quotes; `alert={false}` hides it.
  */
-export function WatchButton({ item, size = "md", className = "" }: { item: WatchItem; size?: "sm" | "md"; className?: string }) {
+export function WatchButton({
+  item,
+  size = "md",
+  className = "",
+  alert = true,
+}: {
+  item: WatchItem;
+  size?: "sm" | "md";
+  className?: string;
+  /** show the "알림 받기" button next to it (default true) */
+  alert?: boolean;
+}) {
   const { items, ready } = useWatchlist();
   const { isPremium } = usePremium();
   const [limitHit, setLimitHit] = useState(false);
@@ -31,21 +44,26 @@ export function WatchButton({ item, size = "md", className = "" }: { item: Watch
     if (res === "added") trackEvent("watchlist_add", { item_id: item.id });
   }
 
-  const pad = size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm";
+  const pad = size === "sm" ? "px-2.5 text-xs" : "px-3 text-sm";
   return (
     <span className={`inline-flex flex-col items-start gap-1.5 ${className}`}>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={saved}
-        aria-label={`${item.label} 관심자산`}
-        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border font-semibold transition-colors ${pad} ${
-          saved ? "border-accent bg-accent-soft text-premium hover:brightness-95" : "border-line bg-surface text-sub hover:border-accent/60 hover:text-ink"
-        }`}
-      >
-        <StarIcon filled={saved} />
-        <span aria-hidden="true">{saved ? "관심 추가됨" : "관심 추가"}</span>
-      </button>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-pressed={saved}
+          aria-label={`${item.label} 관심자산`}
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border font-semibold transition-colors ${pad} ${
+            saved
+              ? "border-accent bg-accent-soft text-premium hover:brightness-95"
+              : "border-line bg-surface text-sub hover:border-accent/60 hover:text-ink"
+          }`}
+        >
+          <StarIcon filled={saved} />
+          <span aria-hidden="true">{saved ? "관심 추가됨" : "관심 추가"}</span>
+        </button>
+        {alert && <AlertButton watchId={item.id} label={item.label} size={size} />}
+      </span>
       {limitHit && (
         <span role="status" className="max-w-xs rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs leading-5 text-ink">
           무료 플랜은 관심자산을 {FREE_WATCHLIST_LIMIT}개까지 저장할 수 있어요.{" "}

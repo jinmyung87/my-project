@@ -36,6 +36,8 @@ export interface ExchangeCalculatorProps {
   defaultKrw?: number;
   /** initial 환율 우대율 0–100 (default 50) */
   defaultPreference?: number;
+  /** initial foreign-currency amount; when set it wins over defaultKrw and the foreign field drives */
+  defaultFx?: number;
   /** optional <h3> inside the card */
   title?: string;
   /** unix seconds of the rates (e.g. fx.status.fetchedAt) — shown as "시세 기준" */
@@ -63,6 +65,7 @@ export function ExchangeCalculator({
   defaultMode = "cashBuy",
   defaultKrw = 1_000_000,
   defaultPreference = 50,
+  defaultFx,
   title,
   asOf,
   className = "",
@@ -72,8 +75,10 @@ export function ExchangeCalculator({
   const [code, setCode] = useState(() => (valid.some((r) => r.code === defaultCode) ? defaultCode : (valid[0]?.code ?? "")));
   const [mode, setMode] = useState<ExchangeMode>(defaultMode);
   const [pref, setPref] = useState(() => clamp(defaultPreference, 0, 100));
-  const [side, setSide] = useState<AmountSide>("krw");
-  const [text, setText] = useState(() => amountToInput(defaultKrw, 0));
+  const [side, setSide] = useState<AmountSide>(defaultFx != null && defaultFx > 0 ? "fx" : "krw");
+  const [text, setText] = useState(() =>
+    defaultFx != null && defaultFx > 0 ? amountToInput(defaultFx, fxDigits(defaultCode)) : amountToInput(defaultKrw, 0),
+  );
 
   const rate = valid.find((r) => r.code === code) ?? valid[0];
   if (!rate) return null;
