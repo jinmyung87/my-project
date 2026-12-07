@@ -21,7 +21,7 @@ export function ChangeText({
 }) {
   const basis = pct ?? value;
   const tone = toneOf(basis);
-  const arrow = showArrow ? `${arrowOf(basis)} ` : "";
+  const arrow = "";
   let text: string;
   if (value !== undefined && pct !== undefined) {
     text = `${arrow}${fmtSigned(Math.abs(value), currency).replace(/^\+/, "")} (${fmtPct(pct, digits)})`;
@@ -32,7 +32,19 @@ export function ChangeText({
   } else {
     text = "-";
   }
-  return <span className={`num font-semibold ${toneClass(tone)} ${className}`}>{text}</span>;
+  // The ▲/▼ glyph is decorative; screen readers get the word instead ("상승 1.23%").
+  const word = tone === "up" ? "상승" : tone === "down" ? "하락" : "보합";
+  return (
+    <span className={`num font-semibold ${toneClass(tone)} ${className}`}>
+      {showArrow && basis !== undefined && (
+        <>
+          <span aria-hidden="true">{arrowOf(basis)} </span>
+          <span className="sr-only">{word} </span>
+        </>
+      )}
+      {text}
+    </span>
+  );
 }
 
 /** Plain signed percent with color, e.g. "+3.21%" (for tables). */

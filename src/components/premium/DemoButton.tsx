@@ -1,9 +1,9 @@
 "use client";
 
 import { fmtKstDateTime } from "@/lib/format";
-import { PLANS } from "@/lib/site";
+import { DEMO_DAYS, PLANS } from "@/lib/site";
 import { Badge } from "@/components/ui/Badge";
-import { DEMO_DAYS, usePremium, type PaidPlan } from "./PremiumProvider";
+import { usePremium, type PaidPlan } from "./PremiumProvider";
 
 /**
  * Demo trial button for plan cards (/premium). Shows the current status when this plan's demo is active
@@ -29,7 +29,7 @@ export function DemoButton({
           {planName} {isDemo ? "데모 " : ""}이용 중
         </Badge>
         {expiresAt !== null && <span className="text-xs text-muted">{fmtKstDateTime(expiresAt / 1000)}까지</span>}
-        <button type="button" onClick={endDemo} className="text-xs font-medium text-muted underline underline-offset-2 hover:text-ink">
+        <button type="button" onClick={endDemo} className="inline-flex min-h-8 items-center text-xs font-medium text-sub underline underline-offset-2 hover:text-ink">
           {isDemo ? "데모 종료" : "무료로 전환"}
         </button>
       </div>

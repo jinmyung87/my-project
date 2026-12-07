@@ -98,14 +98,21 @@ export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>): 
   };
 }
 
+/** Raster logo for structured data (Google does not accept SVG logos): the 180×180 PNG from src/app/apple-icon.tsx. */
+const LOGO_PATH = "/apple-icon";
+const ORG_ID = `${SITE.url}/#organization`;
+const WEBSITE_ID = `${SITE.url}/#website`;
+
 export function organizationJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": ORG_ID,
     name: SITE.name,
     alternateName: SITE.englishName,
     url: SITE.url,
-    logo: absoluteUrl("/icon.svg"),
+    logo: { "@type": "ImageObject", url: absoluteUrl(LOGO_PATH), width: 180, height: 180 },
+    description: SITE.description,
   };
 }
 
@@ -113,6 +120,8 @@ export function websiteJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
+    "@id": WEBSITE_ID,
+    publisher: { "@id": ORG_ID },
     name: SITE.name,
     alternateName: SITE.englishName,
     url: SITE.url,
@@ -121,17 +130,31 @@ export function websiteJsonLd(): JsonLd {
   };
 }
 
-export function articleJsonLd(a: { headline: string; description: string; path: string; publishedAt: number; modifiedAt?: number }): JsonLd {
+export function articleJsonLd(a: {
+  headline: string;
+  description: string;
+  path: string;
+  publishedAt: number;
+  modifiedAt?: number;
+  /** absolute or root-relative image URL; defaults to the site-wide Open Graph image */
+  image?: string;
+  /** e.g. "시장 브리핑" */
+  section?: string;
+}): JsonLd {
+  const image = a.image ?? DEFAULT_OG_IMAGE;
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: a.headline,
     description: a.description,
-    mainEntityOfPage: absoluteUrl(a.path),
+    mainEntityOfPage: { "@type": "WebPage", "@id": absoluteUrl(a.path) },
+    image: [image.startsWith("http") ? image : absoluteUrl(image)],
+    ...(a.section ? { articleSection: a.section } : {}),
+    isAccessibleForFree: true,
     datePublished: new Date(a.publishedAt * 1000).toISOString(),
     dateModified: new Date((a.modifiedAt ?? a.publishedAt) * 1000).toISOString(),
     inLanguage: "ko-KR",
     author: { "@type": "Organization", name: SITE.name, url: SITE.url },
-    publisher: { "@type": "Organization", name: SITE.name, logo: { "@type": "ImageObject", url: absoluteUrl("/icon.svg") } },
+    publisher: { "@type": "Organization", "@id": ORG_ID, name: SITE.name, logo: { "@type": "ImageObject", url: absoluteUrl(LOGO_PATH), width: 180, height: 180 } },
   };
 }

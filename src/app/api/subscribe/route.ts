@@ -7,12 +7,19 @@
  *   200 { ok: true, mode: "webhook" }   forwarded to NEWSLETTER_WEBHOOK_URL
  *   200 { ok: true, mode: "demo" }      no webhook configured → nothing is stored (logged with a masked email)
  *   400 { ok: false, error: "invalid_json" | "invalid_email" | "consent_required", message }
+ *   403 { ok: false, error: "forbidden_origin", message }      cross-site browser request
  *   413 { ok: false, error: "payload_too_large", message }
+ *   415 { ok: false, error: "unsupported_media_type", message } body is not application/json
  *   502 { ok: false, error: "upstream_error", message }
  * Other methods → 405 automatically.
  *
  * Env (server only, never echoed): NEWSLETTER_WEBHOOK_URL, optional NEWSLETTER_WEBHOOK_SECRET (sent as X-Webhook-Secret).
  * The forwarded payload records consent timestamps (정보통신망법: 광고성 정보 수신 동의 일시 보관).
+ *
+ * Hardening: JSON-only + same-origin check (a cross-site form cannot post here), body size cap checked
+ * before and after reading, webhook must be https, upstream errors never echoed.
+ * NOT done here (needs shared storage / the hosting platform): per-IP rate limiting and bot scoring.
+ * Put a rate limit (e.g. 5 requests / 10 min / IP) in front of this route before connecting a real webhook.
  */
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -23,12 +30,44 @@ function fail(status: number, error: string, message: string) {
   return Response.json({ ok: false, error, message }, { status, headers: NO_STORE });
 }
 
+/** Browsers send Origin on cross-site POSTs; reject those. Requests without Origin (curl, server-to-server) pass. */
+function isCrossSite(request: Request): boolean {
+  if (request.headers.get("sec-fetch-site") === "cross-site") return true;
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
+}
+
+/** Only https webhooks (http allowed for localhost during development). Returns null when unusable. */
+function webhookUrl(): string | null {
+  const raw = process.env.NEWSLETTER_WEBHOOK_URL?.trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+    return u.protocol === "https:" || (u.protocol === "http:" && local) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function maskEmail(email: string): string {
   const [user, domain] = email.split("@");
   return `${user.slice(0, 2)}***@${domain ?? ""}`;
 }
 
 export async function POST(request: Request) {
+  if (isCrossSite(request)) return fail(403, "forbidden_origin", "허용되지 않은 요청입니다.");
+  if (!(request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return fail(415, "unsupported_media_type", "요청 형식이 올바르지 않습니다.");
+  }
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_BODY) return fail(413, "payload_too_large", "요청이 너무 큽니다.");
   const raw = await request.text().catch(() => "");
   if (raw.length > MAX_BODY) return fail(413, "payload_too_large", "요청이 너무 큽니다.");
 
@@ -66,9 +105,10 @@ export async function POST(request: Request) {
     createdAt,
   };
 
-  const webhook = process.env.NEWSLETTER_WEBHOOK_URL;
+  const webhook = webhookUrl();
   if (!webhook) {
-    console.info("[subscribe] demo mode (NEWSLETTER_WEBHOOK_URL not set)", { email: maskEmail(email), marketingConsent, source });
+    if (process.env.NEWSLETTER_WEBHOOK_URL) console.error("[subscribe] NEWSLETTER_WEBHOOK_URL is not a valid https URL — falling back to demo mode");
+    console.info("[subscribe] demo mode (no usable NEWSLETTER_WEBHOOK_URL)", { email: maskEmail(email), marketingConsent, source });
     return Response.json({ ok: true, mode: "demo" }, { headers: NO_STORE });
   }
 
@@ -81,6 +121,7 @@ export async function POST(request: Request) {
       method: "POST",
       headers,
       body: JSON.stringify(payload),
+      redirect: "error",
       signal: AbortSignal.timeout(5_000),
     });
     if (!res.ok) {

@@ -196,13 +196,14 @@ Pre-formatted strings only. Numeric columns: `align: "right"` + `sort` (raw numb
 Exports:
 - `usePremium(): { plan: "free"|"premium"|"pro"; isPremium; ready; isDemo; expiresAt: number|null (epoch ms); startDemo(plan = "premium"); endDemo() }`
   (`ready` is false during SSR/hydration — the plan is always "free" until then.)
-- `startDemo(plan?)`, `endDemo()` (call from event handlers), `useHydrated()`, constants `PLAN_STORAGE_KEY` ("st_plan"), `PREMIUM_COOKIE` ("st_premium"), `DEMO_DAYS` (7).
+- `startDemo(plan?)`, `endDemo()` (call from event handlers), `useHydrated()`, constants `PLAN_STORAGE_KEY` ("st_plan"), `PREMIUM_COOKIE` ("st_premium").
+- **Never import a constant from a `"use client"` module into a Server Component** — it arrives as a client reference, not a value. `DEMO_DAYS` and `PREMIUM_NOTE` live in `@/lib/site`; import them from there (the `DEMO_DAYS` re-export here is deprecated and client-only).
 - Demo expiry is enforced client-side and the cookie is kept in sync with localStorage.
 
 ### `PremiumTeaser` (client)
 `{ title, bullets: string[], children?, cta? = "프리미엄 알아보기", id?, className? }`
-Free: blurred fake preview (no numbers), lock, bullets, buttons "프리미엄 알아보기" → `/premium` and "7일 무료 데모 체험" → `startDemo()`, plus the no-advice / may-contain-errors note. Premium: renders `children` (or "프리미엄 이용 중 · {title}").
-**Children from a Server Component are in the page payload even for free users** — pass only non-sensitive UI or client components that fetch premium data themselves. Also exports `PREMIUM_NOTE`.
+Free: blurred fake preview (no numbers), lock, bullets, buttons "프리미엄 알아보기" → `/premium` and "결제 없이 7일 데모 체험" → `startDemo()`, plus the no-advice / may-contain-errors note. Premium: renders `children` (or "프리미엄 이용 중 · {title}").
+**Children from a Server Component are in the page payload even for free users** — pass only non-sensitive UI or client components that fetch premium data themselves. The note text is `PREMIUM_NOTE` in `@/lib/site`.
 Only tease features that actually exist today (유사 국면 통계 = `AnalogsPanel`, 관심자산 무제한, 광고 제거). Alerts, reports, CSV and widgets are not built yet — label them "준비 중" if mentioned at all.
 ```tsx
 <PremiumTeaser

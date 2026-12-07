@@ -29,6 +29,10 @@ export interface PremiumState {
 
 export const PLAN_STORAGE_KEY = "st_plan";
 export const PREMIUM_COOKIE = "st_premium";
+/**
+ * @deprecated Import DEMO_DAYS from "@/lib/site". This re-export only works inside Client Components:
+ * read from a Server Component it is a client reference, not a number.
+ */
 export { DEMO_DAYS };
 const DEMO_SECONDS = DEMO_DAYS * 24 * 60 * 60; // 604800
 

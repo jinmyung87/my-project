@@ -31,7 +31,7 @@ const ASSETS: Partial<Record<LongHistoryKey, { periodsPerYear: number }>> = {
 };
 
 const PREMIUM_COOKIE = "st_premium";
-const NO_STORE = { "Cache-Control": "no-store" };
+const NO_STORE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
 function isAsset(x: string): x is LongHistoryKey {
   return Object.prototype.hasOwnProperty.call(ASSETS, x);
@@ -64,5 +64,5 @@ export async function GET(request: NextRequest) {
   if (!data) {
     return Response.json({ error: "data_unavailable" }, { status: 503, headers: NO_STORE });
   }
-  return Response.json(data, { headers: { "Cache-Control": "private, max-age=300", Vary: "Cookie" } });
+  return Response.json(data, { headers: { "Cache-Control": "private, max-age=300", Vary: "Cookie", "X-Robots-Tag": "noindex" } });
 }

@@ -155,6 +155,12 @@ describe("buildBriefing", () => {
     const b = buildBriefing(d);
     expect(b.headline).toContain("금 1돈");
     expect(b.headline).toContain("오늘 가장 큰 움직임");
+    // line 1 answers "what moved most" in a full sentence; line 2 lists the rest without repeating it
+    expect(b.summary[0]).toMatch(/^금 1돈이 전일 대비 [0-9.]+% 올라 /);
+    expect(b.summary[0]).toContain("가장 크게 움직였습니다");
+    expect(b.summary[1]).not.toContain("금 1돈");
+    expect(b.summary[1]).toContain("비트코인");
+    expect(b.summary.join(" ")).not.toContain("자기 변동성");
     expect(b.watch.join(" ")).toContain("금 1돈");
   });
 
@@ -204,7 +210,10 @@ describe("buildBriefing", () => {
     expect(withHist.btc.enoughData).toBe(true);
     const b = buildBriefing({ ...d, btcHistory: series(200, 130_000_000, 0.004, 0.01) });
     expect(b.watch.join("\n")).toContain("1년 최고 부근");
-    expect(b.summary[2]).toContain("추세 진단 점수");
+    // the summary names the direction in words; raw scores stay on the cards
+    expect(b.summary[2]).toContain("상승 흐름");
+    expect(b.summary[2]).toContain("추세 진단");
+    expect(b.summary[2]).not.toMatch(/점수|-100|[+-][0-9]+[)]/);
     expect(b.sections[2].lines.join(" ")).toContain("비트코인 추세 진단은");
   });
 });

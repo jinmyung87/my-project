@@ -38,8 +38,8 @@ export function WatchButton({ item, size = "md", className = "" }: { item: Watch
         type="button"
         onClick={onClick}
         aria-pressed={saved}
-        aria-label={`${item.label} 관심 추가`}
-        className={`inline-flex items-center gap-1.5 rounded-full border font-semibold transition-colors ${pad} ${
+        aria-label={`${item.label} 관심자산`}
+        className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border font-semibold transition-colors ${pad} ${
           saved ? "border-accent bg-accent-soft text-premium hover:brightness-95" : "border-line bg-surface text-sub hover:border-accent/60 hover:text-ink"
         }`}
       >
@@ -50,7 +50,7 @@ export function WatchButton({ item, size = "md", className = "" }: { item: Watch
         <span role="status" className="max-w-xs rounded-lg bg-accent-soft px-2.5 py-1.5 text-xs leading-5 text-ink">
           무료 플랜은 관심자산을 {FREE_WATCHLIST_LIMIT}개까지 저장할 수 있어요.{" "}
           <Link href="/premium" className="font-semibold text-premium underline underline-offset-2">
-            프리미엄은 무제한 →
+            프리미엄은 무제한 (지금은 결제 없이 데모 체험)
           </Link>
         </span>
       )}

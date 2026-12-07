@@ -13,26 +13,26 @@ export function Footer() {
           </div>
           <nav aria-label="시세 바로가기">
             <p className="font-semibold text-ink">시세·분석</p>
-            <ul className="mt-2 grid grid-cols-2 gap-1.5">
+            <ul className="mt-1 grid grid-cols-2 gap-x-3">
               {NAV.map((n) => (
                 <li key={n.href}>
-                  <Link href={n.href} className="hover:text-ink">
+                  <Link href={n.href} className="inline-block py-1.5 hover:text-ink hover:underline">
                     {n.label}
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/exchange/jpy" className="hover:text-ink">
+                <Link href="/exchange/jpy" className="inline-block py-1.5 hover:text-ink hover:underline">
                   엔화 환율
                 </Link>
               </li>
               <li>
-                <Link href="/crypto/ethereum" className="hover:text-ink">
+                <Link href="/crypto/ethereum" className="inline-block py-1.5 hover:text-ink hover:underline">
                   이더리움 시세
                 </Link>
               </li>
               <li>
-                <Link href="/crypto/ripple" className="hover:text-ink">
+                <Link href="/crypto/ripple" className="inline-block py-1.5 hover:text-ink hover:underline">
                   리플 시세
                 </Link>
               </li>
@@ -40,29 +40,29 @@ export function Footer() {
           </nav>
           <nav aria-label="서비스 정보">
             <p className="font-semibold text-ink">서비스</p>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-1">
               <li>
-                <Link href="/premium" className="hover:text-ink">
+                <Link href="/premium" className="inline-block py-1.5 hover:text-ink hover:underline">
                   프리미엄 멤버십
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-ink">
+                <Link href="/about" className="inline-block py-1.5 hover:text-ink hover:underline">
                   서비스 소개·데이터 출처
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-ink">
+                <Link href="/terms" className="inline-block py-1.5 hover:text-ink hover:underline">
                   이용약관
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="font-semibold hover:text-ink">
+                <Link href="/privacy" className="inline-block py-1.5 font-semibold text-ink hover:underline">
                   개인정보처리방침
                 </Link>
               </li>
               <li>
-                <Link href="/disclaimer" className="hover:text-ink">
+                <Link href="/disclaimer" className="inline-block py-1.5 hover:text-ink hover:underline">
                   투자 유의사항·광고 고지
                 </Link>
               </li>

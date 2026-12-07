@@ -20,7 +20,8 @@ export function Section({
     <section id={id} className={`scroll-mt-20 ${className}`}>
       {(title || action) && (
         <div className="mb-3 flex items-end justify-between gap-3">
-          <div>
+          {/* min-w-0: long Korean subtitles wrap instead of pushing the action link off-screen */}
+          <div className="min-w-0">
             {title && <h2 className="text-lg font-bold tracking-tight text-ink sm:text-xl">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
           </div>

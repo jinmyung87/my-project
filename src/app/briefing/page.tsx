@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const hasData = briefing.sections.length > 0;
   return pageMetadata({
     title: `${briefingTitle(briefing)} — 환율·금·비트코인·증시 3줄 요약`,
-    description: hasData ? `${briefing.date > 0 ? `${fmtKstDay(briefing.date)} ` : ""}${briefing.summary[0]} ${briefing.headline}.`.slice(0, 180) : DESCRIPTION_FALLBACK,
+    description: hasData ? `${briefing.date > 0 ? `${fmtKstDay(briefing.date)} ` : ""}${briefing.summary[0]} ${briefing.summary[1]}`.slice(0, 180) : DESCRIPTION_FALLBACK,
     path: "/briefing",
     keywords: ["오늘의 시장 브리핑", "시장 브리핑", "오늘 증시", "오늘 환율", "오늘 금시세", "비트코인 시세", "데일리 브리핑"],
     type: "article",
@@ -92,7 +92,7 @@ export default async function BriefingPage() {
     <article className="space-y-6 sm:space-y-8">
       <Breadcrumbs items={[{ name: "시장 브리핑", href: "/briefing" }]} />
       {briefing.date > 0 && (
-        <JsonLd data={articleJsonLd({ headline: `${title}: ${briefing.headline}`.slice(0, 110), description: briefing.summary.join(" "), path: "/briefing", publishedAt: briefing.date })} />
+        <JsonLd data={articleJsonLd({ headline: `${title}: ${briefing.headline}`.slice(0, 110), description: briefing.summary.join(" "), path: "/briefing", publishedAt: briefing.date, section: "시장 브리핑" })} />
       )}
 
       <header>
@@ -139,7 +139,7 @@ export default async function BriefingPage() {
               </section>
             ))}
           </div>
-          <p className="mt-2 px-1 text-xs text-muted">규칙에 따라 자동 생성된 해설로, 오류가 있을 수 있습니다. 가격이 움직인 이유를 추측하지 않고 데이터의 숫자만 적습니다.</p>
+          <p className="mt-2 px-1 text-xs leading-5 text-muted">규칙에 따라 자동 생성된 해설로, 오류가 있을 수 있습니다. 가격이 움직인 이유를 추측하지 않고 데이터의 숫자만 적습니다.</p>
         </Section>
       ) : (
         <div className="card text-sm leading-6 text-sub">
@@ -169,11 +169,11 @@ export default async function BriefingPage() {
       <AdSlot slot="middle" />
 
       <PremiumTeaser
-        title="프리미엄 심층 리포트 (주요 레벨·시나리오)"
+        title="프리미엄: 코인·환율·금 유사 국면 통계"
         bullets={[
-          "주요 가격 레벨과 시나리오를 정리한 심층 리포트는 준비 중입니다 (코인·환율·금 대상)",
-          "지금 이용할 수 있는 기능: 비트코인·금·원/달러의 과거 10년 유사 국면 통계",
+          "지금 볼 수 있는 기능: 비트코인·금·원/달러 환율이 지금과 비슷했던 과거 시점들과 그 뒤의 등락 분포",
           `관심자산 무제한(무료는 ${FREE_WATCHLIST_LIMIT}개)과 광고 제거`,
+          "준비 중: 직접 정한 조건의 알림, 코인·환율·금 데이터 리포트 (주식·지수는 유료 대상이 아닙니다)",
         ]}
       />
 

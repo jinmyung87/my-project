@@ -46,6 +46,14 @@ export const NAV: NavItem[] = [
 
 export type PlanId = "free" | "premium" | "pro";
 
+/** "available" = works today (free, or in the demo for paid plans); "soon" = not built yet → shown with a '준비 중' tag. */
+export type FeatureStatus = "available" | "soon";
+
+export interface PlanFeature {
+  text: string;
+  status: FeatureStatus;
+}
+
 export interface Plan {
   id: PlanId;
   name: string;
@@ -53,7 +61,8 @@ export interface Plan {
   priceYearly?: number; // KRW
   highlight?: boolean;
   summary: string;
-  features: string[];
+  /** Every feature carries its own status so pricing UIs never promise something that is not built. */
+  features: PlanFeature[];
 }
 
 export const PLANS: Plan[] = [
@@ -63,11 +72,11 @@ export const PLANS: Plan[] = [
     priceMonthly: 0,
     summary: "매일 확인하는 시세와 추세 진단",
     features: [
-      "금·환율·코인·주식 시세 (약 1분 주기 갱신, 일부 환율은 하루 단위)",
-      "추세 진단 점수와 3줄 요약",
-      "내게 미치는 영향 카드",
-      "환전·금·김프 계산기",
-      "관심자산 5개",
+      { text: "금·환율·코인·주식 시세 (약 1분 주기 갱신, 일부 환율은 하루 단위)", status: "available" },
+      { text: "추세 진단 점수와 3줄 요약", status: "available" },
+      { text: "내게 미치는 영향 카드", status: "available" },
+      { text: "환전·금·김프 계산기", status: "available" },
+      { text: "관심자산 5개", status: "available" },
     ],
   },
   {
@@ -78,11 +87,11 @@ export const PLANS: Plan[] = [
     highlight: true,
     summary: "코인·환율·금의 과거 유사 국면 통계와 도구",
     features: [
-      "코인·환율·금 유사 국면 통계 (과거 이후 수익률 분포)",
-      "코인·환율·금 데이터 리포트",
-      "가격·김프·공포탐욕 지수 알림",
-      "매일 아침 브리핑 이메일",
-      "관심자산 무제한 · 광고 제거",
+      { text: "코인·환율·금 유사 국면 통계 (비슷했던 과거 시점 이후의 등락 분포)", status: "available" },
+      { text: "관심자산 무제한 · 광고 제거", status: "available" },
+      { text: "직접 정한 조건의 가격·김프·공포탐욕지수 알림", status: "soon" },
+      { text: "코인·환율·금 데이터 리포트", status: "soon" },
+      { text: "매일 아침 브리핑 이메일 (코인·환율·금)", status: "soon" },
     ],
   },
   {
@@ -92,11 +101,11 @@ export const PLANS: Plan[] = [
     priceYearly: 299000,
     summary: "데이터를 직접 다루는 분을 위한 도구",
     features: [
-      "프리미엄의 모든 기능",
-      "알림 무제한 · 우선 발송",
-      "지표·시세 데이터 CSV 다운로드",
-      "블로그·카페용 시세 위젯 (광고 제거)",
-      "신규 기능 우선 체험",
+      { text: "프리미엄의 모든 기능", status: "available" },
+      { text: "알림 무제한 · 우선 발송", status: "soon" },
+      { text: "지표·시세 데이터 CSV 다운로드", status: "soon" },
+      { text: "블로그·카페용 시세 위젯 (광고 없음)", status: "soon" },
+      { text: "신규 기능 우선 체험", status: "soon" },
     ],
   },
 ];
@@ -134,6 +143,13 @@ export const CHANNELS = {
   kakaoChannelUrl: process.env.NEXT_PUBLIC_KAKAO_CHANNEL_URL ?? "",
   telegramUrl: process.env.NEXT_PUBLIC_TELEGRAM_URL ?? "",
 } as const;
+
+/**
+ * One-line nature-of-service note for premium teasers. Lives here (a plain module) on purpose: a constant
+ * exported from a "use client" file becomes a client reference and breaks when a Server Component reads it.
+ */
+export const PREMIUM_NOTE =
+  "프리미엄은 데이터·통계·알림 도구이며 투자 권유나 수익 보장이 아닙니다. 자동 생성된 통계·문장에는 오류가 있을 수 있습니다.";
 
 export const DISCLAIMER =
   "본 서비스의 시세·추세 진단·통계는 공개 데이터를 기계적으로 가공한 참고 자료이며, 특정 자산의 매수·매도를 권유하거나 수익을 보장하지 않습니다. 시세는 출처별로 지연되거나 실제 거래 가격과 다를 수 있으며, 투자 판단과 그 결과에 대한 책임은 이용자 본인에게 있습니다. 본 서비스는 투자자문업자·금융회사가 아니며 개별 투자 상담을 제공하지 않습니다.";

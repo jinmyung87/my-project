@@ -3,18 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { DemoButton } from "@/components/premium/DemoButton";
-import { DEMO_DAYS, usePremium } from "@/components/premium/PremiumProvider";
+import { usePremium } from "@/components/premium/PremiumProvider";
 import { Badge } from "@/components/ui/Badge";
 import { fmtKstDateTime, fmtNum } from "@/lib/format";
-import { PLANS, type Plan } from "@/lib/site";
+import { DEMO_DAYS, PLANS, type Plan } from "@/lib/site";
 
 type Billing = "monthly" | "yearly";
-
-/**
- * Features that work today (demo). Everything else in PLANS.features is shown with a "준비 중" tag so the
- * cards never promise something that is not built yet.
- */
-const AVAILABLE_NOW = /유사 국면|관심자산|광고 제거|프리미엄의 모든 기능/;
 
 const BILLING_OPTIONS: Array<{ key: Billing; label: string; recommended?: boolean }> = [
   { key: "monthly", label: "월간 결제" },
@@ -111,7 +105,7 @@ export function PricingPlans() {
                 role="radio"
                 aria-checked={active}
                 onClick={() => setBilling(o.key)}
-                className={`inline-flex min-w-28 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                className={`inline-flex min-h-11 min-w-28 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                   active ? "bg-brand text-white" : "text-sub hover:bg-bg"
                 }`}
               >
@@ -127,8 +121,9 @@ export function PricingPlans() {
       <ul className="grid gap-3 lg:grid-cols-3">
         {PLANS.map((plan) => {
           const paid = plan.priceMonthly > 0;
+          const builtCount = plan.features.filter((f) => f.status === "available").length;
           return (
-            <li key={plan.id} className="card flex flex-col gap-4">
+            <li key={plan.id} className={`card flex flex-col gap-4 ${plan.highlight ? "border-accent/60" : ""}`}>
               <div>
                 <h3 className="text-lg font-bold text-ink">{plan.name}</h3>
                 <p className="mt-0.5 text-sm text-sub">{plan.summary}</p>
@@ -136,12 +131,12 @@ export function PricingPlans() {
               <PriceBlock plan={plan} billing={billing} />
               <ul className="space-y-1.5 text-sm leading-6 text-sub">
                 {plan.features.map((f) => {
-                  const pending = paid && !AVAILABLE_NOW.test(f);
+                  const pending = f.status === "soon";
                   return (
-                    <li key={f} className="flex gap-2">
+                    <li key={f.text} className="flex gap-2">
                       <span aria-hidden="true" className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-muted" />
-                      <span>
-                        {f}
+                      <span className={pending ? "text-muted" : undefined}>
+                        {f.text}
                         {pending && (
                           <Badge variant="neutral" className="ml-1.5 align-middle">
                             준비 중
@@ -155,10 +150,11 @@ export function PricingPlans() {
               <div className="mt-auto space-y-2">
                 {paid ? (
                   <>
-                    <DemoButton plan={plan.id === "pro" ? "pro" : "premium"} />
+                    <DemoButton plan={plan.id === "pro" ? "pro" : "premium"} className={plan.highlight ? "btn-premium w-full" : "btn-ghost w-full"} />
                     <p className="text-xs leading-5 text-muted">
                       결제 연동 준비 중 — 지금은 {DEMO_DAYS}일 무료 데모로 체험할 수 있습니다. 결제 정보를 받지 않으며, 데모가 끝나면 자동으로 무료 플랜으로
                       돌아갑니다.
+                      {builtCount < plan.features.length && ` 데모에서는 '준비 중' 표시가 없는 기능 ${builtCount}가지만 볼 수 있습니다.`}
                     </p>
                   </>
                 ) : (

@@ -48,10 +48,10 @@ const COMPARE: CompareRow[] = [
   { feature: "환전·금·김치 프리미엄 계산기", free: "포함", premium: "포함", pro: "포함", status: "now" },
   { feature: "관심자산", free: `${FREE_WATCHLIST_LIMIT}개`, premium: "무제한", pro: "무제한", status: "now" },
   { feature: "광고·제휴 영역 제거", free: NONE, premium: "포함", pro: "포함", status: "now" },
-  { feature: "과거 10년 유사 국면 통계", note: "비트코인 · 금 · 원/달러 환율", free: NONE, premium: "포함", pro: "포함", status: "now" },
+  { feature: "코인·환율·금 유사 국면 통계", note: "비트코인 · 금 · 원/달러 환율, 최근 약 10년 데이터", free: NONE, premium: "포함", pro: "포함", status: "now" },
   { feature: "가격·김치 프리미엄·공포탐욕 지수 알림", free: NONE, premium: "포함", pro: "무제한 · 우선 발송", status: "soon" },
-  { feature: "주요 레벨·시나리오 심층 리포트", note: "코인 · 환율 · 금", free: NONE, premium: "포함", pro: "포함", status: "soon" },
-  { feature: "매일 아침 프리미엄 브리핑", free: NONE, premium: "포함", pro: "포함", status: "soon" },
+  { feature: "코인·환율·금 데이터 리포트", note: "이동평균·52주 범위와 지표 상태 정리 (목표가·예측 아님)", free: NONE, premium: "포함", pro: "포함", status: "soon" },
+  { feature: "매일 아침 브리핑 이메일", note: "코인 · 환율 · 금 (주식 해설은 무료 브리핑에만)", free: NONE, premium: "포함", pro: "포함", status: "soon" },
   { feature: "지표·시세 데이터 CSV 다운로드", free: NONE, premium: NONE, pro: "포함", status: "soon" },
   { feature: "블로그·카페용 시세 위젯", free: NONE, premium: NONE, pro: "포함", status: "soon" },
   { feature: "종목 추천 · 1:1 투자 상담 · 유료 단톡방", note: "어느 플랜에서도 제공하지 않습니다", free: "제공 안 함", premium: "제공 안 함", pro: "제공 안 함" },
@@ -59,7 +59,7 @@ const COMPARE: CompareRow[] = [
 
 const EXAMPLES: Array<{ title: string; status: Status; body: string; points: string[] }> = [
   {
-    title: "과거 10년 유사 국면 통계",
+    title: "코인·환율·금 유사 국면 통계",
     status: "now",
     body: "지금과 이동평균 위치·RSI·변동성이 비슷했던 과거의 날들을 찾아, 그 뒤 5·20·60일 동안 가격이 어떻게 움직였는지 분포로 보여 줍니다.",
     points: ["표본 수, 평균·중앙값, 오른 비율, 하위 10%~상위 10% 범위", "전체 기간 평균과 나란히 비교", "대상: 비트코인 · 금 · 원/달러 환율"],
@@ -71,10 +71,10 @@ const EXAMPLES: Array<{ title: string; status: Status; body: string; points: str
     points: ["가격이 설정한 값에 도달했을 때", "김치 프리미엄이 설정한 범위를 벗어났을 때", "공포·탐욕 지수 구간이 바뀌었을 때"],
   },
   {
-    title: "심층 리포트",
+    title: "데이터 리포트",
     status: "soon",
-    body: "코인·환율·금의 주요 가격대(이동평균, 52주 고점·저점)와 지표 상태를 한 장에 정리한 자료입니다. 규칙 기반으로 자동 작성됩니다.",
-    points: ["현재가와 주요 가격대 사이의 거리", "지표별 상태와 최근 변화", "경우별 시나리오 정리 (예측·목표가 아님)"],
+    body: "코인·환율·금의 이동평균과 52주 고점·저점, 지표 상태를 한 장에 정리한 자료입니다. 규칙 기반으로 자동 작성되며 목표가나 예측을 담지 않습니다.",
+    points: ["현재가와 이동평균·52주 고점·저점 사이의 거리", "지표별 상태와 최근 변화", "대상: 코인 · 환율 · 금 (주식·지수 제외)"],
   },
 ];
 
@@ -121,7 +121,7 @@ function buildFaq(): FaqItem[] {
     },
     {
       q: "준비 중인 기능은 언제 제공되나요?",
-      a: "알림, 심층 리포트, 프리미엄 브리핑, CSV 다운로드, 위젯은 아직 제공되지 않으며 제공 시점을 약속드리지 않습니다. 결제를 시작할 때는 그 시점에 실제로 제공되는 기능만 요금 안내에 표시합니다.",
+      a: "알림, 데이터 리포트, 브리핑 이메일, CSV 다운로드, 위젯은 아직 제공되지 않으며 제공 시점을 약속드리지 않습니다. 결제를 시작할 때는 그 시점에 실제로 제공되는 기능만 요금 안내에 표시합니다.",
     },
   ];
 }

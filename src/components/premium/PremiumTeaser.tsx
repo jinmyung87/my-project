@@ -3,10 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { DEMO_DAYS, usePremium } from "./PremiumProvider";
-
-export const PREMIUM_NOTE =
-  "프리미엄은 데이터·통계·알림 도구이며 투자 권유나 수익 보장이 아닙니다. 자동 생성된 통계·문장에는 오류가 있을 수 있습니다.";
+import { DEMO_DAYS, PREMIUM_NOTE } from "@/lib/site";
+import { usePremium } from "./PremiumProvider";
 
 function LockIcon({ className = "" }: { className?: string }) {
   return (
@@ -118,11 +116,12 @@ export function PremiumTeaser({
               {cta}
             </Link>
             <button type="button" className="btn-ghost" onClick={() => startDemo()}>
-              {DEMO_DAYS}일 무료 데모 체험
+              결제 없이 {DEMO_DAYS}일 데모 체험
             </button>
           </div>
           <p className="mt-3 text-[11px] leading-5 text-muted">
-            데모는 결제 없이 이 브라우저에서 {DEMO_DAYS}일간 프리미엄 기능을 미리 써 보는 기능입니다. {PREMIUM_NOTE}
+            데모는 가입·결제 정보 없이 이 브라우저에서 {DEMO_DAYS}일간 프리미엄 화면을 미리 보는 기능이며, 끝나면 자동으로 무료로 돌아갑니다(유료 전환 없음).{" "}
+            {PREMIUM_NOTE}
           </p>
         </div>
       </div>

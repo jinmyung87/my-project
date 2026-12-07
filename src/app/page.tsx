@@ -252,7 +252,8 @@ function categoryCards(b: BriefingBundle, caps: MarketCapData | null, trending: 
       href: "/market-cap",
       title: "시총순위",
       label: worldTop ? `세계 자산 1위 · ${worldTop.name}${worldTop.estimated ? " (추정)" : ""}` : "세계 자산 1위",
-      value: worldTop ? fmtKrwUnit(worldTop.marketCapKrw, 0) : undefined,
+      // 경 단위는 소수 한 자리까지 (0자리면 "4경원"처럼 지나치게 뭉뚱그려진다)
+      value: worldTop ? fmtKrwUnit(worldTop.marketCapKrw, worldTop.marketCapKrw >= 1e16 ? 1 : 0) : undefined,
       changePct: worldTop?.changePct,
       changeNote: "가격 등락",
       chip: caps ? `자산 ${caps.world.length}개 비교` : undefined,
@@ -373,6 +374,15 @@ export default async function Home() {
       }
     : undefined;
 
+  // Direct-answer sentence for searchers and AI summaries: the four numbers people ask for, with the data time.
+  const leadParts = [
+    fx ? `원/달러 환율은 ${fmtFxRate(fx.usd.price)}` : "",
+    gold ? `금 1돈은 ${fmtKrw(gold.krwPerDon)}` : "",
+    btc ? `비트코인은 ${fmtKrw(btc.upbitKrw ?? btc.priceKrw)}` : "",
+    kospi ? `코스피는 ${fmtNum(kospi.price, 2)}` : "",
+  ].filter(Boolean);
+  const lead = leadParts.length ? `${briefing.date > 0 ? `${fmtKstDateTime(briefing.date)} 기준 ` : ""}${leadParts.join(", ")}입니다.` : "";
+
   const cards = categoryCards(bundle, caps, trending);
   const hot = hotTop5(trending);
   const anyTicker = Boolean(fx || gold || btc || kospi || spx || fg);
@@ -381,7 +391,8 @@ export default async function Home() {
     <div className="space-y-6 sm:space-y-8">
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">오늘의 시세와 방향</h1>
-        <p className="mt-1.5 max-w-3xl text-[15px] leading-6 text-sub">{briefing.headline}</p>
+        {lead && <p className="num mt-1.5 max-w-3xl text-[15px] leading-6 text-sub">{lead}</p>}
+        <p className="mt-1 max-w-3xl text-[15px] leading-6 font-semibold text-ink">{briefing.headline}</p>
 
         {anyTicker ? (
           <nav aria-label="주요 시세" className="mt-4 overflow-hidden rounded-2xl border border-line bg-line shadow-[0_1px_2px_rgba(15,27,51,0.04)]">
@@ -458,8 +469,8 @@ export default async function Home() {
       <div>
         <SummaryLines lines={briefing.summary} title="오늘의 3줄 요약" asOf={briefing.date} />
         <p className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted">
-          <span>규칙에 따라 자동 생성된 요약으로, 오류가 있을 수 있습니다.</span>
-          <Link href="/briefing" className="link text-[13px] font-semibold">
+          <span>시세 데이터로 자동 작성한 요약이어서 오류가 있을 수 있습니다.</span>
+          <Link href="/briefing" className="link inline-flex min-h-11 items-center text-[13px] font-semibold">
             환율·금·코인·증시 브리핑 전체 보기
           </Link>
         </p>
@@ -467,7 +478,7 @@ export default async function Home() {
 
       <AdSlot slot="top" />
 
-      <Section id="markets" title="자산별 시세와 추세 진단" subtitle="가격, 등락, 지금 추세가 어느 쪽인지 한 줄로">
+      <Section id="markets" title="자산별 시세와 추세 진단" subtitle="가격과 등락, 그리고 지금 추세가 어느 쪽인지">
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((c) => (
             <CategoryCard key={c.href} {...c} />
@@ -485,7 +496,7 @@ export default async function Home() {
           title="지금 핫한 TOP 5"
           subtitle="업비트(거래대금 10억원 이상)와 미국 주식의 등락률 상위"
           action={
-            <Link href="/trending" className="link font-semibold">
+            <Link href="/trending" className="link inline-flex min-h-11 items-center font-semibold">
               전체 순위
             </Link>
           }

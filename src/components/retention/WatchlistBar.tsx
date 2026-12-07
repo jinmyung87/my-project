@@ -80,10 +80,10 @@ export function WatchlistBar({
             방문 때 한눈에 확인할 수 있어요.
           </p>
           {freshSuggestions.length > 0 && (
-            <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="추천 관심자산">
+            <ul className="mt-2.5 flex flex-wrap gap-2" aria-label="자주 찾는 자산 바로 추가">
               {freshSuggestions.map((s) => (
                 <li key={s.id}>
-                  <button type="button" onClick={() => quickAdd(s)} className="chip hover:border-accent/60 hover:text-ink">
+                  <button type="button" onClick={() => quickAdd(s)} className="chip min-h-11 px-3.5 text-sm hover:border-accent/60 hover:text-ink">
                     <span aria-hidden="true">+</span> {s.label}
                   </button>
                 </li>
@@ -97,7 +97,7 @@ export function WatchlistBar({
             const q = quotes[it.id];
             return (
               <li key={it.id} className="flex items-stretch overflow-hidden rounded-xl border border-line bg-surface">
-                <Link href={it.href} className="flex flex-col justify-center px-3 py-1.5 hover:bg-bg">
+                <Link href={it.href} className="flex min-h-11 flex-col justify-center px-3 py-1.5 hover:bg-bg">
                   <span className="text-sm font-semibold text-ink">{it.label}</span>
                   {q && (
                     <span className="num text-xs text-sub">
@@ -112,7 +112,7 @@ export function WatchlistBar({
                   type="button"
                   onClick={() => removeWatch(it.id)}
                   aria-label={`${it.label} 관심자산에서 삭제`}
-                  className="border-l border-line px-2 text-muted hover:bg-bg hover:text-ink"
+                  className="flex min-w-11 items-center justify-center border-l border-line px-2 text-muted hover:bg-bg hover:text-ink"
                 >
                   <svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" strokeLinecap="round" />
@@ -128,7 +128,7 @@ export function WatchlistBar({
         <p role="status" className="mt-2 text-xs text-sub">
           무료 플랜은 관심자산을 {FREE_WATCHLIST_LIMIT}개까지 저장할 수 있어요.{" "}
           <Link href="/premium" className="font-semibold text-premium underline underline-offset-2">
-            프리미엄은 무제한 →
+            프리미엄은 무제한 (지금은 결제 없이 데모 체험)
           </Link>
         </p>
       )}

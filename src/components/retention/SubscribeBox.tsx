@@ -17,7 +17,7 @@ type Status = { kind: "idle" } | { kind: "submitting" } | { kind: "done"; demo: 
 export function SubscribeBox({
   source = "unknown",
   title = "매일 아침 3줄 시장 브리핑",
-  description = "금·환율·코인·주식이 밤사이 어떻게 움직였는지, 왜 움직였는지를 3줄로 정리해 이메일로 보내드립니다.",
+  description = "금·환율·코인·주식이 밤사이 얼마나 움직였는지와 지금 추세를 3줄로 정리해 이메일로 보내드립니다. 무료이며 메일의 링크로 언제든 해지할 수 있습니다.",
   className = "",
 }: {
   /** where the form is placed, for analytics, e.g. "home" | "gold" | "briefing" */
@@ -114,13 +114,13 @@ export function SubscribeBox({
                 aria-describedby={emailErr ? `${uid}-email-err` : undefined}
                 maxLength={254}
                 required
-                className={`w-full rounded-xl border bg-surface px-3.5 py-2.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand-2 focus:ring-2 focus:ring-brand-2/15 ${
+                className={`min-h-11 w-full rounded-xl border bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted focus:border-brand-2 ${
                   emailErr ? "border-up" : "border-line"
                 }`}
               />
             </div>
             <button type="submit" className="btn-primary shrink-0 disabled:opacity-60" disabled={status.kind === "submitting"}>
-              {status.kind === "submitting" ? "신청 중…" : "무료로 받아보기"}
+              {status.kind === "submitting" ? "신청 중…" : "브리핑 받기"}
             </button>
           </div>
           {emailErr && (
@@ -147,16 +147,16 @@ export function SubscribeBox({
                 aria-invalid={Boolean(privacyErr)}
                 aria-describedby={`${uid}-privacy-detail${privacyErr ? ` ${uid}-privacy-err` : ""}`}
                 required
-                className="mt-1 h-4 w-4 shrink-0 accent-brand"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
               />
-              <label htmlFor={`${uid}-privacy`} className="text-sm leading-6 text-ink">
+              <label htmlFor={`${uid}-privacy`} className="-my-1.5 flex-1 py-1.5 text-sm leading-6 text-ink">
                 <span className="font-semibold">[필수]</span> 개인정보 수집·이용에 동의합니다
               </label>
             </div>
             <ul id={`${uid}-privacy-detail`} className="mt-1 ml-6 space-y-0.5 text-xs leading-5 text-sub">
-              <li>· 수집 항목: 이메일 주소</li>
+              <li>· 수집 항목: 이메일 주소, 신청한 페이지와 일시</li>
               <li>· 이용 목적: 시장 브리핑 이메일 발송 및 구독 관리</li>
-              <li>· 보유 기간: 구독 해지 시까지 (해지 즉시 파기)</li>
+              <li>· 보유 기간: 구독 해지 시까지 (해지하면 지체 없이 파기)</li>
               <li>
                 · 동의를 거부할 수 있으며, 거부하면 브리핑을 받을 수 없습니다.{" "}
                 <Link href="/privacy" className="font-medium text-brand-2 underline underline-offset-2">
@@ -177,15 +177,15 @@ export function SubscribeBox({
                 checked={marketing}
                 onChange={(e) => setMarketing(e.target.checked)}
                 aria-describedby={`${uid}-marketing-detail`}
-                className="mt-1 h-4 w-4 shrink-0 accent-brand"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
               />
-              <div>
-                <label htmlFor={`${uid}-marketing`} className="text-sm leading-6 text-ink">
+              <div className="min-w-0 flex-1">
+                <label htmlFor={`${uid}-marketing`} className="-my-1.5 block py-1.5 text-sm leading-6 text-ink">
                   <span className="font-semibold text-sub">[선택]</span> 광고성 정보 수신에 동의합니다
                 </label>
                 <p id={`${uid}-marketing-detail`} className="text-xs leading-5 text-sub">
-                  이벤트·제휴 혜택 등 광고성 정보를 이메일로 받습니다(정보통신망법 제50조). 동의하지 않아도 브리핑은 받을 수 있고, 언제든 철회할 수
-                  있습니다.
+                  이벤트·제휴 안내 같은 광고성 정보를 이메일로 받습니다. 제목에 &lsquo;(광고)&rsquo;를 표시하고 야간(21시~08시)에는 보내지 않습니다. 동의하지
+                  않아도 브리핑은 받을 수 있고, 언제든 철회할 수 있습니다.
                 </p>
               </div>
             </div>

@@ -22,8 +22,8 @@ export function Disclaimer({ extra, className = "" }: { extra?: string | string[
           {n}
         </p>
       ))}
-      <p className="mt-2">
-        <Link href="/disclaimer" className="font-medium text-sub underline-offset-2 hover:text-ink hover:underline">
+      <p className="mt-1">
+        <Link href="/disclaimer" className="inline-flex min-h-11 items-center font-medium text-sub underline underline-offset-2 hover:text-ink">
           투자 유의사항·광고 고지 전문 보기 →
         </Link>
       </p>

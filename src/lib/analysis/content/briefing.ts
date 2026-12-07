@@ -33,6 +33,8 @@ export interface BriefingMover {
   name: string;
   /** name + topic particle, e.g. "원/달러 환율은" */
   topic: string;
+  /** name + subject particle, e.g. "원/달러 환율이" */
+  subject: string;
   href: string;
   /** formatted level, e.g. "1,470.50원" */
   price: string;
@@ -121,10 +123,10 @@ export function briefingMovers(d: BriefingInput): BriefingMover[] {
   const out: BriefingMover[] = [];
   if (d.fx) {
     const u = d.fx.usd;
-    out.push(mover({ key: "usdkrw", name: "원/달러 환율", topic: "원/달러 환율은", href: "/exchange", price: fmtFxRate(u.price), changePct: u.changePct, window: "전일 대비", volPct: volFromDaily(u.history) }));
+    out.push(mover({ key: "usdkrw", name: "원/달러 환율", topic: "원/달러 환율은", subject: "원/달러 환율이", href: "/exchange", price: fmtFxRate(u.price), changePct: u.changePct, window: "전일 대비", volPct: volFromDaily(u.history) }));
   }
   if (d.gold) {
-    out.push(mover({ key: "gold", name: "금 1돈", topic: "금 1돈은", href: "/gold", price: fmtKrw(d.gold.krwPerDon), changePct: d.gold.donChangePct, window: "전일 대비", volPct: volFromDaily(d.gold.donHistory) }));
+    out.push(mover({ key: "gold", name: "금 1돈", topic: "금 1돈은", subject: "금 1돈이", href: "/gold", price: fmtKrw(d.gold.krwPerDon), changePct: d.gold.donChangePct, window: "전일 대비", volPct: volFromDaily(d.gold.donHistory) }));
   }
   const btc = findBtc(d.crypto);
   if (btc && isNum(btc.change24h)) {
@@ -133,6 +135,7 @@ export function briefingMovers(d: BriefingInput): BriefingMover[] {
         key: "btc",
         name: "비트코인",
         topic: "비트코인은",
+        subject: "비트코인이",
         href: "/bitcoin",
         price: fmtKrw(btc.upbitKrw ?? btc.priceKrw),
         changePct: btc.change24h,
@@ -142,9 +145,9 @@ export function briefingMovers(d: BriefingInput): BriefingMover[] {
     );
   }
   const kospi = indexOf(d.stocks, "kospi");
-  if (kospi) out.push(mover({ key: "kospi", name: "코스피", topic: "코스피는", href: "/stocks", price: fmtNum(kospi.price, 2), changePct: kospi.changePct, window: "전일 대비", volPct: volFromDaily(kospi.history) }));
+  if (kospi) out.push(mover({ key: "kospi", name: "코스피", topic: "코스피는", subject: "코스피가", href: "/stocks", price: fmtNum(kospi.price, 2), changePct: kospi.changePct, window: "전일 대비", volPct: volFromDaily(kospi.history) }));
   const spx = indexOf(d.stocks, "spx");
-  if (spx) out.push(mover({ key: "spx", name: "S&P 500", topic: "S&P 500은", href: "/stocks", price: fmtNum(spx.price, 2), changePct: spx.changePct, window: "전일 대비", volPct: volFromDaily(spx.history) }));
+  if (spx) out.push(mover({ key: "spx", name: "S&P 500", topic: "S&P 500은", subject: "S&P 500이", href: "/stocks", price: fmtNum(spx.price, 2), changePct: spx.changePct, window: "전일 대비", volPct: volFromDaily(spx.history) }));
   return out;
 }
 
@@ -353,40 +356,60 @@ function headlineOf(movers: BriefingMover[]): string {
   return `주요 자산 모두 평소 변동폭 이내, 상대적으로 가장 움직인 것은 ${move}`;
 }
 
+/**
+ * Three plain sentences a visitor can read without knowing the indicators:
+ *  1. the day's biggest move (direct answer), 2. the other levels + how many rose/fell,
+ *  3. which way each trend points, in words. Scores and formulas stay on the cards and in the FAQ.
+ */
 function summaryOf(movers: BriefingMover[], sig: BriefingSignals): [string, string, string] {
   if (!movers.length) {
     return ["시세 데이터를 불러오지 못했습니다.", "데이터 제공처 응답이 지연되고 있을 수 있습니다.", "잠시 후 다시 확인해 주세요."];
   }
-  const line1 = `${movers.map((m) => `${m.name} ${m.price}(${fmtPct(m.changePct)})`).join(", ")}.`;
-
   const top = topMover(movers) as BriefingMover;
+  const topTone = toneOf(top.changePct, FLAT_EPS);
+  const span = top.window === "24시간" ? "24시간 동안" : top.window;
+  const moved =
+    topTone === "flat"
+      ? `${top.subject} ${top.price}에서 거의 움직이지 않았습니다(${span} ${fmtPct(top.changePct)}).`
+      : `${top.subject} ${span} ${fmtPct(Math.abs(top.changePct), 2, false)} ${topTone === "up" ? "올라" : "내려"} ${top.price}입니다.`;
+  let context: string;
+  if (isNum(top.z) && isNum(top.volPct)) {
+    const az = Math.abs(top.z);
+    context =
+      az >= 1
+        ? `평소 하루 변동폭(${fmtPct(top.volPct, 2, false)})의 ${fmtNum(az, 1)}배로, 주요 자산 가운데 오늘 가장 크게 움직였습니다.`
+        : `평소 하루 변동폭(${fmtPct(top.volPct, 2, false)})보다 작은 움직임으로, 주요 자산이 모두 평소 범위 안에 있었습니다.`;
+  } else {
+    context = movers.length > 1 ? "주요 자산 가운데 등락률이 가장 큽니다." : "";
+  }
+  const line1 = [moved, context].filter(Boolean).join(" ");
+
   const ups = movers.filter((m) => toneOf(m.changePct, FLAT_EPS) === "up").length;
   const downs = movers.filter((m) => toneOf(m.changePct, FLAT_EPS) === "down").length;
-  const breadth = `${movers.length}개 자산 중 상승 ${ups}개, 하락 ${downs}개${movers.length - ups - downs > 0 ? `, 보합 ${movers.length - ups - downs}개` : ""}`;
-  const zp = zPhrase(top);
-  const line2 = zp
-    ? `${breadth}. 자기 변동성 대비 가장 크게 움직인 것은 ${top.name}(${top.window} ${fmtPct(top.changePct)}, ${zp})입니다.`
-    : `${breadth}. 등락률이 가장 큰 것은 ${top.name}(${top.window} ${fmtPct(top.changePct)})입니다.`;
+  const flats = movers.length - ups - downs;
+  const breadth = `주요 ${movers.length}개 자산 중 상승 ${ups}개, 하락 ${downs}개${flats > 0 ? `, 보합 ${flats}개` : ""}입니다.`;
+  const others = movers.filter((m) => m !== top).map((m) => `${m.name} ${m.price}(${fmtPct(m.changePct)})`);
+  const line2 = others.length ? `${others.join(", ")}. ${breadth}` : breadth;
 
-  const named: Array<[string, TrendSignal]> = [
-    ["원/달러", sig.usdkrw],
-    ["금", sig.gold],
-    ["비트코인", sig.btc],
-    ["코스피", sig.kospi],
-    ["S&P 500", sig.spx],
+  // [short name, topic particle, signal]
+  const named: Array<[string, string, TrendSignal]> = [
+    ["원/달러 환율", "은", sig.usdkrw],
+    ["금", "은", sig.gold],
+    ["비트코인", "은", sig.btc],
+    ["코스피", "는", sig.kospi],
+    ["S&P 500", "은", sig.spx],
   ];
-  const ok = named.filter(([, s]) => s.enoughData);
+  const ok = named.filter(([, , s]) => s.enoughData);
   let line3: string;
   if (!ok.length) {
     line3 = `가격 이력이 부족해 추세 진단은 계산하지 못했습니다. 오늘 ${top.name}의 방향은 ${dirWord(top.changePct)}입니다.`;
   } else {
-    const group = (tone: Tone) => ok.filter(([, s]) => s.tone === tone).map(([n, s]) => `${n}(${s.score > 0 ? "+" : ""}${s.score})`);
-    const parts = [
-      group("up").length ? `상승 쪽 ${group("up").join("·")}` : "",
-      group("flat").length ? `중립 ${group("flat").join("·")}` : "",
-      group("down").length ? `하락 쪽 ${group("down").join("·")}` : "",
-    ].filter(Boolean);
-    line3 = `추세 진단 점수(-100~+100): ${parts.join(", ")}. 현재 흐름을 설명하는 지표이며 예측이나 투자 권유가 아닙니다.`;
+    const group = (tone: Tone, word: string): string => {
+      const g = ok.filter(([, , s]) => s.tone === tone);
+      return g.length ? `${g.map(([n]) => n).join("·")}${g[g.length - 1][1]} ${word}` : "";
+    };
+    const parts = [group("up", "상승 흐름"), group("down", "하락 흐름"), group("flat", "뚜렷한 방향이 없는 중립")].filter(Boolean);
+    line3 = `최근 몇 달의 추세로 보면 ${parts.join(", ")}입니다. 지금까지의 가격 흐름을 요약한 추세 진단이며 예측이나 투자 권유가 아닙니다.`;
   }
   return [line1, line2, line3];
 }
