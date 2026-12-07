@@ -10,16 +10,16 @@
 | ID | 마일스톤 | 상태 | 담당 | 메모 |
 |---|---|---|---|---|
 | M0 | 기반: 데이터 계층·스냅샷·분석 코어(series/indicators/signal/contracts)·레이아웃·기본 컴포넌트 | [x] | cloud | 커밋 c2e33ba, a77655a |
-| M1 | 전략 문서 docs/STRATEGY.md (+ research 03 법·규제, 04 유입·유닛이코노믹스) | [ ] | pc | 리서치 01~04 완료(docs/research/). STRATEGY.md 초안 → 3관점 비판 → 수정 진행 예정 |
+| M1 | 전략 문서 docs/STRATEGY.md (+ research 03 법·규제, 04 유입·유닛이코노믹스) | [x] | pc | docs/STRATEGY.md 완성(리뷰 반영 내역 포함), 커밋 3b5c881 |
 | M2 | 분석 코어: analogs.ts, drivers.ts, /api/premium/analogs, vitest 설정·테스트 | [x] | cloud | 커밋 22dafe8, 테스트 99+개 통과 |
 | M3 | UI 키트: ui/market/premium/monetization/retention 컴포넌트, /api/subscribe, Analytics, layout 연결, components/README.md | [x] | cloud | 카탈로그: src/components/README.md |
 | M4 | 계산기: 환전·금·김프·수익률 (src/components/tools) | [x] | cloud | 카탈로그: src/components/tools/README.md |
-| M5 | /gold, /exchange, /exchange/[currency] | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M6 | /bitcoin, /crypto, /crypto/[id] | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M7 | /stocks, /market-cap, /trending | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M8 | 홈(/), /briefing, /rss.xml, OG 이미지 | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M9 | /premium, /about, /terms, /privacy, /disclaimer, sitemap·robots·manifest·아이콘·에러 페이지 | [~] | pc | 페이지 워크플로 실행 중(2026-12-07 10:04 KST 재시작) |
-| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [ ] | pc | |
+| M5 | /gold, /exchange, /exchange/[currency] | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
+| M6 | /bitcoin, /crypto, /crypto/[id] | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
+| M7 | /stocks, /market-cap, /trending | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
+| M8 | 홈(/), /briefing, /rss.xml, OG 이미지 | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
+| M9 | /premium, /about, /terms, /privacy, /disclaimer, sitemap·robots·manifest·아이콘·에러 페이지 | [x] | pc | 구현 완료(tsc·eslint·vitest 238개 통과). 남은 이슈는 아래 메모 |
+| M10 | 통합 검증 (tsc·eslint·vitest·실데이터/오프라인 빌드·서버 점검·링크 점검) | [~] | pc | |
 | M11 | 다관점 리뷰·수정 (정확성·계산·SEO·UX/모바일·준법 문구) | [ ] | pc | |
 | M12 | README·.env.example·docs/DATA_SOURCES.md·마무리 | [ ] | pc | |
 
@@ -35,3 +35,4 @@
 - [pc 2026-12-07] 새 이름 후보(공개 검색에서 동일 이름 서비스 미발견, 상표·도메인은 미확인): 시세나침반, 시세결, 무브노트, 흐름판, 시세온. 사용자 선택 대기.
 - [pc 2026-12-07] 브랜드명 확정: **시세나침반**(영문 SiseCompass). 이어받기 merge 직후 src/lib/site.ts 의 SITE.name·englishName·url 기본값과 README·components/README·http.ts 의 브랜드 문자열을 바꾼다. 폴더명·package.json name·브랜치명은 그대로 둔다. 상표(키프리스 36·9·42류)·도메인 확인은 사용자 몫.
 - [pc 2026-12-07] 사용자가 클라우드 세션을 삭제함(푸시 안 된 작업은 유실). 원격 213bcd7 기준으로 PC 가 M1·M5~M12 전부 이어받음. src/app 에는 임시 page.tsx 만 있어 M5~M9 는 새로 만든다(서브에이전트 병렬). 브랜드명 시세나침반 적용 완료.
+- [pc 2026-12-07] M5~M9 구현 완료(서브에이전트 병렬). M10·M11 에서 처리할 이슈: (1) /api/premium/analogs 가 kospi·spx 를 유료로 제공 → 8-0 규칙 1 위반, 제거 필요. (2) PLANS.premium/pro 기능 목록의 미구현·주식 관련 문구 정리(STRATEGY 8장). (3) 제목·H1 의 '실시간' 표현(/crypto, /crypto/[id], /bitcoin, /trending) → 실제 갱신 주기와 맞추기. (4) /crypto/bitcoin canonical=/bitcoin 이므로 sitemap 에서 제외. (5) crypto.ts '조원로' 조사 버그. (6) 금 투자 비교표·통화 배경 설명 정적 사실은 출시 전 검증 필요(기준일 2026-12-07 표기). (7) manifest 192/512 PNG 아이콘 없음. (8) 키트 공백: PriceHero digits/라벨, josa 공용화, 법적 컴포넌트 — 동작에는 문제없어 보류.

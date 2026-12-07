@@ -1,0 +1,69 @@
+import type { MetadataRoute } from "next";
+import { cacheLife } from "next/cache";
+import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/market";
+import { CURRENCIES, PRERENDER_COIN_IDS } from "@/lib/data/universe";
+import { absoluteUrl } from "@/lib/seo";
+import { LEGAL_UPDATED } from "./terms/_shared/legal";
+
+type Entry = MetadataRoute.Sitemap[number];
+
+/** unix seconds → Date; undefined when the data (and so its timestamp) is missing */
+function dateOf(unixSec: number | undefined): Date | undefined {
+  return unixSec && Number.isFinite(unixSec) ? new Date(unixSec * 1000) : undefined;
+}
+
+async function safe<T>(p: Promise<T | null>): Promise<T | null> {
+  try {
+    return await p;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * sitemap.xml — prerendered with Cache Components ('use cache'), regenerated about once an hour.
+ * `lastModified` comes from the data timestamps (status.fetchedAt), never from the wall clock.
+ */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  "use cache";
+  cacheLife("hours");
+
+  const [fx, gold, crypto, stocks] = await Promise.all([safe(getFxData()), safe(getGoldData()), safe(getCryptoData()), safe(getStockData())]);
+
+  const fxAt = dateOf(fx?.status.fetchedAt);
+  const goldAt = dateOf(gold?.status.fetchedAt);
+  const cryptoAt = dateOf(crypto?.status.fetchedAt);
+  const stocksAt = dateOf(stocks?.status.fetchedAt);
+  const times = [fxAt, goldAt, cryptoAt, stocksAt].filter((d): d is Date => Boolean(d)).map((d) => d.getTime());
+  const latest = times.length ? new Date(Math.max(...times)) : undefined;
+  const legalAt = new Date(`${LEGAL_UPDATED}T00:00:00+09:00`);
+
+  const entry = (path: string, lastModified: Date | undefined, changeFrequency: Entry["changeFrequency"], priority: number): Entry => ({
+    url: absoluteUrl(path),
+    ...(lastModified ? { lastModified } : {}),
+    changeFrequency,
+    priority,
+  });
+
+  const coinIds = crypto?.coins.length ? crypto.coins.map((c) => c.id) : PRERENDER_COIN_IDS;
+  const uniqueCoinIds = Array.from(new Set(coinIds)).filter((id) => /^[a-z0-9-_.]+$/i.test(id));
+
+  return [
+    entry("/", latest, "hourly", 1),
+    entry("/gold", goldAt, "hourly", 0.9),
+    entry("/exchange", fxAt, "hourly", 0.9),
+    entry("/bitcoin", cryptoAt, "hourly", 0.9),
+    entry("/crypto", cryptoAt, "hourly", 0.9),
+    entry("/stocks", stocksAt, "hourly", 0.9),
+    entry("/market-cap", latest, "daily", 0.8),
+    entry("/trending", latest, "hourly", 0.8),
+    entry("/briefing", latest, "daily", 0.8),
+    ...CURRENCIES.map((c) => entry(`/exchange/${c.slug}`, fxAt, "hourly", c.slug === "usd" || c.slug === "jpy" ? 0.8 : 0.7)),
+    ...uniqueCoinIds.map((id, i) => entry(`/crypto/${id}`, cryptoAt, "hourly", i < 10 ? 0.7 : 0.5)),
+    entry("/premium", legalAt, "monthly", 0.5),
+    entry("/about", legalAt, "monthly", 0.5),
+    entry("/terms", legalAt, "yearly", 0.2),
+    entry("/privacy", legalAt, "yearly", 0.2),
+    entry("/disclaimer", legalAt, "yearly", 0.3),
+  ];
+}
