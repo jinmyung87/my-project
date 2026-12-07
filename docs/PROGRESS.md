@@ -28,3 +28,6 @@
 - PC 쪽은 `git fetch origin` 후 `git show origin/ccr-f514baed-k2at71:docs/PROGRESS.md` 로 이 표를 확인해서, 이미 끝난 마일스톤은 merge 로 가져옵니다(지시서 3장).
 - 클라우드가 [~] 로 잡은 항목은 PC 가 만들지 않습니다. PC 가 이어받으려면 사용자가 클라우드 세션에 '지금까지 작업을 커밋·푸시하고 멈춰'라고 지시한 뒤 담당을 pc 로 바꿉니다.
 - 작업이 끊기면: supertrader 폴더에서 Claude Code 를 열고 'docs/PC_CLAUDE_PROMPT.md 를 읽고 docs/PROGRESS.md 기준으로 이어서 진행해'.
+- [pc 2026-12-07] PC 설치 확인: Node v24.18.0, npm ci 성공, typegen·tsc 오류 0, dev 서버 200 (경로 D:\클로드코워크\금융사이트\supertrader — 한글 경로지만 정상 동작).
+- [pc 2026-12-07] 사용자 답변: ① (나) PC 가 이어받기 — 사용자가 클라우드 세션을 멈추고 푸시 완료를 알리면 merge 후 [x] 아닌 항목을 pc 로 바꾼다. ② git 신원 기본값(supertrader-pc / pc@localhost, 이 저장소에만). ③ Playwright 설치 안 함(묻지 않음, 기본값). ④ 끝나면 `git push -u origin pc-work`.
+- [pc 2026-12-07] 브랜드명: '슈퍼트레이더'가 기존 자동매매 플랫폼과 겹친다는 사용자 지적. 사용자가 후보 중에서 새 이름을 고르면 src/lib/site.ts(SITE.name·englishName·url 기본값)와 문서의 브랜드 문자열을 바꾼다. 이어받기 merge 뒤에 적용.
