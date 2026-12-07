@@ -44,7 +44,8 @@ function capRows(list: AssetCap[]): SortableRow[] {
       cells: [
         { text: String(i + 1), sort: i + 1 },
         { text: a.name, sub: a.symbol ?? a.nameEn, image: a.kind === "crypto" ? a.image : undefined, badge: a.estimated ? "추정" : undefined },
-        { text: `${c.flag} ${c.name}`, sub: KIND_LABEL[a.kind] },
+        // 미국 증시에는 해외 기업의 상장 주식(ADR 등)도 섞여 있어 '미국 기업'이 아니라 '미국 상장'으로 적는다.
+        { text: `${c.flag} ${a.kind === "stock" && a.country === "US" ? "미국 상장" : c.name}`, sub: KIND_LABEL[a.kind] },
         { text: fmtKrwUnit(a.marketCapKrw), sort: a.marketCapUsd, sub: fmtUsdUnit(a.marketCapUsd) },
         { text: fmtMoney(a.price, a.priceCurrency) },
         { text: fmtPct(a.changePct), sort: a.changePct, tone: toneOf(a.changePct) },
@@ -101,7 +102,7 @@ export default async function MarketCapPage() {
 
   const toc = [
     { id: "world", label: `세계 자산 TOP ${data.world.length}` },
-    { id: "us", label: "미국 기업" },
+    { id: "us", label: "미국 상장 기업" },
     { id: "kr", label: "한국 기업(추정)" },
     { id: "crypto", label: "코인" },
     { id: "insights", label: "순위 해설" },
@@ -129,8 +130,8 @@ export default async function MarketCapPage() {
 
       <InsightList insights={content.insights} title="순위 해설" subtitle="표의 숫자로 계산한 비교입니다." />
 
-      <Section id="us" title="미국 기업 시가총액 순위" subtitle="미국 증시 상장 시가총액 상위 기업입니다(일부 해외 기업의 미국 상장 주식 포함).">
-        <CapTable caption="미국 기업 시가총액 순위" list={data.us} />
+      <Section id="us" title="미국 상장 기업 시가총액 순위" subtitle="미국 증시에 상장된 시가총액 상위 기업입니다. 해외 기업의 미국 상장 주식(ADR 등)도 포함됩니다.">
+        <CapTable caption="미국 상장 기업 시가총액 순위" list={data.us} />
       </Section>
 
       <Section id="kr" title="한국 기업 시가총액 순위 (추정)" subtitle="상장주식수(추정) × 현재가 기준입니다. 우선주 포함 여부 등에 따라 한국거래소 공식 순위와 다를 수 있습니다.">

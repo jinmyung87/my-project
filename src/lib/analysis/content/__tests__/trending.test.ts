@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Coin, FearGreed, Point, StockQuote, TrendingData, UpbitTicker } from "../../../types";
-import { BANNED_PHRASES, buildTrendingContent, fearGreedContext, mcapKrwBySymbol, rangeTag, stockReason, trendingCoinReason, upbitReason } from "../trending";
+import { BANNED_PHRASES, buildTrendingContent, fearGreedContext, fmtSharePct, fmtShares, mcapKrwBySymbol, rangeTag, stockReason, trendingCoinReason, upbitReason } from "../trending";
 
 const DAY = 86400;
 const T0 = 1796000000;
@@ -72,6 +72,22 @@ describe("reason strings (numbers only)", () => {
     const coin = { symbol: "BTC", priceUsd: 50000, priceKrw: 70_000_000, marketCapUsd: 1e12 } as Coin;
     expect(mcapKrwBySymbol([coin]).get("BTC")).toBeCloseTo(1.4e15);
     expect(mcapKrwBySymbol(null).size).toBe(0);
+  });
+});
+
+describe("small-number formatting", () => {
+  it("fmtSharePct never collapses a small ratio to 0.0%", () => {
+    expect(fmtSharePct(12.34)).toBe("12.3%");
+    expect(fmtSharePct(0.1)).toBe("0.1%");
+    expect(fmtSharePct(0.028)).toBe("0.03%");
+    expect(fmtSharePct(0.001)).toBe("0.01% 미만");
+    expect(fmtSharePct(0)).toBe("0.0%");
+    expect(fmtSharePct(Number.NaN)).toBe("-");
+  });
+  it("fmtShares keeps one decimal above 1억주", () => {
+    expect(fmtShares(2.64e8)).toBe("2.6억주");
+    expect(fmtShares(41_890_000)).toBe("4,189만주");
+    expect(fmtShares(-1)).toBe("-");
   });
 });
 

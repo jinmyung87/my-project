@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCoinDetail, getCryptoData } from "@/lib/data/market";
 import { PRERENDER_COIN_IDS } from "@/lib/data/universe";
-import { buildCoinContent, josa } from "@/lib/analysis/content/crypto";
+import { buildCoinContent, josa, range24hUsd } from "@/lib/analysis/content/crypto";
 import { fmtKrw, fmtKrwUnit, fmtKstDate, fmtNum, fmtPct, fmtUsd, fmtUsdUnit, isNum } from "@/lib/format";
 import { absoluteUrl, pageMetadata } from "@/lib/seo";
 import type { Point } from "@/lib/types";
@@ -55,10 +55,15 @@ export async function generateMetadata({ params }: PageProps<"/crypto/[id]">): P
   if (isNum(c.kimchiPct)) bits.push(`김치프리미엄 ${fmtPct(c.kimchiPct)}`);
   bits.push(`시가총액 ${c.rank}위 ${fmtKrwUnit(c.marketCapUsd * crypto.usdkrw, 1)}`);
   const meta = pageMetadata({
-    title: `${c.nameKo} 시세 오늘 — ${c.symbol} 원화 가격·김프·전망 분석`,
+    // 업비트 시세가 없는 코인은 김프를 계산하지 않으므로 제목에서도 약속하지 않는다.
+    title: c.isStable
+      ? `${c.nameKo} 시세 오늘 — ${c.symbol} 원화 가격·${isNum(c.kimchiPct) ? "국내 프리미엄·" : ""}페그 현황`
+      : isNum(c.kimchiPct)
+        ? `${c.nameKo} 시세 오늘 — ${c.symbol} 원화 가격·김프·전망 분석`
+        : `${c.nameKo} 시세 오늘 — ${c.symbol} 원화 환산 가격·시가총액·전망 분석`,
     description: `${bits.join(", ")}. ${c.isStable ? "페그 이탈 폭과 국내 프리미엄" : "비트코인 대비 성과, 회전율, 추세 진단"}을 데이터로 정리했습니다.`,
     path,
-    keywords: [`${c.nameKo} 시세`, `${c.nameKo} 가격`, `${c.nameKo} 전망`, `${c.symbol} 시세`, `${c.nameKo} 김프`, `${c.nameKo} 코인`, `${c.name} 시세`],
+    keywords: [`${c.nameKo} 시세`, `${c.nameKo} 가격`, `${c.nameKo} 전망`, `${c.symbol} 시세`, ...(isNum(c.kimchiPct) ? [`${c.nameKo} 김프`] : []), `${c.nameKo} 코인`, `${c.name} 시세`],
   });
   // 비트코인은 전용 페이지(/bitcoin)가 같은 검색어를 다루므로 표준 URL을 그쪽으로 지정한다.
   if (id === "bitcoin") meta.alternates = { canonical: absoluteUrl("/bitcoin") };
@@ -120,7 +125,8 @@ export default async function CoinPage({ params }: PageProps<"/crypto/[id]">) {
       sub: isNum(content.medianTurnoverPct) ? `상위 코인 중앙값 ${fmtNum(content.medianTurnoverPct, 1)}%` : undefined,
     },
   ];
-  if (isNum(coin.high24hUsd) && isNum(coin.low24hUsd)) stats.push({ label: "24시간 고저 (USD)", value: fmtUsd(coin.high24hUsd), sub: `저가 ${fmtUsd(coin.low24hUsd)}` });
+  const r24 = range24hUsd(coin);
+  if (r24) stats.push({ label: "24시간 고가 (USD)", value: fmtUsd(r24.high), sub: `저가 ${fmtUsd(r24.low)}` });
   if (isNum(coin.athUsd)) stats.push({ label: "역대 최고가 (USD)", value: fmtUsd(coin.athUsd), sub: isNum(coin.athChangePct) ? `현재 ${fmtPct(coin.athChangePct)}` : undefined });
   if (isNum(coin.circulatingSupply)) {
     stats.push({

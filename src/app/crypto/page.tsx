@@ -106,13 +106,15 @@ export default async function CryptoPage() {
   const usdt = coins.find((c) => c.symbol === "USDT");
 
   const rows: SortableRow[] = crypto
-    ? coins.map((c) => {
+    ? [...coins]
+        .sort((a, b) => a.rank - b.rank)
+        .map((c) => {
         const price = c.upbitKrw ?? c.priceKrw;
         const mcapKrw = c.marketCapUsd * crypto.usdkrw;
         const volKrw = c.volumeUsd * crypto.usdkrw;
         return {
           key: c.id,
-          href: `/crypto/${c.id}`,
+          href: c.id === "bitcoin" ? "/bitcoin" : `/crypto/${c.id}`,
           cells: [
             { text: String(c.rank), sort: c.rank },
             { text: c.nameKo, sub: c.symbol, image: c.image, badge: c.upbitWarning ? "유의" : undefined },
@@ -201,8 +203,8 @@ export default async function CryptoPage() {
                   pageSize={30}
                 />
                 <p className="mt-3 text-xs leading-5 text-muted">
-                  순위·시가총액·거래대금은 CoinGecko 집계(달러)를 원/달러 {fmtNum(crypto?.usdkrw, 1)}원으로 환산했습니다. 김프는 업비트 원화마켓에 상장된 코인만 표시하며,
-                  &lsquo;유의&rsquo;는 업비트 유의 종목 표시입니다.
+                  순위·시가총액·거래대금은 CoinGecko 집계(달러)를 원/달러 {fmtNum(crypto?.usdkrw, 1)}원으로 환산했습니다. 24시간·7일 등락률은 달러 가격 기준이며, 김프는 업비트 원화마켓에 상장된 코인만 표시합니다.
+                  &lsquo;환산&rsquo;은 업비트 시세가 없어 달러 가격에 환율을 곱한 값, &lsquo;유의&rsquo;는 업비트 유의 종목 표시입니다.
                 </p>
               </div>
             ) : (

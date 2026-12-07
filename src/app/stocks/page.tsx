@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLongHistory, getStockData } from "@/lib/data/market";
-import { buildIndexProfile, buildStocksContent, indexByKey, vixRegime } from "@/lib/analysis/content/stocks";
+import { buildIndexProfile, buildStocksContent, indexByKey, seriesWithQuote, vixRegime } from "@/lib/analysis/content/stocks";
 import { downsample } from "@/lib/analysis/series";
 import { fmtKrw, fmtKrwUnit, fmtKstDay, fmtNum, fmtPct, fmtUsd, fmtUsdUnit, toneOf } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
@@ -79,8 +79,9 @@ export default async function StocksPage() {
   const nasdaq = indexByKey(stocks, "nasdaq");
   const { usdkrw, us10y, dxy, wti, vix } = stocks.macro;
 
-  const kospiSeries = kospiLong?.points.length ? kospiLong.points : (kospi?.history ?? []);
-  const spxSeries = spxLong?.points.length ? spxLong.points : (spx?.history ?? []);
+  // 장기 이력의 마지막 종가가 화면의 현재가와 다를 수 있어, 현재가를 마지막 점으로 반영한 뒤 52주 위치를 계산한다.
+  const kospiSeries = seriesWithQuote(kospiLong?.points.length ? kospiLong.points : (kospi?.history ?? []), kospi);
+  const spxSeries = seriesWithQuote(spxLong?.points.length ? spxLong.points : (spx?.history ?? []), spx);
   const kospiProfile = buildIndexProfile("코스피", kospiSeries);
   const spxProfile = buildIndexProfile("S&P 500", spxSeries);
 
@@ -237,7 +238,7 @@ export default async function StocksPage() {
             <div className="grid gap-3 md:grid-cols-3">
               <MoverList title="등락률 상위" items={stocks.usGainers} />
               <MoverList title="등락률 하위" items={stocks.usLosers} />
-              <MoverList title="거래량 상위" items={stocks.usActives} />
+              <MoverList title="거래 활발" items={stocks.usActives} />
             </div>
             <p className="mt-2 text-xs text-muted">
               10개 전체와 코인 순위는{" "}

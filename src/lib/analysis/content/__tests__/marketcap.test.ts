@@ -84,6 +84,10 @@ describe("buildMarketCapContent", () => {
     // 1·2위 share of tracked KR caps: (4+2)/7
     expect(text).toContain("85.7%");
     expect(c.impacts).toHaveLength(4);
+    // particles after "…원": "원으로", never "원로"
+    expect(text).not.toMatch(/원로[,s]/);
+    // comparison cards are background facts, not up/down factors
+    for (const i of c.insights.filter((x) => x.kind === "context")) expect(i.tone).toBe("flat");
     expect(c.faq.length).toBeGreaterThanOrEqual(5);
     const breadth = c.insights.find((i) => i.kind === "why");
     expect(breadth?.tone).toBe(dir > 0 ? "up" : dir < 0 ? "down" : "flat");

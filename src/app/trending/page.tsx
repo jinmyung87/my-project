@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getCryptoData, getTrendingData } from "@/lib/data/market";
-import { buildTrendingContent, fearGreedContext, mcapKrwBySymbol, stockReason, trendingCoinReason, upbitReason } from "@/lib/analysis/content/trending";
-import { fmtKoUnit, fmtKrw, fmtKrwUnit, fmtKstDay, fmtMoney, fmtPct, fmtUsd } from "@/lib/format";
+import { buildTrendingContent, fearGreedContext, fmtShares, mcapKrwBySymbol, stockReason, trendingCoinReason, upbitReason } from "@/lib/analysis/content/trending";
+import { fmtKrw, fmtKrwUnit, fmtKstDay, fmtMoney, fmtPct, fmtUsd } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
 import type { StockQuote, UpbitTicker } from "@/lib/types";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -106,7 +106,7 @@ export default async function TrendingPage() {
       sub: s.market === "KR" ? `${s.key}${s.exchange ? ` · ${s.exchange}` : ""}` : s.symbol,
       price: fmtMoney(s.price, s.currency),
       pct: s.changePct,
-      volume: s.volume ? `${fmtKoUnit(s.volume)}주` : undefined,
+      volume: s.volume ? fmtShares(s.volume) : undefined,
       reason: stockReason(s),
     }));
 
@@ -186,7 +186,7 @@ export default async function TrendingPage() {
           items={[
             { key: "gainers", label: "등락률 상위", content: <MoverTable caption="미국 주식 등락률 상위" rows={stockRows(data.usGainers)} volumeLabel="거래량" /> },
             { key: "losers", label: "등락률 하위", content: <MoverTable caption="미국 주식 등락률 하위" rows={stockRows(data.usLosers)} volumeLabel="거래량" /> },
-            { key: "actives", label: "거래량 상위", content: <MoverTable caption="미국 주식 거래량 상위" rows={stockRows(data.usActives)} volumeLabel="거래량" /> },
+            { key: "actives", label: "거래 활발", content: <MoverTable caption="미국 주식 거래 활발 종목" rows={stockRows(data.usActives)} volumeLabel="거래량" /> },
           ]}
         />
       </Section>

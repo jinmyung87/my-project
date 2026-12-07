@@ -11,6 +11,7 @@ import {
   estimateHalving,
   HALVING,
   josa,
+  range24hUsd,
   kimchiCostKrw,
   kimchiExtremes,
   kimchiPhrase,
@@ -142,7 +143,21 @@ describe("helpers", () => {
     expect(josa("비트코인", "을", "를")).toBe("을");
     expect(josa("OKB", "은", "는")).toBe("는");
     expect(josa("USD1", "은", "는")).toBe("은");
-    expect(josa("Monero", "은", "는")).toBe("은(는)");
+    // lower-case Latin names: l/m/n/ng close the syllable, everything else is read with a trailing vowel
+    expect(josa("Monero", "은", "는")).toBe("는");
+    expect(josa("Pi Network", "은", "는")).toBe("는");
+    expect(josa("Rain", "은", "는")).toBe("은");
+    expect(josa("Pearl", "을", "를")).toBe("을");
+    expect(josa("Staking", "과", "와")).toBe("과");
+    expect(josa("币安人生 (BinanceLife)", "은", "는")).toBe("은(는)");
+  });
+
+  it("range24hUsd widens the provider's 24h range to include the current price", () => {
+    expect(range24hUsd({ priceUsd: 48120, high24hUsd: 47911, low24hUsd: 43426 })).toEqual({ high: 48120, low: 43426 });
+    expect(range24hUsd({ priceUsd: 40, high24hUsd: 50, low24hUsd: 45 })).toEqual({ high: 50, low: 40 });
+    expect(range24hUsd({ priceUsd: 47, high24hUsd: 50, low24hUsd: 45 })).toEqual({ high: 50, low: 45 });
+    expect(range24hUsd({ priceUsd: 47, high24hUsd: undefined, low24hUsd: 45 })).toBeNull();
+    expect(range24hUsd({ priceUsd: 47, high24hUsd: 50, low24hUsd: 0 })).toBeNull();
   });
 
   it("median", () => {
@@ -405,6 +420,12 @@ describe("buildCoinContent", () => {
     expect(c.faq.length).toBeGreaterThanOrEqual(5);
     expect(c.summary[0]).toContain("리플은");
     expect(c.summary[0]).toContain("올랐습니다");
+    // the 24h change is the global USD move, not the Upbit KRW move shown in the hero
+    expect(c.summary[0]).toContain("달러 가격은 24시간 동안");
+    // a premium is a price gap, not an up/down factor
+    expect(c.insights.find((i) => i.title.startsWith("김치프리미엄"))?.tone).toBe("flat");
+    // "최고가에 샀다면" is a profit/loss, never a negative "평가액"
+    expect(allText(c)).not.toMatch(/평가액은 [-+]/);
     expect(c.summary[1]).toContain("비트코인보다 6.00%p 높은 성과");
     expect(c.insights.some((i) => i.title.includes("유의종목"))).toBe(true);
     expect(c.faq.find((f) => f.q.includes("전망"))?.a).toContain("투자 권유가 아닙니다");

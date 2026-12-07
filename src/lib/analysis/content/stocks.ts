@@ -86,6 +86,25 @@ export function overnightCorrelation(kr: Point[] | undefined, us: Point[] | unde
   return returnCorrelation(kr, laggedSeries(kr, us), days);
 }
 
+/**
+ * Daily closes with the live quote folded in as the latest point: replaces the last close when it is from the same
+ * (UTC) day, appends otherwise. Keeps "현재 대비" figures consistent with the price shown in the hero — the long
+ * history can end one session (or, offline, several) before the quote.
+ */
+export function seriesWithQuote(points: Point[] | null | undefined, quote: Pick<Quote, "price" | "time"> | null | undefined): Point[] {
+  const pts = points ?? [];
+  if (!quote || !isNum(quote.price) || !(quote.price > 0) || !isNum(quote.time) || !pts.length) return pts;
+  const last = pts[pts.length - 1];
+  if (quote.time < last[0] && dayIndex(quote.time) !== dayIndex(last[0])) return pts; // quote older than the history
+  const live: Point = [Math.max(quote.time, last[0]), quote.price];
+  return dayIndex(quote.time) === dayIndex(last[0]) ? [...pts.slice(0, -1), live] : [...pts, live];
+}
+
+/** computeSignal() writes "{subject}은(는)"; use the right particle where it can be decided. */
+function fixSubject(signal: TrendSignal, subject: string): TrendSignal {
+  return { ...signal, summary: signal.summary.replace(`${subject}은(는)`, josa(subject, "은/는")) };
+}
+
 export interface VixRegime {
   label: "낮은 변동성" | "평균 수준" | "경계 구간" | "공포 구간";
   note: string;
@@ -128,7 +147,7 @@ function positionWord(pos: number): string {
  */
 export function buildIndexProfile(name: string, points: Point[] | null | undefined, subject = name): IndexProfile {
   const pts = points ?? [];
-  const signal = computeSignal(pts, { subject });
+  const signal = fixSubject(computeSignal(pts, { subject }), subject);
   const s = signal.stats;
   const v = values(pts);
   const items: ProfileItem[] = [];
@@ -246,8 +265,8 @@ export function buildStocksContent(stocks: StockData | null | undefined, extra: 
   const kr = stocks?.kr ?? [];
   const breadth = krBreadth(kr);
 
-  const kospiSeries = extra.kospiLong?.length ? extra.kospiLong : kospi?.history;
-  const spxSeries = extra.spxLong?.length ? extra.spxLong : spx?.history;
+  const kospiSeries = seriesWithQuote(extra.kospiLong?.length ? extra.kospiLong : kospi?.history, kospi);
+  const spxSeries = seriesWithQuote(extra.spxLong?.length ? extra.spxLong : spx?.history, spx);
   const kospiSig = computeSignal(kospiSeries, { subject: "코스피" });
   const spxSig = computeSignal(spxSeries, { subject: "S&P 500" });
 
@@ -329,14 +348,14 @@ export function buildStocksContent(stocks: StockData | null | undefined, extra: 
     if (dxy) body.push(`달러인덱스는 ${pt(dxy.price)}(${fmtPct(dxy.changePct)})입니다.`);
     body.push("일반적으로 환율 상승(원화 약세)은 외국인 투자자에게 환차손 요인이라 국내 증시 수급에 부담으로, 환율 하락은 그 반대로 거론되는 경향이 있습니다. 다만 늘 그렇게 움직이는 것은 아닙니다.");
     if (isNum(fxCorr)) body.push(`최근 60일 코스피와 원/달러 환율의 일간 등락 상관계수는 ${fxCorr.toFixed(2)}(${describeCorrelation(fxCorr)})입니다.`);
-    insights.push({ kind: "driver", title: `원/달러 환율 ${fmtKrw(usdkrw.price)} (${fmtPct(usdkrw.changePct)})`, body: body.join(" "), tone: toneOf(usdkrw.changePct) });
+    insights.push({ kind: "driver", title: `원/달러 환율 ${fmtKrw(usdkrw.price)} (${fmtPct(usdkrw.changePct)})`, body: body.join(" "), tone: "flat" });
   }
   if (us10y) {
     const ch = us10y.change;
     const chText = Math.abs(ch) < 0.005 ? "전일과 같은 수준입니다" : `전일보다 ${Math.abs(ch).toFixed(2)}%p ${ch > 0 ? "올랐습니다" : "내렸습니다"}`;
     const body = [`미국 국채 10년물 금리는 ${fmtNum(us10y.price, 2)}%로 ${chText}.`, "금리가 오르면 미래 이익의 현재가치가 낮아져 성장주·기술주 평가에 부담이 되고, 내리면 반대로 작용하는 경향이 있습니다."];
     if (nasdaq) body.push(`같은 날 나스닥은 ${fmtPct(nasdaq.changePct)}였습니다.`);
-    insights.push({ kind: "driver", title: `미 10년물 금리 ${fmtNum(us10y.price, 2)}%`, body: body.join(" "), tone: Math.abs(ch) < 0.005 ? "flat" : ch > 0 ? "up" : "down" });
+    insights.push({ kind: "driver", title: `미 10년물 금리 ${fmtNum(us10y.price, 2)}%`, body: body.join(" "), tone: "flat" });
   }
   if (vix) {
     const r = vixRegime(vix.price);
@@ -345,7 +364,7 @@ export function buildStocksContent(stocks: StockData | null | undefined, extra: 
       kind: "watch",
       title: `VIX ${pt(vix.price)} — ${r.label}`,
       body: `VIX(변동성 지수)는 현재 ${pt(vix.price)}, 전일보다 ${moved(vix.changePct)} '${r.label}'(${r.note})에 해당합니다. 이 수치는 옵션 시장이 앞으로 30일간 S&P 500의 연환산 변동성을 약 ${vix.price.toFixed(1)}%, 하루 기준 약 ±${daily.toFixed(2)}%로 가격에 반영하고 있다는 뜻입니다.`,
-      tone: toneOf(vix.changePct),
+      tone: "flat",
     });
   }
   if (breadth.total >= 5) {
@@ -381,7 +400,7 @@ export function buildStocksContent(stocks: StockData | null | undefined, extra: 
         audience: "국내 주식에 투자 중이라면",
         title: `코스피 최근 20거래일 ${fmtPct(r20)}`,
         metric: fmtPct(r20),
-        body: `20거래일 전 코스피와 똑같이 움직이는 자산에 1,000만원이 있었다면 지금 약 ${fmtKrw(Math.round(1e7 * (1 + r20 / 100)))}입니다(단순 계산, 배당·수수료·세금 제외).${isNum(kq20) ? ` 같은 기간 코스닥은 ${fmtPct(kq20)}였습니다.` : ""} 개별 종목은 지수와 다르게 움직일 수 있습니다.`,
+        body: `20거래일 전 코스피와 똑같이 움직이는 자산에 1,000만원이 있었다면 지금 약 ${fmtKrwUnit(Math.round(1e7 * (1 + r20 / 100)))}입니다(단순 계산, 배당·수수료·세금 제외).${isNum(kq20) ? ` 같은 기간 코스닥은 ${fmtPct(kq20)}였습니다.` : ""} 개별 종목은 지수와 다르게 움직일 수 있습니다.`,
         sentiment: sentimentOf(r20),
         href: "#kr-stocks",
       });

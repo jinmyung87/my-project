@@ -53,6 +53,9 @@ export function josa(word: string, withBatchim: string, without: string): string
   if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 ? withBatchim : without;
   if (/[LMNR]/.test(ch) || /[01678]/.test(ch)) return withBatchim; // 엘·엠·엔·알 / 영·일·육·칠·팔
   if (/[A-Z2459]/.test(ch)) return without;
+  // Lower-case Latin names (CoinGecko names without a Korean alias): read by the usual Korean pronunciation —
+  // "…l/m/n/ng" close the syllable (Rain은, Pearl은), everything else is read with a trailing vowel (Network는, Monero는).
+  if (/[a-z]/.test(ch)) return /(?:[lmn]|ng)$/.test(word.trim()) ? withBatchim : without;
   return `${withBatchim}(${without})`;
 }
 
@@ -82,6 +85,22 @@ function movedAnd(p: number): string {
 function signedKrwUnit(n: number): string {
   const r = Math.round(n);
   return `${r > 0 ? "+" : r < 0 ? "-" : ""}${fmtKrwUnit(Math.abs(r))}`;
+}
+
+/** "99.5만원" — one decimal of 만원, so a small change on 100만원 is still visible. */
+function manwon1(n: number): string {
+  const v = Math.round(n / 1000) / 10;
+  return `${fmtNum(v, Number.isInteger(v) ? 0 : 1)}만원`;
+}
+
+/**
+ * 24h high / low in USD, widened to include the current price. The provider's high/low and its last price are
+ * refreshed at slightly different times, so the raw "24h high" can sit below the price shown next to it.
+ */
+export function range24hUsd(c: Pick<Coin, "priceUsd" | "high24hUsd" | "low24hUsd">): { high: number; low: number } | null {
+  if (!isNum(c.high24hUsd) || !isNum(c.low24hUsd) || c.low24hUsd <= 0) return null;
+  const px = isNum(c.priceUsd) && c.priceUsd > 0 ? c.priceUsd : undefined;
+  return { high: px ? Math.max(c.high24hUsd, px) : c.high24hUsd, low: px ? Math.min(c.low24hUsd, px) : c.low24hUsd };
 }
 
 function sentimentOf(p: number | undefined, eps = FLAT_EPS): Sentiment {
@@ -157,6 +176,9 @@ function fngLine(fg: FearGreed): string {
     { label: "30일 전", v: valueDaysAgo(fg.history, 30) },
   ].filter((r): r is { label: string; v: number } => isNum(r.v));
   if (!refs.length) return head;
+  if (refs.length === 2 && fg.value !== refs[0].v && fg.value > refs[0].v === fg.value > refs[1].v && fg.value !== refs[1].v) {
+    return `${head}로, ${refs[0].label}(${fmtNum(refs[0].v)})과 ${refs[1].label}(${fmtNum(refs[1].v)})보다 모두 ${fg.value > refs[0].v ? "높은" : "낮은"} 수준`;
+  }
   const bits = refs.map((r, i) => {
     const lastOne = i === refs.length - 1;
     if (fg.value > r.v) return `${r.label}(${fmtNum(r.v)})보다 ${lastOne ? "높은" : "높고"}`;
@@ -451,6 +473,7 @@ export function buildBitcoinContent(input: BitcoinInput): BitcoinContent {
   const dom = `${fmtNum(g.btcDominance, 1)}%`;
   const athDate = isoToKstDate(btc.athDate);
   const recoverPct = isNum(btc.athUsd) && btc.priceUsd > 0 ? (btc.athUsd / btc.priceUsd - 1) * 100 : undefined;
+  const r24 = range24hUsd(btc);
 
   /* summary */
   const usdBit = `달러 가격은 ${fmtUsd(btc.priceUsd)}${isNum(c24) ? `(24시간 ${fmtPct(c24)})` : ""}입니다`;
@@ -522,7 +545,7 @@ export function buildBitcoinContent(input: BitcoinInput): BitcoinContent {
       body: `업비트 비트코인 가격 기준 김프는 ${fmtPct(kk)}로, ${level}.${
         isNum(usdtPrem) ? ` 업비트 테더(USDT) 가격 ${fmtKrw(crypto.usdtKrw)}을 매매기준율 ${fmtNum(crypto.usdkrw, 1)}원과 비교한 테더 프리미엄은 ${fmtPct(usdtPrem)}입니다.` : ""
       } 김프가 줄어드는 구간에서는 달러 가격이 그대로여도 원화 가격이 그만큼 덜 오르거나 더 내릴 수 있습니다.`,
-      tone: toneOf(kk),
+      tone: "flat",
     });
   }
   if (signal.enoughData && isNum(signal.stats.volAnnual)) {
@@ -531,9 +554,7 @@ export function buildBitcoinContent(input: BitcoinInput): BitcoinContent {
       kind: "watch",
       title: `연환산 변동성 ${fmtNum(signal.stats.volAnnual, 0)}% — 하루 ±${fmtNum(daily, 1)}% 안팎`,
       body: `최근 60일 일간 등락으로 계산한 변동성은 연환산 ${fmtNum(signal.stats.volAnnual, 0)}%이며, 하루 표준편차로는 약 ±${fmtNum(daily, 1)}%입니다.${
-        isNum(btc.high24hUsd) && isNum(btc.low24hUsd) && btc.low24hUsd > 0
-          ? ` 최근 24시간 고가 ${fmtUsd(btc.high24hUsd)}, 저가 ${fmtUsd(btc.low24hUsd)}로 고저 폭은 ${absPct((btc.high24hUsd / btc.low24hUsd - 1) * 100)}였습니다.`
-          : ""
+        r24 ? ` 최근 24시간 고가 ${fmtUsd(r24.high)}, 저가 ${fmtUsd(r24.low)}로 고저 폭은 ${absPct((r24.high / r24.low - 1) * 100)}였습니다.` : ""
       }`,
       tone: "flat",
     });
@@ -602,8 +623,8 @@ export function buildBitcoinContent(input: BitcoinInput): BitcoinContent {
       audience: "장기 보유자라면",
       title: `역대 최고가 대비 ${fmtPct(btc.athChangePct)}${isNum(btc.change1y) ? ` · 1년 ${fmtPct(btc.change1y)}` : ""}`,
       metric: fmtPct(btc.athChangePct),
-      body: `${isNum(btc.athUsd) ? `최고가 ${fmtUsd(btc.athUsd)}${athDate ? `(${athDate})` : ""}에 샀다면 현재 평가액은 ${fmtPct(btc.athChangePct)}입니다. ` : ""}${
-        isNum(btc.change1y) ? `1년 전에 샀다면 달러 기준 ${fmtPct(btc.change1y)}입니다. ` : ""
+      body: `${isNum(btc.athUsd) ? `최고가 ${fmtUsd(btc.athUsd)}${athDate ? `(${athDate})` : ""}에 샀다면 현재 평가손익은 달러 기준 ${fmtPct(btc.athChangePct)}입니다. ` : ""}${
+        isNum(btc.change1y) ? `1년 전에 샀다면 ${fmtPct(btc.change1y)}입니다. ` : ""
       }${signal.enoughData ? `10년 일봉 기준 추세 진단은 '${signal.label}'(점수 ${signal.score > 0 ? "+" : ""}${signal.score})입니다. ` : ""}과거 수익률은 앞으로의 수익을 보장하지 않습니다.`,
       sentiment: isNum(btc.change1y) ? sentimentOf(btc.change1y, 1) : "neutral",
       href: "#chart-long",
@@ -728,7 +749,7 @@ export function buildCryptoMarketContent(crypto: CryptoData | null): CryptoMarke
       kind: "driver",
       title: `알트코인 강세 지표 ${fmtNum(alt.pct, 0)}% — ${alt.label} (간이 지표)`,
       body: `시총 상위 50위 안의 알트코인 ${alt.sample}개(스테이블코인 제외) 중 ${alt.outperform}개가 최근 30일 수익률에서 비트코인(${fmtPct(alt.btc30d)})을 앞섰습니다. 비율이 75% 이상이면 알트코인 강세, 25% 이하이면 비트코인 강세로 분류한 간이 지표이며, 공식 지수가 아닙니다. 비트코인 도미넌스는 ${fmtNum(g.btcDominance, 1)}%입니다.`,
-      tone: alt.pct >= 50 ? "up" : "down",
+      tone: "flat",
     });
   }
   if (isNum(kimchi.median)) {
@@ -740,7 +761,7 @@ export function buildCryptoMarketContent(crypto: CryptoData | null): CryptoMarke
       body: `업비트에 상장된 상위 코인 ${kimchi.count}개의 김프 중앙값은 ${fmtPct(kimchi.median)}입니다.${
         hi && lo ? ` 가장 높은 코인은 ${hi.nameKo}(${fmtPct(hi.kimchiPct)}), 가장 낮은 코인은 ${lo.nameKo}(${fmtPct(lo.kimchiPct)})입니다.` : ""
       }${isNum(usdtPrem) ? ` 업비트 테더 가격 ${fmtKrw(crypto.usdtKrw)}은 매매기준율보다 ${fmtPct(usdtPrem)} ${usdtPrem >= 0 ? "높아" : "낮아"}, 시장 전체 김프를 가늠하는 또 하나의 기준이 됩니다.` : ""} 개별 코인의 김프가 중앙값과 크게 다르면 입출금 제한이나 국내 수급 쏠림이 있는지 확인이 필요합니다.`,
-      tone: toneOf(kimchi.median),
+      tone: "flat",
     });
   }
   if (isNum(upShare) && upTop) {
@@ -762,7 +783,7 @@ export function buildCryptoMarketContent(crypto: CryptoData | null): CryptoMarke
   insights.push({
     kind: "context",
     title: `비트코인 ${fmtNum(g.btcDominance, 1)}% · 이더리움 ${fmtNum(g.ethDominance, 1)}%`,
-    body: `전체 시가총액 ${fmtUsdUnit(g.totalMcapUsd)} 중 비트코인과 이더리움이 합쳐 ${fmtNum(g.btcDominance + g.ethDominance, 1)}%를 차지합니다. 24시간 전체 거래대금은 ${fmtUsdUnit(g.totalVolumeUsd)}로 시가총액의 ${fmtNum(g.totalMcapUsd > 0 ? (g.totalVolumeUsd / g.totalMcapUsd) * 100 : 0, 1)}%입니다.${
+    body: `전체 시가총액 ${fmtUsdUnit(g.totalMcapUsd)} 중 비트코인과 이더리움이 합쳐 ${fmtNum(Math.round(g.btcDominance * 10) / 10 + Math.round(g.ethDominance * 10) / 10, 1)}%를 차지합니다. 24시간 전체 거래대금은 ${fmtUsdUnit(g.totalVolumeUsd)}로 시가총액의 ${fmtNum(g.totalMcapUsd > 0 ? (g.totalVolumeUsd / g.totalMcapUsd) * 100 : 0, 1)}%입니다.${
       isNum(medT) ? ` 상위 코인의 회전율(거래대금÷시총) 중앙값은 ${fmtNum(medT, 1)}%입니다.` : ""
     }`,
     tone: "flat",
@@ -783,7 +804,7 @@ export function buildCryptoMarketContent(crypto: CryptoData | null): CryptoMarke
     const d = dirOf(kimchi.median, 0.5);
     impacts.push({
       audience: "업비트에서 코인을 사려는 분",
-      title: d === "up" ? `국내 가격이 해외보다 평균 ${absPct(kimchi.median)} 비쌉니다` : d === "down" ? `국내 가격이 해외보다 평균 ${absPct(kimchi.median)} 쌉니다` : "국내외 가격 차이가 거의 없습니다",
+      title: d === "up" ? `국내 가격이 해외보다 ${absPct(kimchi.median)} 비쌉니다 (중앙값)` : d === "down" ? `국내 가격이 해외보다 ${absPct(kimchi.median)} 쌉니다 (중앙값)` : "국내외 가격 차이가 거의 없습니다",
       metric: `김프 ${fmtPct(kimchi.median)}`,
       body: `김프 중앙값 기준으로 100만원어치를 사면 해외 환산가보다 약 ${fmtKrw(Math.abs(Math.round(kimchiCostKrw(kimchi.median, 1_000_000))))}을 ${kimchi.median >= 0 ? "더" : "덜"} 내는 셈입니다(수수료 제외). 코인마다 김프가 다르므로 아래 김프 순위와 계산기에서 종목별 값을 확인하세요.`,
       sentiment: d === "up" ? "negative" : d === "down" ? "positive" : "neutral",
@@ -939,6 +960,7 @@ export function buildCoinContent(input: CoinInput): CoinContent {
   const athDate = isoToKstDate(coin.athDate);
   const recoverPct = isNum(coin.athUsd) && coin.priceUsd > 0 ? (coin.athUsd / coin.priceUsd - 1) * 100 : undefined;
   const supply = supplyText(coin);
+  const r24 = range24hUsd(coin);
   const usdtPrem = usdtPremiumPct(crypto);
   const N = withJosa(name, "은", "는");
   const asOf = fmtKstDate(crypto.status.fetchedAt);
@@ -964,7 +986,7 @@ export function buildCoinContent(input: CoinInput): CoinContent {
         kind: "why",
         title: `페그 대비 ${fmtPct(peg)} — ${Math.abs(peg) < 0.1 ? "정상 범위" : Math.abs(peg) < 0.5 ? "소폭 이탈" : "이탈 폭 확대"}`,
         body: `${name} 달러 가격은 ${fmtUsd(coin.priceUsd)}로 ${pegWord}.${
-          isNum(coin.high24hUsd) && isNum(coin.low24hUsd) ? ` 최근 24시간 범위는 ${fmtUsd(coin.low24hUsd)}~${fmtUsd(coin.high24hUsd)}입니다.` : ""
+          r24 ? ` 최근 24시간 범위는 ${fmtUsd(r24.low)}~${fmtUsd(r24.high)}입니다.` : ""
         } 스테이블코인은 통상 1달러의 ±0.1% 안에서 움직이며, 이탈이 0.5%를 넘어 길게 이어지면 발행사 준비금이나 시장 유동성에 대한 우려가 반영된 것일 수 있습니다.`,
         tone: "flat",
       },
@@ -976,7 +998,7 @@ export function buildCoinContent(input: CoinInput): CoinContent {
         body: `업비트 ${name} 가격 ${fmtKrw(coin.upbitKrw)}은 매매기준율 환산가보다 ${fmtPct(prem)} ${prem >= 0 ? "높습니다" : "낮습니다"}. 스테이블코인은 달러 가격이 거의 고정돼 있어, 이 프리미엄은 '코인 시장에서 통용되는 원/달러 환율'이 은행 환율과 얼마나 다른지를 보여 줍니다.${
           btc && isNum(btc.kimchiPct) ? ` 같은 시점 비트코인 김프는 ${fmtPct(btc.kimchiPct)}입니다.` : ""
         }`,
-        tone: toneOf(prem),
+        tone: "flat",
       });
     }
     if (isNum(t)) {
@@ -1052,7 +1074,7 @@ export function buildCoinContent(input: CoinInput): CoinContent {
   const d24 = rel24?.diff;
   const d30 = rel30?.diff;
 
-  const s1 = `${N} ${hasUpbit ? `업비트에서 ${fmtKrw(priceKrw)}` : `달러 기준 ${fmtUsd(coin.priceUsd)}(환산 ${fmtKrw(coin.priceKrw)})`}에 거래되고 있으며${isNum(c24) ? `, 24시간 동안 ${movedEnd(c24)}` : " 24시간 등락률은 집계되지 않았습니다"}.`;
+  const s1 = `${N} ${hasUpbit ? `업비트에서 ${fmtKrw(priceKrw)}` : `달러 기준 ${fmtUsd(coin.priceUsd)}(환산 ${fmtKrw(coin.priceKrw)})`}에 거래되고 있으며${isNum(c24) ? `, 달러 가격은 24시간 동안 ${movedEnd(c24)}` : " 24시간 등락률은 집계되지 않았습니다"}.`;
   const flowBits: string[] = [];
   if (isNum(c7)) flowBits.push(`최근 7일 ${fmtPct(c7)}`);
   if (isNum(c30)) flowBits.push(`30일 ${fmtPct(c30)}`);
@@ -1138,14 +1160,14 @@ export function buildCoinContent(input: CoinInput): CoinContent {
           ? ` 비트코인 김프 ${fmtPct(bk)}와의 차이는 ${fmtPct(kk - bk)}p입니다. ${Math.abs(kk - bk) >= 1 ? "차이가 1%p 이상이면 이 코인에 국한된 국내 수급이나 입출금 상황이 반영됐을 가능성이 있습니다." : "시장 전체 김프와 비슷한 수준입니다."}`
           : ""
       }`,
-      tone: toneOf(kk),
+      tone: "flat",
     });
   } else if (hasUpbit && isBtc) {
     insights.push({
       kind: "watch",
       title: `김치프리미엄 ${fmtPct(k as number)}`,
       body: `업비트 비트코인 가격 ${fmtKrw(coin.upbitKrw)}은 ${kimchiPhrase(k as number, `해외 환산가 ${fmtKrw(coin.priceKrw)}`)}.${isNum(usdtPrem) ? ` 테더(USDT) 가격으로 잰 프리미엄은 ${fmtPct(usdtPrem)}입니다.` : ""}`,
-      tone: toneOf(k as number),
+      tone: "flat",
     });
   }
   if (usableSignal) {
@@ -1205,7 +1227,7 @@ export function buildCoinContent(input: CoinInput): CoinContent {
     const now = 1_000_000 * (1 + hold7dPct / 100);
     impacts.push({
       audience: `${name} 100만원어치를 보유 중이라면`,
-      title: `7일 전 100만원이 지금 약 ${fmtKrwUnit(Math.round(now))}`,
+      title: `7일 전 100만원이 지금 약 ${manwon1(now)}`,
       metric: signedKrwUnit(now - 1_000_000),
       body: `최근 7일 등락률(${fmtPct(hold7dPct)})을 적용한 값입니다(${hold7dBasis}).${isNum(c30) ? ` 30일 등락률은 ${fmtPct(c30)}입니다.` : ""} 내 평균 매수가 기준 손익은 수익률 계산기에서 확인할 수 있습니다.`,
       sentiment: sentimentOf(hold7dPct),
@@ -1227,8 +1249,8 @@ export function buildCoinContent(input: CoinInput): CoinContent {
       audience: "장기 보유자라면",
       title: `역대 최고가 대비 ${fmtPct(coin.athChangePct)}${isNum(coin.change1y) ? ` · 1년 ${fmtPct(coin.change1y)}` : ""}`,
       metric: fmtPct(coin.athChangePct),
-      body: `${isNum(coin.athUsd) ? `최고가 ${fmtUsd(coin.athUsd)}${athDate ? `(${athDate})` : ""}에 샀다면 현재 평가액은 ${fmtPct(coin.athChangePct)}입니다. ` : ""}${
-        isNum(coin.change1y) ? `1년 전에 샀다면 달러 기준 ${fmtPct(coin.change1y)}입니다. ` : ""
+      body: `${isNum(coin.athUsd) ? `최고가 ${fmtUsd(coin.athUsd)}${athDate ? `(${athDate})` : ""}에 샀다면 현재 평가손익은 달러 기준 ${fmtPct(coin.athChangePct)}입니다. ` : ""}${
+        isNum(coin.change1y) ? `1년 전에 샀다면 ${fmtPct(coin.change1y)}입니다. ` : ""
       }과거 수익률은 앞으로의 수익을 보장하지 않습니다.`,
       sentiment: isNum(coin.change1y) ? sentimentOf(coin.change1y, 1) : "neutral",
     });
@@ -1275,8 +1297,8 @@ export function buildCoinContent(input: CoinInput): CoinContent {
 
   /* overview paragraphs */
   const overview: string[] = [
-    `${asOf} 기준 ${name}(${sym})의 ${priceLine}입니다.${isNum(c24) ? ` 24시간 동안 ${movedEnd(c24)}.` : ""}${
-      isNum(coin.high24hUsd) && isNum(coin.low24hUsd) && coin.low24hUsd > 0 ? ` 24시간 고가는 ${fmtUsd(coin.high24hUsd)}, 저가는 ${fmtUsd(coin.low24hUsd)}로 고저 폭은 ${absPct((coin.high24hUsd / coin.low24hUsd - 1) * 100)}입니다.` : ""
+    `${asOf} 기준 ${name}(${sym})의 ${priceLine}입니다.${isNum(c24) ? ` 달러 가격은 24시간 동안 ${movedEnd(c24)}.` : ""}${
+      r24 ? ` 24시간 고가는 ${fmtUsd(r24.high)}, 저가는 ${fmtUsd(r24.low)}로 고저 폭은 ${absPct((r24.high / r24.low - 1) * 100)}입니다.` : ""
     }`,
     `시가총액은 ${fmtKrwUnit(mcapKrw, 1)}으로 전체 코인 중 ${coin.rank}위${isNum(share) ? `(비중 ${fmtNum(share, share < 1 ? 2 : 1)}%)` : ""}이고, 24시간 거래대금은 ${fmtKrwUnit(coin.volumeUsd * crypto.usdkrw, 1)}${isNum(t) ? `으로 시가총액의 ${fmtNum(t, 1)}%(${turnoverLevel(t)})` : ""}입니다.${supply ? ` ${supply}.` : ""}`,
   ];

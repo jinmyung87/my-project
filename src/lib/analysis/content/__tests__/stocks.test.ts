@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point, Quote, StockData, StockQuote } from "../../../types";
-import { buildIndexProfile, buildStocksContent, josa, krBreadth, laggedSeries, overnightCorrelation, vixRegime } from "../stocks";
+import { buildIndexProfile, buildStocksContent, josa, krBreadth, laggedSeries, overnightCorrelation, seriesWithQuote, vixRegime } from "../stocks";
 
 const DAY = 86400;
 const T0 = Date.UTC(2026, 0, 5) / 1000;
@@ -106,6 +106,44 @@ describe("buildIndexProfile", () => {
       expect(p.items).toEqual([]);
       expect(p.sentence).toContain("부족");
     }
+  });
+});
+
+describe("seriesWithQuote", () => {
+  const DAY = 86400;
+  const base: Point[] = [
+    [10 * DAY, 100],
+    [11 * DAY, 110],
+  ];
+  it("replaces the last close on the same day and appends on a later day", () => {
+    expect(seriesWithQuote(base, { price: 105, time: 11 * DAY + 3600 })).toEqual([
+      [10 * DAY, 100],
+      [11 * DAY + 3600, 105],
+    ]);
+    expect(seriesWithQuote(base, { price: 120, time: 12 * DAY + 60 })).toEqual([...base, [12 * DAY + 60, 120]]);
+  });
+  it("leaves the series alone for missing, stale or invalid quotes", () => {
+    expect(seriesWithQuote(base, undefined)).toBe(base);
+    expect(seriesWithQuote(base, { price: 90, time: 9 * DAY })).toBe(base);
+    expect(seriesWithQuote(base, { price: 0, time: 12 * DAY })).toBe(base);
+    expect(seriesWithQuote(base, { price: Number.NaN, time: 12 * DAY })).toBe(base);
+    expect(seriesWithQuote(null, { price: 100, time: 12 * DAY })).toEqual([]);
+  });
+  it("makes the 52-week figures use the live price", () => {
+    const hist = series(260, 0.001, 0, 2600);
+    const last = hist[hist.length - 1];
+    const live = seriesWithQuote(hist, { price: last[1] * 0.9, time: last[0] + DAY });
+    expect(buildIndexProfile("코스피", live).signal.stats.price).toBeCloseTo(last[1] * 0.9, 6);
+  });
+});
+
+describe("index profile wording", () => {
+  it("uses a real particle instead of 은(는) in the trend summary", () => {
+    for (const name of ["코스피", "S&P 500"]) {
+      const p = buildIndexProfile(name, series(260, 0.002, 0, 2600));
+      expect(p.signal.summary).not.toContain("은(는)");
+    }
+    expect(buildIndexProfile("코스피", series(260, 0.002, 0, 2600)).signal.summary).toContain("코스피는");
   });
 });
 

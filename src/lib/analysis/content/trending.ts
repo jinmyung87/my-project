@@ -17,6 +17,19 @@ export const BANNED_PHRASES = ["호재", "악재", "작전", "세력", "지금 �
 
 const SEP = " · ";
 
+/** "12.3%" / "0.03%" / "0.01% 미만" — small ratios keep two decimals instead of collapsing to "0.0%". */
+export function fmtSharePct(pct: number): string {
+  if (!isNum(pct) || pct < 0) return "-";
+  if (pct >= 0.1 || pct === 0) return `${fmtNum(pct, 1)}%`;
+  return pct < 0.005 ? "0.01% 미만" : `${fmtNum(pct, 2)}%`;
+}
+
+/** Share volume: "2.6억주" / "4,189만주" / "8,150주" (억 keeps one decimal — fmtKoUnit rounds 억 to integers). */
+export function fmtShares(n: number): string {
+  if (!isNum(n) || n < 0) return "-";
+  return n >= 1e8 ? `${fmtNum(n / 1e8, 1)}억주` : `${fmtKoUnit(n)}주`;
+}
+
 export interface UpbitReasonCtx {
   /** 1-based rank by 24h KRW volume among all Upbit KRW markets (shown when ≤ 15) */
   volumeRank?: number;
@@ -37,7 +50,7 @@ export function rangeTag(price: number, high52?: number, low52?: number): string
 export function upbitReason(t: UpbitTicker, ctx: UpbitReasonCtx = {}): string {
   const parts: string[] = [`전일 대비 ${fmtPct(t.changePct)}`, `거래대금 ${fmtKrwUnit(t.volumeKrw24h)}`];
   if (isNum(ctx.volumeRank) && ctx.volumeRank >= 1 && ctx.volumeRank <= 15) parts.push(`업비트 거래대금 ${ctx.volumeRank}위`);
-  if (isNum(ctx.mcapKrw) && ctx.mcapKrw > 0) parts.push(`시총 대비 거래대금 ${fmtNum((t.volumeKrw24h / ctx.mcapKrw) * 100, 1)}%`);
+  if (isNum(ctx.mcapKrw) && ctx.mcapKrw > 0) parts.push(`시총 대비 거래대금 ${fmtSharePct((t.volumeKrw24h / ctx.mcapKrw) * 100)}`);
   const r = rangeTag(t.price, t.high52, t.low52);
   if (r) parts.push(r);
   if (t.warning) parts.push("업비트 유의종목");
@@ -56,7 +69,7 @@ export function trendingCoinReason(c: TrendingCoin, index: number): string {
 export function stockReason(s: StockQuote): string {
   const parts: string[] = [`하루 ${fmtPct(s.changePct)}`];
   if (isNum(s.marketCapKrw) && s.marketCapKrw > 0) parts.push(`${s.mcapEstimated ? "추정 시총" : "시총"} ${fmtKrwUnit(s.marketCapKrw)}`);
-  if (isNum(s.volume) && s.volume > 0) parts.push(`거래량 ${fmtKoUnit(s.volume)}주`);
+  if (isNum(s.volume) && s.volume > 0) parts.push(`거래량 ${fmtShares(s.volume)}`);
   const r = rangeTag(s.price, s.high52, s.low52);
   if (r) parts.push(r);
   if (s.market === "KR" && s.sector) parts.push(`업종 ${s.sector}`);
@@ -205,7 +218,7 @@ export function buildTrendingContent(data: TrendingData | null | undefined, extr
     const gCap = median(usG.map((s) => s.marketCapKrw).filter(isNum));
     const body = [`미국 증시 등락률 상위 ${usG.length}개의 평균은 ${fmtPct(gAvg)}, 하위 ${usL.length}개의 평균은 ${fmtPct(lAvg)}입니다.`];
     if (isNum(gCap)) body.push(`상위 종목들의 시가총액 중앙값은 ${fmtKrwUnit(gCap)}입니다. 시가총액이 작을수록 같은 금액의 거래에도 주가가 크게 움직이는 경향이 있습니다.`);
-    if (usA[0]) body.push(`거래량 1위는 ${stockName(usA[0])}${isNum(usA[0].volume) ? `, 거래량 ${fmtKoUnit(usA[0].volume)}주` : ""}, 등락률 ${fmtPct(usA[0].changePct)}입니다.`);
+    if (usA[0]) body.push(`거래 활발 순위 1위는 ${stockName(usA[0])}${isNum(usA[0].volume) ? `(거래량 ${fmtShares(usA[0].volume)})` : ""}이며 등락률은 ${fmtPct(usA[0].changePct)}입니다.`);
     insights.push({ kind: "context", title: `미국 등락률 상위 평균 ${fmtPct(gAvg)} · 하위 평균 ${fmtPct(lAvg)}`, body: body.join(" "), tone: "flat" });
   }
   if (krM.length >= 3) {
@@ -215,7 +228,7 @@ export function buildTrendingContent(data: TrendingData | null | undefined, extr
       kind: "context",
       title: `국내 대형주 변동 상위 ${krM.length}개: 상승 ${up} · 하락 ${down}`,
       body: `추적 중인 국내 대형주 가운데 하루 변동 폭이 큰 ${krM.length}개를 보면 ${up}개가 오르고 ${down}개가 내렸습니다. 변동 폭 1위는 ${krM[0].name}(${fmtPct(krM[0].changePct)}${krM[0].sector ? `, ${krM[0].sector}` : ""})입니다. 전체 상장 종목이 아닌 시가총액 상위 대형주만 대상으로 한 순위입니다.`,
-      tone: up > down ? "up" : down > up ? "down" : "flat",
+      tone: "flat",
     });
   }
   if (search.length) {
@@ -235,7 +248,7 @@ export function buildTrendingContent(data: TrendingData | null | undefined, extr
       audience: "등락률 상위 코인을 보고 있다면",
       title: `같은 날 ${fmtPct(gain[0].changePct)}와 ${fmtPct(lose[0].changePct)}가 함께 나옵니다`,
       metric: `${fmtPct(loseAvg)} ~ ${fmtPct(gainAvg)}`,
-      body: `오늘 업비트에서 등락률 상위 ${gain.length}개 평균은 ${fmtPct(gainAvg)}, 하위 ${lose.length}개 평균은 ${fmtPct(loseAvg)}입니다. 100만원 기준으로 하루에 등락률 상위 평균으로는 ${fmtKrw(Math.round(1e6 * (1 + gainAvg / 100)))}, 하위 평균으로는 ${fmtKrw(Math.round(1e6 * (1 + loseAvg / 100)))}이 되는 폭입니다(단순 계산, 수수료 제외). 이미 오른 뒤의 등락률은 이후 방향을 알려 주지 않습니다.`,
+      body: `오늘 업비트에서 등락률 상위 ${gain.length}개 평균은 ${fmtPct(gainAvg)}, 하위 ${lose.length}개 평균은 ${fmtPct(loseAvg)}입니다. 100만원으로 계산하면 하루 만에 상위 평균만큼 움직였을 때 ${fmtKrw(Math.round(1e6 * (1 + gainAvg / 100)))}, 하위 평균만큼 움직였을 때 ${fmtKrw(Math.round(1e6 * (1 + loseAvg / 100)))}이 됩니다(단순 계산, 수수료 제외). 이미 오른 뒤의 등락률은 이후 방향을 알려 주지 않습니다.`,
       sentiment: "neutral",
       href: "#upbit-movers",
     });
@@ -246,7 +259,7 @@ export function buildTrendingContent(data: TrendingData | null | undefined, extr
       audience: "거래대금 순위를 참고한다면",
       title: `1위 ${vol[0].nameKo} 24시간 ${fmtKrwUnit(vol[0].volumeKrw24h)}`,
       metric: fmtKrwUnit(vol[0].volumeKrw24h),
-      body: `거래대금은 사고판 금액의 합계라 많이 올랐을 때도, 많이 내렸을 때도 커집니다. 1위 ${coinName(vol[0])}의 전일 대비 등락률은 ${fmtPct(vol[0].changePct)}입니다.${isNum(m) && m > 0 ? ` 업비트 24시간 거래대금은 이 코인 글로벌 시가총액(추정 환산)의 ${fmtNum((vol[0].volumeKrw24h / m) * 100, 1)}%입니다.` : ""} 거래대금이 큰 종목은 주문이 잘 체결되는 편이지만 가격 방향과는 별개입니다.`,
+      body: `거래대금은 사고판 금액의 합계라 많이 올랐을 때도, 많이 내렸을 때도 커집니다. 1위 ${coinName(vol[0])}의 전일 대비 등락률은 ${fmtPct(vol[0].changePct)}입니다.${isNum(m) && m > 0 ? ` 업비트 24시간 거래대금은 이 코인 글로벌 시가총액(원화 환산)의 ${fmtSharePct((vol[0].volumeKrw24h / m) * 100)}입니다.` : ""} 거래대금이 큰 종목은 주문이 잘 체결되는 편이지만 가격 방향과는 별개입니다.`,
       sentiment: "neutral",
       href: "#upbit-volume",
     });

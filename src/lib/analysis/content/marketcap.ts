@@ -161,7 +161,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
 
     const l3: string[] = [];
     if (f.btc) l3.push(f.btcRank ? `비트코인은 세계 ${f.btcRank}위(${fmtKrwUnit(f.btc.marketCapKrw)})` : `비트코인(${fmtKrwUnit(f.btc.marketCapKrw)})은 상위 ${world.length}위 밖`);
-    if (f.krTop) l3.push(f.krTopRank ? `한국 1위 ${josa(f.krTop.name, "은/는")} 세계 ${f.krTopRank}위(추정)` : `한국 1위 ${f.krTop.name}(${fmtKrwUnit(f.krTop.marketCapKrw)}, 추정)은(는) 상위 ${world.length}위 밖`);
+    if (f.krTop) l3.push(f.krTopRank ? `한국 1위 ${josa(f.krTop.name, "은/는")} 세계 ${f.krTopRank}위(추정)` : `한국 1위 ${josa(f.krTop.name, "은/는")} 상위 ${world.length}위 밖(추정 ${fmtKrwUnit(f.krTop.marketCapKrw)})`);
     summary = [l1.join(" "), l2.join(" "), `${l3.length ? `${l3.join(", ")}입니다. ` : ""}금·은과 한국 기업 시총은 추정치입니다.`];
   }
 
@@ -172,7 +172,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
       kind: "context",
       title: `금 시총은 1위 기업 ${f.topCompany.name}의 ${ratioText(f.gold.marketCapUsd, f.topCompany.marketCapUsd)}`,
       body: `금의 시가총액(추정)은 ${capText(f.gold)}로, 기업 시총 1위 ${f.topCompany.name}(${fmtKrwUnit(f.topCompany.marketCapKrw)})의 ${ratioText(f.gold.marketCapUsd, f.topCompany.marketCapUsd)}입니다. 금 시총은 지금까지 채굴된 지상 재고 약 ${fmtNum(GOLD_ABOVE_GROUND_TONNES)}톤(추정)에 국제 금 가격(${fmtUsd(f.gold.price)}/온스)을 곱한 값이라, 재고 추정치에 따라 달라집니다.`,
-      tone: toneOf(f.gold.changePct),
+      tone: "flat",
     });
   }
   if (f.btc) {
@@ -190,7 +190,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
       kind: "context",
       title: f.btcRank ? `비트코인은 세계 자산 ${f.btcRank}위` : `비트코인은 세계 상위 ${world.length}위 밖`,
       body: body.join(" "),
-      tone: toneOf(f.btc.changePct),
+      tone: "flat",
     });
   }
   if (f.krTop) {
@@ -206,7 +206,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
       kind: "context",
       title: f.krTopRank ? `${f.krTop.name}, 세계 자산 ${f.krTopRank}위 (추정)` : `${f.krTop.name}, 세계 상위 ${world.length}위 밖 (추정)`,
       body: body.join(" "),
-      tone: toneOf(f.krTop.changePct),
+      tone: "flat",
     });
   }
   const cmp = f.apple ?? f.topCompany;
@@ -229,7 +229,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
   }
   if (world.length >= 5 && f.best && f.worst) {
     const c = f.counts;
-    const mix = [`미국 기업 ${c.stockUs}개`, c.stockOther ? `그 외 해외 기업 ${c.stockOther}개` : "", c.stockKr ? `한국 기업 ${c.stockKr}개` : "", c.crypto ? `코인 ${c.crypto}개` : "", c.commodity ? `원자재 ${c.commodity}개` : ""].filter(Boolean);
+    const mix = [`미국 상장 기업 ${c.stockUs}개`, c.stockOther ? `그 외 해외 기업 ${c.stockOther}개` : "", c.stockKr ? `한국 기업 ${c.stockKr}개` : "", c.crypto ? `코인 ${c.crypto}개` : "", c.commodity ? `원자재 ${c.commodity}개` : ""].filter(Boolean);
     insights.push({
       kind: "why",
       title: `상위 ${world.length}개 중 상승 ${f.up} · 하락 ${f.down}`,
@@ -259,7 +259,7 @@ export function buildMarketCapContent(data: MarketCapData | null | undefined): P
       audience: "미국 주식에 투자 중이라면",
       title: `미국 상위 5개 기업 합계 ${fmtKrwUnit(f.usTop5Krw)}`,
       metric: fmtPct(avgCh),
-      body: `${top5.map((a) => a.name).join(", ")}의 시가총액 합계는 ${fmtKrwUnit(f.usTop5Krw)}${f.krTotalKrw > 0 ? `로, 국내 추적 대형주 ${kr.length}개 합계(추정)의 ${ratioText(f.usTop5Krw, f.krTotalKrw)}` : ""}입니다. 오늘 5개 종목의 평균 등락률은 ${fmtPct(avgCh)}입니다. 원화 환산 시총은 원/달러 환율 ${fmtKrw(data.usdkrw)} 기준이라 환율이 움직이면 함께 달라집니다.`,
+      body: `${top5.map((a) => a.name).join(", ")}의 시가총액 합계는 ${fmtKrwUnit(f.usTop5Krw)}${f.krTotalKrw > 0 ? `으로, 국내 추적 대형주 ${kr.length}개 합계(추정)의 ${ratioText(f.usTop5Krw, f.krTotalKrw)}` : ""}입니다. 오늘 5개 종목의 평균 등락률은 ${fmtPct(avgCh)}입니다. 원화 환산 시총은 원/달러 환율 ${fmtKrw(data.usdkrw)} 기준이라 환율이 움직이면 함께 달라집니다.`,
       sentiment: sentimentOf(avgCh),
       href: "/stocks",
     });

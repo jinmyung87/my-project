@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCoinDetail, getCryptoData, getFxData, getLongHistory } from "@/lib/data/market";
-import { buildBitcoinContent, HALVING } from "@/lib/analysis/content/crypto";
+import { buildBitcoinContent, HALVING, range24hUsd } from "@/lib/analysis/content/crypto";
 import { rangeOverDays } from "@/lib/analysis/series";
 import { fmtKrw, fmtKrwUnit, fmtKstDate, fmtNum, fmtPct, fmtUsd, fmtUsdUnit, isNum, toneClass, toneOf } from "@/lib/format";
 import { pageMetadata } from "@/lib/seo";
@@ -105,11 +105,12 @@ export default async function BitcoinPage() {
     if (isNum(btc.athUsd)) stats.push({ label: "역대 최고가 (USD)", value: fmtUsd(btc.athUsd), sub: isNum(btc.athChangePct) ? `현재 ${fmtPct(btc.athChangePct)}` : undefined });
     if (isNum(range52.high)) stats.push({ label: "52주 최고 (USD)", value: fmtUsd(range52.high), sub: `현재 ${fmtPct((btc.priceUsd / range52.high - 1) * 100)}` });
     if (isNum(range52.low)) stats.push({ label: "52주 최저 (USD)", value: fmtUsd(range52.low), sub: `현재 ${fmtPct((btc.priceUsd / range52.low - 1) * 100)}` });
-    if (isNum(upTicker?.high52) && isNum(upTicker?.low52)) stats.push({ label: "52주 고저 (업비트)", value: fmtKrwUnit(upTicker?.high52, 0), sub: `최저 ${fmtKrwUnit(upTicker?.low52, 0)}` });
+    if (isNum(upTicker?.high52) && isNum(upTicker?.low52)) stats.push({ label: "52주 최고 (업비트)", value: fmtKrw(upTicker?.high52), sub: `최저 ${fmtKrw(upTicker?.low52)}` });
     stats.push({ label: "시가총액", value: fmtKrwUnit(btc.marketCapUsd * crypto.usdkrw, 0), sub: fmtUsdUnit(btc.marketCapUsd) });
     stats.push({ label: "24시간 거래대금", value: fmtKrwUnit(btc.volumeUsd * crypto.usdkrw, 1), sub: fmtUsdUnit(btc.volumeUsd) });
     if (isNum(btc.circulatingSupply)) stats.push({ label: "공급량", value: `${fmtNum(btc.circulatingSupply)} BTC`, sub: `최대 ${fmtNum(HALVING.maxSupply)} BTC` });
-    if (isNum(btc.high24hUsd) && isNum(btc.low24hUsd)) stats.push({ label: "24시간 고저 (USD)", value: fmtUsd(btc.high24hUsd), sub: `저가 ${fmtUsd(btc.low24hUsd)}` });
+    const r24 = range24hUsd(btc);
+    if (r24) stats.push({ label: "24시간 고가 (USD)", value: fmtUsd(r24.high), sub: `저가 ${fmtUsd(r24.low)}` });
   }
 
   const toc = [
