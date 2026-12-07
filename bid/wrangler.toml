@@ -18,17 +18,25 @@ PRICE = "9900"               # 30일 이용권 가격(원)
 PAY_DAYS = "30"
 TRIAL_DAYS = "7"
 MAIL_FROM = "입찰알리미 <alert@YOUR-DOMAIN>"   # Resend 에서 인증한 도메인 주소
-# 상호|대표|사업자등록번호|통신판매업신고번호|이메일|전화|주소  (하단 표시·PG 심사용)
-BIZ_INFO = "(상호)|(대표자)|000-00-00000|제0000-서울00-0000호|contact@example.com|010-0000-0000|(주소)"
+MAIL_REPLY_TO = ""           # (선택) 이용자가 메일에 답장하면 받을 주소. 비워 두면 답장 주소를 넣지 않습니다
+# BIZ_INFO(사업자 정보)는 주소·전화가 저장소에 남지 않도록 아래 비밀값으로 넣는다. 여기 [vars] 에 다시 적으면 비밀값과 이름이 겹쳐 배포가 실패한다.
 ADSENSE_CLIENT = ""          # 애드센스 승인 후 ca-pub-…
 ADSENSE_SLOT = ""
 NAVER_VERIFY = ""            # 네이버 서치어드바이저 소유확인 메타태그의 content 값
 GOOGLE_VERIFY = ""           # 구글 서치콘솔 소유확인 메타태그의 content 값
+INDEXNOW_KEY = ""            # (선택) IndexNow 키. 영문·숫자 8~128자(보통 32자리 hex). 넣으면 /<키>.txt 가 열리고, 수집 직후 새 공고 주소를 네이버·Bing 에 알립니다. 비어 있으면 무동작. 대표 도메인을 정한 뒤에 넣으세요
+# CANONICAL_HOST = "ipchal.kr"   # (선택) 대표 도메인. 넣으면 다른 주소(workers.dev 등)로 온 GET/HEAD 요청을 https://<이 값> 의 같은 경로로 301 합니다.
+#   POST 와 결제 통보(/api/payapp/feedback)는 옮기지 않습니다. 비워 두면(기본) 아무 일도 하지 않습니다.
+#   순서: 새 도메인을 Worker 에 연결하고 그 주소에서 / 가 200 인지 확인 -> SITE_URL 을 새 도메인으로 교체 -> 그 다음에 이 값을 넣고 배포. 연결 전에 넣으면 사이트가 열리지 않는 주소로 옮겨집니다.
+G2B_API_VERSION = "02"       # 활용 신청한 조달청 API 버전: "02"(.../BidPublicInfoService02) 또는 "current"(.../BidPublicInfoService). 비우면 자동 선택
 G2B_MOCK = "0"
 EMAIL_MOCK = "0"
 PAYAPP_MOCK = "0"
 # 비밀값 (npx wrangler secret put 이름):
-#   G2B_SERVICE_KEY   공공데이터포털 '조달청_나라장터 입찰공고정보서비스' 인증키
+#   BIZ_INFO          상호|대표|사업자등록번호|통신판매업신고번호|이메일|전화|주소  (통신판매업 신고 전이면 그 칸만 비움: ...|123-45-67890||메일|...)
+#                     비어 있으면 알림 신청과 결제를 받지 않는다 (하단 표시·약관·PG 심사·운영 보고 메일 주소)
+#   G2B_SERVICE_KEY   공공데이터포털 '조달청_나라장터 입찰공고정보서비스' 인증키 (Encoding 값). 현행/02 버전 중 키가 통하는 쪽을 자동으로 쓴다.
+#                     버전을 고정하려면 [vars] 에 G2B_API_VERSION = "current" 또는 "02"
 #   RESEND_API_KEY    resend.com API 키 (월 3,000통 무료)
 #   PAYAPP_USERID / PAYAPP_LINKKEY / PAYAPP_LINKVAL
-#   TRIAL_SALT        (선택) 무료 체험 중복 확인용 임의 문자열. 없으면 PAYAPP_LINKVAL 을 사용
+#   TRIAL_SALT        (권장) 임의의 긴 문자열. 무료 체험 중복 확인, 요청 횟수 제한·방문 집계의 IP 해시에 쓴다. 없으면 PAYAPP_LINKVAL 을 사용

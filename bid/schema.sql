@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS idx_bids_no ON bids(no);
 CREATE TABLE IF NOT EXISTS subs (
   id TEXT PRIMARY KEY,            -- 관리 토큰 (추측 불가 랜덤)
   email TEXT NOT NULL,
-  keywords TEXT NOT NULL,         -- 쉼표 구분, 하나라도 포함되면 매칭
+  keywords TEXT NOT NULL,         -- 쉼표 구분, 하나라도 맞으면 매칭 (한 항목 안의 띄어쓰기는 모두 포함)
   excludes TEXT DEFAULT '',       -- 제외 키워드
   kinds TEXT DEFAULT '물품,용역,공사',
   region TEXT DEFAULT '',         -- 우리 회사 소재지 (시/도). 지역제한 공고 중 참가 불가 지역 제외
@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS subs (
   paid_until TEXT,                -- 이용 만료일시(ISO). 무료체험도 여기에 기록
   trial_used INTEGER DEFAULT 0,
   last_sent TEXT,
+  sent_bids INTEGER DEFAULT 0,    -- 지금까지 아침 메일로 보낸 새 공고 수 (누적)
+  nudged INTEGER DEFAULT 0,       -- '아직 맞는 공고가 없었습니다' 안내를 보냈는지 (구독당 1회)
+  reminded INTEGER DEFAULT 0,     -- 확인 전 신청에 '아직 이메일 확인 전입니다' 재안내를 보냈는지 (주소당 1회)
+  paused_until TEXT,              -- 이 시각(ISO)까지 아침 메일을 쉼. 이용 기간(paid_until)은 그대로 지나감
+  src TEXT DEFAULT '',            -- 유입 경로: 신청한 날 첫 방문의 출처(utm_source 또는 Referer 호스트). 모르면 unknown
+  med TEXT DEFAULT '',            -- organic | referral | ai | email | link | none | (utm_medium)
+  camp TEXT DEFAULT '',           -- utm_campaign
+  land TEXT DEFAULT '',           -- 처음 도착한 페이지 종류
+  heard TEXT DEFAULT '',          -- 확인 화면의 선택 문항 "어디서 알게 되셨나요" 응답 코드
+  confirmed_at TEXT,              -- 이메일 확인 시각(ISO)
+  closing_upto TEXT,              -- 지난번 메일에서 마감 임박 재알림으로 다룬 범위의 끝(KST 문자열). 같은 공고를 두 번 재알림하지 않는 데 쓴다
   created_at TEXT NOT NULL
 );
 
@@ -79,3 +90,15 @@ CREATE TABLE IF NOT EXISTS logs (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT N
 CREATE INDEX IF NOT EXISTS idx_logs_at ON logs(at);
 CREATE TABLE IF NOT EXISTS searches (day TEXT NOT NULL, q TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, hits INTEGER, PRIMARY KEY (day, q));
 CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, json TEXT NOT NULL, created_at TEXT NOT NULL);
+
+-- 요청 횟수 제한 (IP 원문이 아니라 비밀값을 섞은 해시만 저장, 만료된 행은 매일 정리)
+CREATE TABLE IF NOT EXISTS rl (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp TEXT NOT NULL);
+
+-- 방문·전환 집계 (개인정보 없음). vid 는 날짜+IP+브라우저 정보를 비밀값으로 해시한 값(하루마다 바뀜, IP 원문은 저장하지 않음). 서버 확정 이벤트는 vid NULL. 90일 뒤 삭제
+-- name: site_visited | alerts_viewed | form_started | subscribe_submitted | subscribe_confirmed | pay_clicked | payment_completed | renewal_completed | payment_refunded | unsubscribed
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, vid TEXT, src TEXT DEFAULT '', med TEXT DEFAULT '', camp TEXT DEFAULT '', land TEXT DEFAULT '', cohort TEXT DEFAULT '', prop TEXT DEFAULT '', val INTEGER DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_once ON events(day, name, vid) WHERE vid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_events_day ON events(day, name);
+CREATE INDEX IF NOT EXISTS idx_events_cohort ON events(cohort, name);
+-- 검색엔진·AI 봇이 가져간 페이지 종류별 횟수 (하루 단위)
+CREATE TABLE IF NOT EXISTS crawls (day TEXT NOT NULL, bot TEXT NOT NULL, land TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, bot, land));

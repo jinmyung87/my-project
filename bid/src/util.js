@@ -72,3 +72,51 @@ export function bizInfo(env) {
   const placeholder = !name || name.includes("(상호)") || regno.includes("000-00-00000");
   return { name, owner, regno, mailorder, email, tel, addr, placeholder };
 }
+
+// 수신 중단 사유(선택 1문항). 이메일 없이 사유 코드만 logs 에 남긴다 (30일 뒤 삭제)
+export const UNSUB_WHY = { many: "메일이 너무 많다", nomatch: "맞는 공고가 잘 안 온다", later: "당분간 입찰 계획이 없다", price: "요금이 부담된다", other: "다른 방법으로 확인한다" };
+
+// 받침에 따라 조사 "이/가"를 고른다 (한글이 아닌 글자로 끝나면 "가")
+export function iga(word) {
+  const c = String(word || "").charCodeAt(String(word || "").length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? "이" : "가";
+}
+
+// 대표 도메인(CANONICAL_HOST)이 정해져 있을 때, 다른 호스트로 온 GET/HEAD 요청을 옮길 주소. 옮기지 않으면 null.
+// POST(결제 통보 포함)와 결제 통보 주소, 내 PC(localhost)는 옮기지 않는다. 경로와 쿼리는 그대로 유지한다.
+export function canonicalTarget(url, method, canonicalHost) {
+  const host = String(canonicalHost || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(host)) return null;
+  if (method !== "GET" && method !== "HEAD") return null;
+  if (["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.hostname.endsWith(".localhost")) return null;
+  if (url.pathname === "/api/payapp/feedback") return null;
+  if (url.host.toLowerCase() === host) return null;
+  return `https://${host}${url.pathname}${url.search}`;
+}
+
+// IndexNow 제출 본문. 키 형식이 맞지 않거나 보낼 주소가 없으면 null. 한 번에 보내는 주소 수를 제한한다.
+export const isIndexNowKey = (k) => /^[A-Za-z0-9-]{8,128}$/.test(String(k || ""));
+export function indexNowPayload(key, origin, paths, max = 2000) {
+  if (!isIndexNowKey(key) || !/^https:\/\//.test(origin || "") || !paths?.length) return null;
+  const host = new URL(origin).hostname;
+  if (["127.0.0.1", "localhost", "[::1]"].includes(host)) return null;
+  return { host, key, keyLocation: `${origin}/${key}.txt`, urlList: [...new Set(paths)].slice(0, max).map((p) => origin + p) };
+}
+
+// 로그에 남기기 전에 관리 토큰(32자리 hex, 주소가 곧 계정)을 가린다
+export const redact = (s) => String(s).replace(/[0-9a-f]{32}/g, "<token>");
+
+// 답장 받을 주소: MAIL_REPLY_TO 가 이메일 주소 모양일 때만 쓴다. 메일 발송(reply_to)과 본문의 답장 안내가 같은 기준을 쓴다
+export const replyTo = (env) => (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.MAIL_REPLY_TO || "") ? env.MAIL_REPLY_TO : "");
+
+// IP 주소를 해시할 때 쓰는 비밀값. TRIAL_SALT(또는 PAYAPP_LINKVAL)가 없으면 소스에 적힌 고정값 대신
+// 실행 중에만 쓰는 임의값을 쓴다(저장하지 않는다). 이 경우 DB만으로는 IP를 되찾을 수 없지만,
+// 실행 단위가 바뀔 때마다 값이 달라져 방문자 수가 실제보다 많게 세어지고 요청 횟수 제한이 느슨해진다. 운영에서는 TRIAL_SALT 를 넣는다.
+let ephemeral = "";
+export function ipSecret(env) {
+  if (env.TRIAL_SALT || env.PAYAPP_LINKVAL) return env.TRIAL_SALT || env.PAYAPP_LINKVAL;
+  if (!ephemeral) ephemeral = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return ephemeral;
+}
+// 요청 횟수 제한·방문자 구분에 쓰는 주소: IPv6 는 앞 64비트(한 가입자에게 통째로 주어지는 범위)만 쓴다
+export const ipKey = (ip) => (String(ip || "").includes(":") ? String(ip).split(":").slice(0, 4).join(":") : String(ip || ""));

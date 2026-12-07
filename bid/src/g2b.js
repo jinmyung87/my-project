@@ -3,15 +3,26 @@
 //  - 조회기간 최대 7일, 개발계정 일 1,000회, numOfRows 최대 999
 import { mockFetch } from "./mock.js";
 import { kstNowStr } from "./util.js";
+import { LATEST } from "./alerts.js";
+import { logEvent } from "./monitor.js";
 
-const BASE = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02";
+// 같은 서비스가 두 버전으로 열려 있다. 키는 활용 신청한 버전에서만 통한다.
+//  - 현행: .../ad/BidPublicInfoService   , 기능 이름에 접미사 없음 (지금 신청하면 보통 이것)
+//  - 이전: .../ad/BidPublicInfoService02 , 모든 기능 이름 끝에 "02"
+// G2B_API_VERSION 으로 고정할 수 있고("current" | "02"), 비어 있으면 현행부터 시도해 키가 통하는 쪽을 쓴다.
+const VARIANTS = {
+  current: { base: "https://apis.data.go.kr/1230000/ad/BidPublicInfoService", suffix: "" },
+  "02": { base: "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02", suffix: "02" },
+};
 export const KINDS = {
-  물품: "getBidPblancListInfoThng02",
-  용역: "getBidPblancListInfoServc02",
-  공사: "getBidPblancListInfoCnstwk02",
+  물품: "getBidPblancListInfoThng",
+  용역: "getBidPblancListInfoServc",
+  공사: "getBidPblancListInfoCnstwk",
 };
 const OP_REGION = "getBidPblancListInfoPrtcptPsblRgn";
-const OP_LICENSE = "getBidPblancListInfoLicenseLimit02";
+const OP_LICENSE = "getBidPblancListInfoLicenseLimit";
+let chosen = null; // 이 인스턴스에서 키가 통한 버전
+const KEY_MISMATCH = /SERVICE_KEY_IS_NOT_REGISTERED|NO_OPENAPI_SERVICE/;
 const ROWS = 999;
 
 // KST "YYYYMMDDHHMM"
@@ -36,12 +47,31 @@ function itemsOf(json) {
 }
 
 async function callAll(env, op, bgn, end) {
+  const fixed = VARIANTS[env.G2B_API_VERSION] ? env.G2B_API_VERSION : null;
+  const order = fixed ? [fixed] : chosen ? [chosen] : ["current", "02"];
+  let lastErr;
+  for (const v of order) {
+    try {
+      const out = await callVariant(env, VARIANTS[v], op, bgn, end);
+      if (!fixed) chosen = v;
+      return out;
+    } catch (e) {
+      lastErr = e;
+      if (!KEY_MISMATCH.test(String(e.message))) throw e; // 키 불일치가 아닌 오류는 다른 버전으로 넘기지 않는다
+    }
+  }
+  if (!fixed && chosen) chosen = null; // 다음 호출에서 두 버전을 다시 시도
+  throw lastErr;
+}
+
+async function callVariant(env, variant, baseOp, bgn, end) {
+  const op = baseOp + variant.suffix;
   const out = [];
   for (let page = 1; page <= 20; page++) {
     const qs = new URLSearchParams({ numOfRows: String(ROWS), pageNo: String(page), type: "json", inqryDiv: "1", inqryBgnDt: bgn, inqryEndDt: end });
     // serviceKey 는 포털이 발급한 값 그대로(이미 인코딩된 키일 수 있어 직접 붙임)
-    const url = `${BASE}/${op}?serviceKey=${env.G2B_SERVICE_KEY}&${qs}`;
-    const res = env.G2B_MOCK === "1" ? await mockFetch(op, qs) : await fetch(url);
+    const url = `${variant.base}/${op}?serviceKey=${env.G2B_SERVICE_KEY}&${qs}`;
+    const res = env.G2B_MOCK === "1" ? await mockFetch(op, qs) : await fetch(url, { signal: AbortSignal.timeout(20000) });
     const text = await res.text();
     let json;
     try { json = JSON.parse(text); } catch { throw new Error(`G2B non-JSON (${res.status}): ${text.slice(0, 200)}`); }
@@ -57,26 +87,29 @@ const num = (v) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+// 공공 API 값은 길이만 자른다 (한 행이 페이지·메일 제목을 망가뜨리지 않게). 형식 검증은 실제 응답을 확인한 뒤에 정한다
+const str = (v, n) => String(v ?? "").trim().slice(0, n);
+
 export function normalize(it, kind) {
   return {
     id: `${it.bidNtceNo}-${it.bidNtceOrd || "000"}`,
     no: it.bidNtceNo,
     ord: it.bidNtceOrd || "000",
     kind,
-    name: it.bidNtceNm || "(공고명 없음)",
-    org: it.ntceInsttNm || "",
-    dminstt: it.dminsttNm || "",
+    name: str(it.bidNtceNm, 300) || "(공고명 없음)",
+    org: str(it.ntceInsttNm, 120),
+    dminstt: str(it.dminsttNm, 120),
     ntce_kind: it.ntceKindNm || "",
     contract_method: it.cntrctCnclsMthdNm || "",
     award_method: it.sucsfbidMthdNm || "",
     presmpt: num(it.presmptPrce),
     budget: num(it.asignBdgtAmt),
     lwlt_rate: num(it.sucsfbidLwltRate),
-    category: it.pubPrcrmntClsfcNm || it.pubPrcrmntMidclsfcNm || "",
+    category: str(it.pubPrcrmntClsfcNm || it.pubPrcrmntMidclsfcNm, 120),
     ntce_dt: it.bidNtceDt || it.rgstDt || "",
     clse_dt: it.bidClseDt || "",
     openg_dt: it.opengDt || "",
-    url: it.bidNtceDtlUrl || it.bidNtceUrl || "",
+    url: str(it.bidNtceDtlUrl || it.bidNtceUrl, 500),
   };
 }
 
@@ -90,7 +123,7 @@ async function batched(db, stmts) {
   for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
 }
 
-/** 마지막 동기화 이후 공고를 받아 D1에 저장. 반환: 저장 건수 */
+/** 마지막 동기화 이후 공고를 받아 D1에 저장. 반환: { count: 저장 건수, stamp } */
 export async function sync(env, now = new Date()) {
   const db = env.DB;
   const last = (await db.prepare("SELECT v FROM meta WHERE k='last_sync'").first())?.v;
@@ -103,6 +136,9 @@ export async function sync(env, now = new Date()) {
   let count = 0;
   for (const [kind, op] of Object.entries(KINDS)) {
     const items = await callAll(env, op, bgn, end);
+    // 마감일 형식이 명세(YYYY-MM-DD HH:MM)와 다르면 마감 판정·정렬이 틀어지므로 건수만 경고로 남긴다 (값은 그대로 저장)
+    const odd = items.filter((it) => it.bidClseDt && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(it.bidClseDt)).length;
+    if (odd) await logEvent(env, "warn", "sync", `${kind} 마감일 형식 다름 ${odd}건`);
     const stmts = items.filter((it) => it.bidNtceNo).map((it) => {
       const r = normalize(it, kind);
       return db.prepare(UPSERT).bind(r.id, r.no, r.ord, r.kind, r.name, r.org, r.dminstt, r.ntce_kind, r.contract_method,
@@ -130,5 +166,16 @@ export async function sync(env, now = new Date()) {
   await batched(db, [...licenses].map(([id, s]) => db.prepare("UPDATE bids SET licenses=? WHERE id=?").bind([...s].join(" / "), id)));
 
   await db.prepare("INSERT INTO meta (k,v) VALUES ('last_sync',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(now.toISOString()).run();
-  return count;
+  // stamp: 이번 수집에서 처음 들어온 공고의 first_seen 값 (새 공고만 골라낼 때 쓴다)
+  return { count, stamp };
+}
+
+/** 목록 페이지의 공통 숫자(진행 중·오늘 새 공고·48시간 안 마감)를 한 번 계산해 meta 에 저장한다.
+ *  수집이 실패한 시간에도 마감된 공고가 빠지도록 수집과 따로 매시 실행한다. */
+export async function refreshStats(env, now = new Date()) {
+  const nowK = kstNowStr(now), soonK = kstNowStr(new Date(now.getTime() + 2 * 864e5));
+  const st = await env.DB.prepare(`SELECT COUNT(*) AS active, COALESCE(SUM(ntce_dt >= ?2),0) AS today, COALESCE(SUM(clse_dt <> '' AND clse_dt <= ?3),0) AS closing
+    FROM bids WHERE (clse_dt = '' OR clse_dt >= ?1) AND ntce_kind <> '취소공고' AND ${LATEST}`).bind(nowK, nowK.slice(0, 10), soonK).first();
+  await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('stats',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(st)).run();
+  return st;
 }
