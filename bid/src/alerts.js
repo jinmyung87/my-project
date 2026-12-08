@@ -26,14 +26,16 @@ export function matches(sub, bid, nowStr = kstNowStr()) {
 }
 
 // tag: 주소 뒤에 붙일 쿼리(HTML 이스케이프된 상태). 아침 메일에서 온 방문을 새 유입과 구분하는 데 쓴다
-export function bidRowHtml(b, origin, tag = "") {
+// note: 제목 아래 한 줄 덧붙일 글 (예: 참가자격 판별). 이스케이프는 여기서 한다
+export function bidRowHtml(b, origin, tag = "", note = "") {
   const dd = dday(b.clse_dt);
   const hot = dd === "오늘 마감" || /^D-[1-5]$/.test(dd);
   return `<tr><td style="padding:12px 4px;border-bottom:1px solid #e5e9ef">
     <div style="font-size:12px;color:#56616e">${esc(b.kind)} · ${esc(b.dminstt || b.org)}${b.contract_method ? ` · ${esc(b.contract_method)}` : ""}</div>
     <a href="${origin}/bid/${encodeURIComponent(b.id)}${tag}" style="display:block;margin:2px 0 4px;font-size:15px;font-weight:700;color:#16324f;text-decoration:none">${esc(b.name)}</a>
     <div style="font-size:13px;color:#1a2430">추정가격 <b>${b.presmpt ? won(b.presmpt) : "-"}</b> · 마감 <b>${esc((b.clse_dt || "").slice(0, 16))}</b>
-      ${dd ? `<span style="display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;${hot ? "background:#b3141f;color:#fff" : "background:#eef1f5;color:#3b4a5a"}">${dd}</span>` : ""}${b.regions ? ` · 지역 ${esc(b.regions)}` : ""}</div>
+      ${dd ? `<span style="display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;${hot ? "background:#b3141f;color:#fff" : "background:#eef1f5;color:#3b4a5a"}">${dd}</span>` : ""}${b.regions ? ` · 지역 ${esc(b.regions)}` : ""}</div>${note ? `
+    <div style="margin-top:2px;font-size:12px;color:#56616e">${esc(note)}</div>` : ""}
   </td></tr>`;
 }
 
@@ -94,7 +96,7 @@ export const delivered = (status) => status === "sent" || status === "mock";
 
 // 아침 메일 속 공고 링크에 붙는 표시: 이 링크로 돌아온 방문은 새 유입이 아니라 재방문(src=bid-alert)으로 집계된다
 const DIGEST_TAG = "?utm_source=bid-alert&amp;utm_medium=email&amp;utm_campaign=digest";
-const DIGEST_COLS = "id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,budget,category,ntce_dt,clse_dt,regions,first_seen";
+const DIGEST_COLS = "id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,budget,category,ntce_dt,clse_dt,regions,first_seen,src,licenses,qual";
 
 export const REMIND_SUBJECT = "[입찰알리미] 아직 이메일 확인 전입니다 (알림이 시작되지 않았습니다)";
 const H2 = 'style="margin:0 0 8px;font-size:19px;color:#16324f"';
@@ -124,35 +126,54 @@ export async function sendDigests(env, origin, now = new Date()) {
     ({ results: bids } = await env.DB.prepare(
       `SELECT ${DIGEST_COLS} FROM bids WHERE (first_seen >= ? OR (clse_dt BETWEEN ? AND ?)) AND ${LATEST}`)
       .bind(since, nowKst, soonKst).all());
+    // 기업마당 지원사업은 공고 목록이 아니라 '지원사업' 구역으로 간다
+    bids = bids.filter((b) => b.src !== "bizinfo");
+    // [WS4] 로그인 계정과 연결된 구독: 사전규격·발주계획·유찰·재입찰 예상·관심 업체·지원사업 구역과 참가자격 거르기
+    // (기능 모듈은 설정·플랫폼 모듈을 거쳐 이 파일을 다시 부르므로 여기서 늦게 불러온다)
+    const linked = subs.filter((s) => s.user_id);
+    const digest = linked.length ? await import("./features/digest-sections.js") : null;
+    const dctx = digest ? await digest.prepare(env, linked, now).catch(() => null) : null;
     for (const s of subs) {
       const lastKst = s.last_sent ? kstNowStr(new Date(s.last_sent)) : since;
       const mine = bids.filter((b) => matches(s, b, nowKst));
-      const fresh = mine.filter((b) => b.first_seen > lastKst).sort((a, b) => (a.clse_dt > b.clse_dt ? 1 : -1));
+      let fresh = mine.filter((b) => b.first_seen > lastKst).sort((a, b) => (a.clse_dt > b.clse_dt ? 1 : -1));
       // 마감 임박 재알림은 공고마다 한 번만: 지난번 메일의 48시간 범위(closing_upto)에 들어 있던 공고는 다시 넣지 않는다
-      const closing = mine.filter((b) => b.clse_dt >= nowKst && b.clse_dt <= soonKst && !(s.closing_upto && b.clse_dt <= s.closing_upto) && !fresh.includes(b)).sort((a, b) => (a.clse_dt > b.clse_dt ? 1 : -1));
-      if (!fresh.length && !closing.length) continue;
+      let closing = mine.filter((b) => b.clse_dt >= nowKst && b.clse_dt <= soonKst && !(s.closing_upto && b.clse_dt <= s.closing_upto) && !fresh.includes(b)).sort((a, b) => (a.clse_dt > b.clse_dt ? 1 : -1));
+      let secs = [], verdict = () => "";
+      if (dctx && s.user_id) {
+        const ef = await digest.eligFilter(dctx, s, [...fresh, ...closing]).catch(() => null);
+        if (ef) { fresh = fresh.filter(ef.keep); closing = closing.filter(ef.keep); verdict = ef.verdict; }
+        secs = digest.sectionsFor(dctx, s, origin);
+      }
+      if (!fresh.length && !closing.length && !secs.length) continue;
       const leftD = (new Date(s.paid_until) - now) / 864e5;
       const daysLeft = Math.ceil(leftD);
       // 오늘 전용 만료 안내 메일이 따로 가는 사람에게는 아침 메일 안의 만료 상자를 넣지 않는다 (같은 말을 두 번 하지 않게)
       const noticeToday = noticeDue && ((leftD >= 2 && leftD <= 3) || (leftD >= 0 && leftD <= 1));
       const manage = `${origin}/manage/${s.id}`;
-      const table = (rows) => `<table style="width:100%;border-collapse:collapse">${rows.map((b) => bidRowHtml(b, origin, DIGEST_TAG)).join("")}</table>`;
+      const VL = digest?.VERDICT_LABEL || {};
+      const table = (rows) => `<table style="width:100%;border-collapse:collapse">${rows.map((b) => bidRowHtml(b, origin, DIGEST_TAG, verdict(b) && verdict(b) !== "unknown" ? `참가자격: ${VL[verdict(b)]}` : "")).join("")}</table>`;
       const inner = `
-        ${fresh.length ? `<h2 style="margin:0 0 4px;font-size:19px;color:#16324f">오늘의 맞춤 입찰공고 ${fresh.length}건</h2>` : `<h2 style="margin:0 0 4px;font-size:19px;color:#c0392b">곧 마감되는 공고 ${closing.length}건 (48시간 안)</h2>`}
+        ${fresh.length ? `<h2 style="margin:0 0 4px;font-size:19px;color:#16324f">오늘의 맞춤 입찰공고 ${fresh.length}건</h2>` : closing.length ? `<h2 style="margin:0 0 4px;font-size:19px;color:#c0392b">곧 마감되는 공고 ${closing.length}건 (48시간 안)</h2>` : `<h2 style="margin:0 0 4px;font-size:19px;color:#16324f">오늘의 입찰 소식</h2>`}
         <p style="margin:0 0 10px;font-size:13px;color:#56616e">내 조건: ${esc(s.keywords)}${s.region ? ` · 소재지 ${esc(s.region)}` : ""}</p>
         ${fresh.length > 20 ? `<p ${SMALL}>공고가 너무 많다면 <a href="${manage}">제외 키워드나 금액 범위</a>로 줄일 수 있습니다.</p>` : ""}
         ${fresh.length ? table(fresh.slice(0, 50)) : ""}
         ${fresh.length > 50 ? `<p>외 ${fresh.length - 50}건은 <a href="${manage}">내 알림 페이지</a>에서 확인하세요.</p>` : ""}
         ${closing.length ? `${fresh.length ? `<h3 style="margin:22px 0 4px;font-size:16px;color:#c0392b">48시간 안에 마감 (${closing.length}건)</h3>` : ""}${table(closing.slice(0, 20))}` : ""}
+        ${secs.map((x) => x.html).join("")}
         ${daysLeft <= 3 && !noticeToday ? `<div style="margin-top:20px;padding:14px;border-radius:8px;background:#fff8e1;border:1px solid #f1d27a;font-size:14px"><b>이용 기간이 ${daysLeft}일 남았습니다.</b> 자동결제가 아니라서 직접 연장해야 알림이 이어집니다. ${payDays}일 ${price.toLocaleString("ko-KR")}원이며, 지금 결제해도 남은 기간 뒤에 ${payDays}일이 더해집니다.<br><a href="${manage}" style="font-weight:700;color:#16324f">연장하기</a></div>` : ""}`;
+      // 구역이 있으면 제목 끝에 첫 구역을 붙인다. 공고가 없고 구역만 있는 날은 구역이 제목이 된다
+      const sec0 = secs[0], secTail = sec0 ? ` · ${sec0.title} ${sec0.count}건` : "";
       const subject = fresh.length
-        ? `[입찰알리미] ${fresh.length === 1 ? fresh[0].name.slice(0, 40) : `${fresh[0].name.slice(0, 24)} 외 ${fresh.length - 1}건`}${closing.length ? ` · 마감임박 ${closing.length}건` : ""}`
-        : `[입찰알리미] 마감 임박 · ${closing[0].name.slice(0, 24)}${closing.length > 1 ? ` 외 ${closing.length - 1}건` : ""}`;
+        ? `[입찰알리미] ${fresh.length === 1 ? fresh[0].name.slice(0, 40) : `${fresh[0].name.slice(0, 24)} 외 ${fresh.length - 1}건`}${closing.length ? ` · 마감임박 ${closing.length}건` : ""}${secTail}`
+        : closing.length ? `[입찰알리미] 마감 임박 · ${closing[0].name.slice(0, 24)}${closing.length > 1 ? ` 외 ${closing.length - 1}건` : ""}${secTail}`
+        : `[입찰알리미] ${sec0.title} ${sec0.count}건${secs.length > 1 ? ` · ${secs.slice(1).map((x) => `${x.title} ${x.count}건`).join(" · ")}` : ""}`;
       // 받은편지함 미리보기 줄: 제목에 없는 정보(기관·금액·마감)를 잇는다
       const f0 = fresh[0];
       const pre = f0
         ? [f0.dminstt || f0.org, f0.presmpt ? `추정가격 ${won(f0.presmpt)}` : "", dday(f0.clse_dt, now)].filter(Boolean).join(" · ") + (fresh.length > 1 ? ` 외 ${fresh.length - 1}건` : "")
-        : `가장 빠른 마감 ${closing[0].clse_dt.slice(5, 16)} · ${closing[0].name.slice(0, 30)}`;
+        : closing.length ? `가장 빠른 마감 ${closing[0].clse_dt.slice(5, 16)} · ${closing[0].name.slice(0, 30)}`
+        : secs.map((x) => `${x.title} ${x.count}건`).join(" · ");
       const st = await sendEmail(env, s.email, subject,
         emailShell(env, inner, `이용 기간 ${daysLeft}일 남음 · ${subFooter(origin, s.id)}`, pre));
       // 발송에 실패하면 last_sent 를 그대로 두어 다음 발송 때 다시 보낸다

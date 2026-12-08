@@ -1,0 +1,9 @@
+.env
+data/
+logs/
+work/
+cli/
+venv/
+shared/
+agent.lock
+node_modules/

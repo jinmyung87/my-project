@@ -2,12 +2,16 @@
   "name": "bid-alert",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.5" },
   "scripts": {
-    "dev": "wrangler dev --test-scheduled",
-    "db:local": "wrangler d1 execute bid-alert --local --file=schema.sql",
-    "db:remote": "wrangler d1 execute bid-alert --remote --file=schema.sql",
-    "deploy": "wrangler deploy",
-    "test": "node test/e2e.mjs"
+    "dev": "wrangler dev --test-scheduled --port 8788 --ip 127.0.0.1 --local-upstream 127.0.0.1:8788",
+    "db:local": "node scripts/db-local.mjs",
+    "db:remote": "node scripts/db-remote.mjs",
+    "deploy": "node scripts/bundle-sample.mjs && node scripts/predeploy.mjs --deploy",
+    "sample:bundle": "node scripts/bundle-sample.mjs",
+    "test": "node test/run-e2e.mjs",
+    "test:e2e-legacy": "node test/e2e.mjs",
+    "test:unit": "node --test test/unit"
   },
   "devDependencies": { "wrangler": "^4" }
 }

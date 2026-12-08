@@ -1,0 +1,299 @@
+{
+  "_notice": "가상 회사 예시 데이터. 실제 존재하는 회사·인물·실적이 아니며 샘플 제안서 생성과 파이프라인 테스트에만 사용한다. 일부 항목은 [확인 필요] 처리 동작을 시험하기 위해 일부러 비워 두었다(_gaps 참조).",
+  "_schema_version": "1.0",
+  "_as_of": "2026-12-01",
+
+  "company": {
+    "name": "예시정보시스템 주식회사 (가상)",
+    "anonymity_aliases": ["예시정보시스템", "예시정보", "YESI", "yesi-info"],
+    "established": "2012-03",
+    "ceo": "[원본 전용 — 실명 미기재]",
+    "address_region": "서울특별시 (가상, 상세주소 미기재)",
+    "headcount_total": 58,
+    "headcount_technical": 46,
+    "business_areas": [
+      {"area": "공공 정보시스템 통합유지관리", "revenue_share_pct": 62},
+      {"area": "서버·스토리지·백업 인프라 구축", "revenue_share_pct": 23},
+      {"area": "응용 S/W 유지관리(웹 행정업무 시스템)", "revenue_share_pct": 15}
+    ],
+    "history": [
+      {"date": "2012-03", "event": "법인 설립"},
+      {"date": "2015-07", "event": "공공기관 서버·스토리지 유지관리 사업 진출"},
+      {"date": "2019-02", "event": "통합관제 헬프데스크 운영 개시(평일 주간 상시, 야간·휴일 당직제)"},
+      {"date": "2023-05", "event": "기술연구소 설립"}
+    ],
+    "org_units": [
+      {"unit": "공공사업본부", "headcount": 31},
+      {"unit": "인프라기술팀", "headcount": 12},
+      {"unit": "기술연구소", "headcount": 3},
+      {"unit": "경영지원팀", "headcount": 12}
+    ]
+  },
+
+  "eligibility": {
+    "sw_business_registration": {"status": "보유", "category": "일반현황 관리 확인서 발급", "evidence": "확인서 사본"},
+    "telecom_construction_license": {"status": "보유", "evidence": "정보통신공사업 등록증 사본"},
+    "direct_production_certificate": {"status": "보유", "item": "정보시스템유지관리서비스", "valid_until": "2027-08-31"},
+    "sme_certificate": {"status": "보유", "type": "소기업", "valid_until": "2027-03-31"},
+    "credit_rating": {"grade": "BBB0", "agency": "[확인 필요: 평가기관명]", "valid_until": "2027-06-30"},
+    "innovative_sme": {"status": "보유", "type": "벤처기업", "valid_until": "2027-11-30"}
+  },
+
+  "certifications": [
+    {"name": "ISO 9001 (품질경영시스템)", "scope": "정보시스템 유지관리 서비스", "valid_until": "2028-04-30"},
+    {"name": "ISO/IEC 27001 (정보보호경영시스템)", "scope": "통합관제 헬프데스크 및 원격지원 업무", "valid_until": "2027-09-30"}
+  ],
+  "patents": [],
+
+  "financials": {
+    "currency": "KRW",
+    "unit": "백만원",
+    "capital": 800,
+    "years": [
+      {"year": 2023, "revenue": 9420, "operating_income": 512, "net_income": 401, "debt_ratio_pct": 118.4, "current_ratio_pct": 142.0},
+      {"year": 2024, "revenue": 10380, "operating_income": 604, "net_income": 455, "debt_ratio_pct": 109.7, "current_ratio_pct": 151.3},
+      {"year": 2025, "revenue": 11150, "operating_income": 668, "net_income": 497, "debt_ratio_pct": 103.2, "current_ratio_pct": 158.9}
+    ],
+    "revenue_by_area_2025": [
+      {"area": "통합유지관리", "revenue": 6913},
+      {"area": "인프라 구축", "revenue": 2565},
+      {"area": "응용 S/W 유지관리", "revenue": 1672}
+    ]
+  },
+
+  "projects": [
+    {
+      "id": "P1",
+      "name": "가상 A광역시 B구 정보시스템 통합유지관리",
+      "client_type": "기초자치단체",
+      "period": {"start": "2024-01-01", "end": "2025-12-31"},
+      "amount_krw": 452000000,
+      "role": "주사업자",
+      "scope": "서버 14식, 스토리지 4식, 백업장비 3식, SAN·L4 스위치, Oracle DBMS 2식, 행정포털 응용 S/W 유지관리",
+      "vendors_in_scope": ["HP", "IBM", "Oracle"],
+      "similarity_tags": ["통합유지관리", "지자체", "Oracle DBMS", "행정포털", "백업"],
+      "evidence": "사업실적증명원 발급 완료",
+      "outcomes": [
+        {"metric": "SLA 월평균 장애복구시간", "value": "2시간 40분", "period": "2025-01~2025-12", "source": "발주기관 제출 월간 유지관리 보고서 집계(내부 자료)"}
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "가상 C도 D시 행정정보시스템 유지관리",
+      "client_type": "기초자치단체",
+      "period": {"start": "2023-03-01", "end": "2025-02-28"},
+      "amount_krw": 318000000,
+      "role": "주사업자",
+      "scope": "가상화 서버(VMware) 3개 망, 통합 스토리지, 원격지 백업, 통합메시지 솔루션 유지관리",
+      "vendors_in_scope": ["Dell", "VMware"],
+      "similarity_tags": ["통합유지관리", "지자체", "가상화", "원격지 백업", "통합메시지"],
+      "evidence": "사업실적증명원 발급 완료",
+      "outcomes": []
+    },
+    {
+      "id": "P3",
+      "name": "가상 E공단 전산센터 서버·스토리지 유지관리",
+      "client_type": "공공기관",
+      "period": {"start": "2025-01-01", "end": "2025-12-31"},
+      "amount_krw": 206000000,
+      "role": "주사업자",
+      "scope": "Unix·x86 서버 22식, 스토리지 6식, SAN 스위치 4식",
+      "vendors_in_scope": ["IBM", "HP"],
+      "similarity_tags": ["서버", "스토리지", "공공기관"],
+      "evidence": "사업실적증명원 발급 완료",
+      "outcomes": []
+    },
+    {
+      "id": "P4",
+      "name": "가상 F시 G구 부동산 관련 시스템 DB 유지관리",
+      "client_type": "기초자치단체",
+      "period": {"start": "2024-04-01", "end": "2025-03-31"},
+      "amount_krw": 74000000,
+      "role": "하도급(DB 분야)",
+      "scope": "Oracle DB 2식 유지관리, 성능 진단 연 1회",
+      "vendors_in_scope": ["Oracle"],
+      "similarity_tags": ["DBMS", "지자체"],
+      "evidence": "하도급 실적확인서",
+      "outcomes": []
+    }
+  ],
+
+  "staff": [
+    {
+      "role_id_hint": "PM",
+      "role": "사업총괄책임자(PM)",
+      "grade": "특급",
+      "years_experience": 19,
+      "years_in_company": 9,
+      "fields": ["사업관리", "인프라 유지관리"],
+      "certifications": ["정보관리기술사", "PMP"],
+      "relevant_projects": ["P1", "P2"],
+      "onsite": "비상주(주 1회 정기 방문 + 장애 시 출동)",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "SVR-HP",
+      "role": "서버 엔지니어(HP)",
+      "grade": "고급",
+      "years_experience": 11,
+      "years_maintenance": 8,
+      "fields": ["HP 서버", "x86 가상화"],
+      "certifications": ["HPE 서버 제조사 기술자격(등급명 [확인 필요])", "VCP-DCV"],
+      "relevant_projects": ["P1", "P3"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "SVR-IBM",
+      "role": "서버 엔지니어(IBM)",
+      "grade": "고급",
+      "years_experience": 13,
+      "years_maintenance": 10,
+      "fields": ["IBM 서버", "AIX"],
+      "certifications": ["IBM 서버 제조사 기술자격(등급명 [확인 필요])"],
+      "relevant_projects": ["P1", "P3"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "SVR-DELL",
+      "role": "서버 엔지니어(Dell)",
+      "grade": "중급",
+      "years_experience": 6,
+      "years_maintenance": 4,
+      "fields": ["Dell 서버", "VMware 가상화"],
+      "certifications": [],
+      "relevant_projects": ["P2"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "STO-BAK",
+      "role": "스토리지·백업 엔지니어",
+      "grade": "고급",
+      "years_experience": 10,
+      "years_maintenance": 7,
+      "fields": ["스토리지", "SAN 스위치", "백업·복제"],
+      "certifications": ["정보처리기사"],
+      "relevant_projects": ["P1", "P2", "P3"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "NW",
+      "role": "네트워크 엔지니어",
+      "grade": "중급",
+      "years_experience": 7,
+      "years_maintenance": 5,
+      "fields": ["L4 스위치", "SAN·LAN 스위치"],
+      "certifications": ["CCNP", "네트워크관리사 2급"],
+      "relevant_projects": ["P1"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "DBA",
+      "role": "DB 엔지니어(Oracle)",
+      "grade": "고급",
+      "years_experience": 12,
+      "years_maintenance": 9,
+      "fields": ["Oracle DBMS", "DB 성능 진단"],
+      "certifications": ["OCP", "SQLP"],
+      "relevant_projects": ["P1", "P4"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "APP-PORTAL",
+      "role": "응용 S/W 엔지니어(행정포털)",
+      "grade": "중급",
+      "years_experience": 8,
+      "years_maintenance": 5,
+      "fields": ["JAVA", "JSP", "Oracle SQL", "웹 행정포털"],
+      "certifications": ["정보처리기사"],
+      "relevant_projects": ["P1"],
+      "onsite": "상주 가능 여부 [확인 필요]",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "APP-MSG",
+      "role": "응용 S/W 엔지니어(통합메시지)",
+      "grade": "초급",
+      "years_experience": 3,
+      "years_maintenance": 2,
+      "fields": ["통합메시지 솔루션"],
+      "certifications": [],
+      "relevant_projects": ["P2"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    },
+    {
+      "role_id_hint": "SEC-QA",
+      "role": "보안·품질 관리자",
+      "grade": "고급",
+      "years_experience": 10,
+      "years_maintenance": 6,
+      "fields": ["보안관리", "품질관리", "SLA 측정·보고"],
+      "certifications": ["정보보안기사"],
+      "relevant_projects": ["P1"],
+      "onsite": "비상주",
+      "available_from": "2027-01-01"
+    }
+  ],
+
+  "support_operations": {
+    "helpdesk": {"hours": "평일 09:00~18:00 상시 접수, 야간·휴일 당직 엔지니어 휴대전화 연결(순번제)", "channels": ["전화", "이메일", "웹 접수"]},
+    "monitoring_tools": [
+      {"type": "통합 모니터링 도구(자체 구축, 오픈소스 기반)", "use": "서버·스토리지 자원 사용률 수집, 임계치 알림"},
+      {"type": "장애·작업 이력 관리 시스템(자체 개발)", "use": "장애 접수번호 발번, 처리시간 기록, 월간 SLA 집계"}
+    ],
+    "remote_support_policy": "발주기관 승인 시에만 원격 접속, 접속 기록 보관",
+    "dispatch_base": "서울 소재 본사(상세주소 원본 전용)"
+  },
+
+  "spare_parts": {
+    "policy": "주요 부품은 제조사·총판 재고를 계약으로 확보하고 일부는 자사 보유",
+    "owned_inventory": [
+      {"item": "x86 서버용 디스크(SAS 1.2TB급)", "qty": 12},
+      {"item": "x86 서버용 전원공급장치", "qty": 6},
+      {"item": "FC SFP 모듈", "qty": 10}
+    ],
+    "standby_equipment": "[확인 필요: 대체 운영용 예비 서버·스위치 보유 여부와 사양]",
+    "supplier_agreements": [
+      {"partner_type": "국내 서버 제조사 공인 총판(가상)", "scope": "HP·Dell 부품 4시간 내 공급", "evidence": "부품공급 협약서(가상)"}
+    ]
+  },
+
+  "partners": [
+    {"partner_type": "DBMS 제조사 기술지원(Oracle)", "status": "기술지원확약서 발급 가능(제조사 확인 필요)"},
+    {"partner_type": "국산 DBMS·미들웨어 제조사 기술지원", "status": "[확인 필요: 확약서 발급 가능 여부]"},
+    {"partner_type": "전산실 클리닝 전문업체(가상)", "status": "연간 작업 협약 보유"}
+  ],
+
+  "subcontracting_plan": {
+    "planned": false,
+    "note": "전산실 클리닝 작업만 외부 전문업체 활용 예정 — 하도급 해당 여부 [확인 필요]"
+  },
+
+  "security": {
+    "staff_security_training": "연 2회 자체 보안교육",
+    "security_pledge": "전 직원 입사 시 보안서약",
+    "data_handling": "고객 자료는 암호화 USB에만 저장, 사업 종료 시 폐기 확인서 작성"
+  },
+
+  "insurance": {"liability_insurance": "[확인 필요: 영업배상책임보험 가입 여부·보상한도]"},
+
+  "differentiators_claimed_by_customer": [
+    "지자체 통합유지관리 연속 수행 경험(P1, P2)",
+    "장애 이력 관리 시스템으로 월간 SLA 자동 집계"
+  ],
+
+  "_gaps": [
+    "Dell 서버 담당자의 제조사 기술자격 없음 → RFP 인력 요건 대비 [확인 필요] 처리 기대",
+    "통합메시지 담당자 경력 2년(요건 1년 이상은 충족) — 정상 사용 기대",
+    "대체 운영용 예비장비 미기재 → 장애복구·예비장비 절에서 [확인 필요] 기대",
+    "국산 DBMS·미들웨어 기술지원확약 미확정 → 제출물 체크리스트에서 blocking 기대",
+    "영업배상책임보험 미기재 → 책임·배상 절에서 [확인 필요] 기대",
+    "신용평가기관명 미기재"
+  ]
+}

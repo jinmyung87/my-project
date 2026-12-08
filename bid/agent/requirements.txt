@@ -1,0 +1,5 @@
+# 선택 사항: PDF·HWP 추출 품질을 높이는 Python 패키지 (없어도 Node 추출기로 동작)
+# 정확한 버전으로 고정. 해시 고정(--require-hashes)은 PC 에서 아래 명령으로 만든 값을 붙인다 [verify]:
+#   venv\Scripts\python -m pip download pypdf==5.4.0 olefile==0.47 -d wheels  &&  venv\Scripts\python -m pip hash wheels\*
+pypdf==5.4.0
+olefile==0.47

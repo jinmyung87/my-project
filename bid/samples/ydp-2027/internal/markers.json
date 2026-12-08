@@ -1,0 +1,3866 @@
+[
+ {
+  "file": "chapters/01.md",
+  "line": 18,
+  "quote": "[확인 필요: 최종 PDF 조판 후 표 §-1·표 §-3 쪽번호 일괄 갱신]",
+  "class": "c",
+  "resolution_hint": "조판 후 기입. 증빙 번호는 profile projects[].evidence_ref(증빙 3-1~3-3)로 먼저 채우고 쪽번호는 최종 PDF에서 갱신"
+ },
+ {
+  "file": "chapters/01.md",
+  "line": 131,
+  "quote": "[확인 필요: † 8건 해소 결과 — 미해소 시 제출 차단]",
+  "class": "c",
+  "resolution_hint": "a·b 항목 해소 결과를 반영해 별지서식 20 † 표기를 ○로 일괄 정리(MHR-001은 profile R04 Dell 자격·R11·R12 지정으로 ○)"
+ },
+ {
+  "file": "chapters/01.md",
+  "line": 180,
+  "quote": "[확인 필요: 발주기관 원어 확인]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의(약어 RP 원어)"
+ },
+ {
+  "file": "chapters/01.md",
+  "line": 194,
+  "quote": "[확인 필요: Ⅳ-4 원고에서 ASE·ATP·BPMA 사용 여부]",
+  "class": "c",
+  "resolution_hint": "Ⅳ-4 원고 확정 후 약어표 정리(편집 작업). profile staff R02 자격명 'HPE ASE' 확정으로 ASE·ATP 약어 추가"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 25,
+  "quote": "[확인 필요: 기준 부문과 연수 — 공공기관 유지관리 진출(2015. 7.) 기준이면 11년]",
+  "class": "a",
+  "resolution_hint": "profile company.sector_tenure: 정보시스템 유지관리 부문, 2015-07 진출, 공고일 기준 11년"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 41,
+  "quote": "[확인 필요: 분야가 '컴퓨터관련서비스사업'인지]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.sw_business_registration.category=컴퓨터관련서비스사업"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 43,
+  "quote": "[확인 필요: 세부품명번호 8111189901 일치]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.direct_production_certificate.item_code=8111189901"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 57,
+  "quote": "[확인 필요: 투입인력 10명의 소속 조직]",
+  "class": "a",
+  "resolution_hint": "profile staff[].org_unit (R02~R06 인프라기술팀, 그 외 공공사업본부)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 66,
+  "quote": "[확인 필요: 조직별 업무 정의]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 67,
+  "quote": "[확인 필요: 조직별 업무 정의]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 68,
+  "quote": "[확인 필요: 연구 분야]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 69,
+  "quote": "[확인 필요: 조직별 업무 정의]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 78,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 79,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 80,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 81,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 82,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 83,
+  "quote": "[확인 필요: 직무명과 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 94,
+  "quote": "[확인 필요: 연도별 자본금]",
+  "class": "a",
+  "resolution_hint": "profile financials.years[].capital (3개년 800백만원)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 94,
+  "quote": "[확인 필요: 연도별 자본금]",
+  "class": "a",
+  "resolution_hint": "profile financials.years[].capital (3개년 800백만원)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 96,
+  "quote": "| 통합유지관리 부문 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 96,
+  "quote": "| 통합유지관리 부문 | [확인 필요] | [확인 필요] | 6,913,0",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 96,
+  "quote": "관리 부문 | [확인 필요] | [확인 필요] | 6,913,000 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 96,
+  "quote": "인 필요] | [확인 필요] | 6,913,000 | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 97,
+  "quote": "| 인프라 구축 부문 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 97,
+  "quote": "| 인프라 구축 부문 | [확인 필요] | [확인 필요] | 2,565,0",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 97,
+  "quote": "구축 부문 | [확인 필요] | [확인 필요] | 2,565,000 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 97,
+  "quote": "인 필요] | [확인 필요] | 2,565,000 | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 98,
+  "quote": "| 응용 S/W 유지관리 부문 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 98,
+  "quote": "| 응용 S/W 유지관리 부문 | [확인 필요] | [확인 필요] | 1,672,0",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 98,
+  "quote": "관리 부문 | [확인 필요] | [확인 필요] | 1,672,000 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 98,
+  "quote": "인 필요] | [확인 필요] | 1,672,000 | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024 부문 매출, 합계·평균 산출)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 105,
+  "quote": "[확인 필요: 결산 재무제표의 자기자본·총자산으로 재계산]",
+  "class": "a",
+  "resolution_hint": "profile financials.years[].equity·total_assets"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 106,
+  "quote": "[확인 필요: 2023·2024년 부문별 매출]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024·2025)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 113,
+  "quote": "[확인 필요: 회사채·기업어음·기업신용 중 해당 종류]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 114,
+  "quote": "[확인 필요: 평가기관명]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 115,
+  "quote": "[확인 필요: 평가일]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 145,
+  "quote": "[확인 필요: 대표 구축 사례]",
+  "class": "a",
+  "resolution_hint": "profile infra_build_projects"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 151,
+  "quote": "[확인 필요: R11·R12 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 179,
+  "quote": "[확인 필요: 부가세 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 179,
+  "quote": "[확인 필요: 공동수급 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].joint_venture=false(단독 수행, 지분 100%)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 179,
+  "quote": "[확인 필요: 첨부 쪽번호]",
+  "class": "c",
+  "resolution_hint": "조판 후 기입. 증빙 번호는 profile projects[].evidence_ref(증빙 3-1~3-3)로 먼저 채우고 쪽번호는 최종 PDF에서 갱신"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 179,
+  "quote": "[확인 필요: DB 유지관리 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].includes"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 180,
+  "quote": "[확인 필요: 부가세 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 180,
+  "quote": "[확인 필요: 공동수급 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].joint_venture=false(단독 수행, 지분 100%)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 180,
+  "quote": "[확인 필요: 첨부 쪽번호]",
+  "class": "c",
+  "resolution_hint": "조판 후 기입. 증빙 번호는 profile projects[].evidence_ref(증빙 3-1~3-3)로 먼저 채우고 쪽번호는 최종 PDF에서 갱신"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 181,
+  "quote": "[확인 필요: 부가세 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 181,
+  "quote": "[확인 필요: 공동수급 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].joint_venture=false(단독 수행, 지분 100%)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 181,
+  "quote": "[확인 필요: 첨부 쪽번호]",
+  "class": "c",
+  "resolution_hint": "조판 후 기입. 증빙 번호는 profile projects[].evidence_ref(증빙 3-1~3-3)로 먼저 채우고 쪽번호는 최종 PDF에서 갱신"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 181,
+  "quote": "[확인 필요: DB·상용SW 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].includes"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 188,
+  "quote": "[확인 필요: 건별 사업목적과 단계별 수행 내용]",
+  "class": "a",
+  "resolution_hint": "profile projects[].purpose·phases"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 235,
+  "quote": "[확인 필요: 공고문 추정가격]",
+  "class": "b",
+  "resolution_hint": "나라장터 공고문 원문 추정가격 확인"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 238,
+  "quote": "[확인 필요: P1 금액에 장비·S/W 도입비 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[P1].hw_sw_purchase_krw=0"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 250,
+  "quote": "| IT PM | OOO | 19 | 9 | 정보관리기술사, PMP | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 251,
+  "quote": "02 | 서버(HP)·가상화 | IT시스템운용자 | OOO | 11 | [확인 필요] | HPE 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 251,
+  "quote": "OO | 11 | [확인 필요] | HPE 서버 제조사 기술자격(등급명 [확인 필요]), VCP-DCV",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 251,
+  "quote": "HPE 서버 제조사 기술자격(등급명 [확인 필요]), VCP-DCV | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 252,
+  "quote": "| R03 | 서버(IBM) | IT시스템운용자 | OOO | 13 | [확인 필요] | IBM 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 252,
+  "quote": "OO | 13 | [확인 필요] | IBM 서버 제조사 기술자격(등급명 [확인 필요]) | [확인 필요",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 252,
+  "quote": "확인 필요] | IBM 서버 제조사 기술자격(등급명 [확인 필요]) | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 253,
+  "quote": "4 | 서버(Dell)·가상화 | IT시스템운용자 | OOO | 6 | [확인 필요] | 없음 | [확",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 253,
+  "quote": "화 | IT시스템운용자 | OOO | 6 | [확인 필요] | 없음 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 254,
+  "quote": "| R05 | 스토리지·백업 | IT시스템운용자 | OOO | 10 | [확인 필요] | 정보처리기사",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 254,
+  "quote": "T시스템운용자 | OOO | 10 | [확인 필요] | 정보처리기사 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 255,
+  "quote": "| R06 | 네트워크 | NW엔지니어 | OOO | 7 | [확인 필요] | CCNP, 네",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 255,
+  "quote": "OOO | 7 | [확인 필요] | CCNP, 네트워크관리사 2급 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 256,
+  "quote": "7 | DB(Oracle) | 데이터베이스운용자 | OOO | 12 | [확인 필요] | OCP, SQ",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 256,
+  "quote": "스운용자 | OOO | 12 | [확인 필요] | OCP, SQLP | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 257,
+  "quote": "08 | 응용 S/W(행정포털) | 응용SW개발자 | OOO | 8 | [확인 필요] | 정보처리기사",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 257,
+  "quote": "응용SW개발자 | OOO | 8 | [확인 필요] | 정보처리기사 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 258,
+  "quote": "9 | 응용 S/W(통합메시지) | 응용SW개발자 | OOO | 3 | [확인 필요] | 없음 | [확",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 258,
+  "quote": "지) | 응용SW개발자 | OOO | 3 | [확인 필요] | 없음 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 259,
+  "quote": "| R10 | 보안·품질 | 정보보호관리자 | OOO | 10 | [확인 필요] | 정보보안기사",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 259,
+  "quote": "정보보호관리자 | OOO | 10 | [확인 필요] | 정보보안기사 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[].years_in_company·participation(참여율)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 260,
+  "quote": "| R11·R12 | 상용 보안 S/W·미들웨어 | [확인 필요] | OOO | [",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 260,
+  "quote": "·R12 | 상용 보안 S/W·미들웨어 | [확인 필요] | OOO | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 260,
+  "quote": "보안 S/W·미들웨어 | [확인 필요] | OOO | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 260,
+  "quote": "어 | [확인 필요] | OOO | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 260,
+  "quote": "] | OOO | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 264,
+  "quote": "[확인 필요: 별지서식 6 직무 구분]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 265,
+  "quote": "[확인 필요: 역할별 투입기간]",
+  "class": "a",
+  "resolution_hint": "profile staff[].participation (참여기간·투입률·월 방문일수·M/M)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 266,
+  "quote": "[확인 필요: R02~R10 입사일]",
+  "class": "a",
+  "resolution_hint": "profile staff[].joined"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 272,
+  "quote": "[확인 필요: 등급명이 Expert급 등 전문기술자격인지]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 276,
+  "quote": "[확인 필요: 등급명이 ASE·ATP 등 전문기술자격인지]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 279,
+  "quote": "[확인 필요: 정보보안기사의 '등 전문자격' 인정 여부]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의. 단, profile R10 CISA·R11 CISSP 보유로 점수 확보되어 질의 불요(본문에서 R11 CISSP로 대체하면 마커 삭제)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 290,
+  "quote": "[확인 필요: 부가세 제외 금액]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 292,
+  "quote": "[확인 필요: 부가세 제외 금액]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 302,
+  "quote": "[확인 필요: 등급 종류에 맞는 칸]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 308,
+  "quote": "[확인 필요: 사내 Dell EMC·LPIC-1·CISSP·CISA·CISM 보유자]",
+  "class": "a",
+  "resolution_hint": "profile staff: R05 Dell EMC 스토리지 자격, R12 LPIC-1, R11 CISSP, R10 CISA (8개 분야 전부 충족)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 319,
+  "quote": "[확인 필요: 기준 부문과 연수 — 공공기관 유지관리 진출(2015. 7.) 기준이면 11년]",
+  "class": "a",
+  "resolution_hint": "profile company.sector_tenure: 정보시스템 유지관리 부문, 2015-07 진출, 공고일 기준 11년"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 320,
+  "quote": "[확인 필요: 분야가 '컴퓨터관련서비스사업'인지]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.sw_business_registration.category=컴퓨터관련서비스사업"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 321,
+  "quote": "[확인 필요: 세부품명번호 8111189901 일치]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.direct_production_certificate.item_code=8111189901"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 322,
+  "quote": "[확인 필요: 투입인력 10명의 소속 조직]",
+  "class": "a",
+  "resolution_hint": "profile staff[].org_unit (R02~R06 인프라기술팀, 그 외 공공사업본부)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 323,
+  "quote": "[확인 필요: 조직별 업무 정의]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 323,
+  "quote": "[확인 필요: 연구 분야]",
+  "class": "a",
+  "resolution_hint": "profile company.org_units[].duties"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 324,
+  "quote": "[확인 필요: 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 324,
+  "quote": "[확인 필요: 직무명과 구간별 인원]",
+  "class": "a",
+  "resolution_hint": "profile company.itsqf_headcount (합계 46명)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 325,
+  "quote": "[확인 필요: 연도별 자본금]",
+  "class": "a",
+  "resolution_hint": "profile financials.years[].capital (3개년 800백만원)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 326,
+  "quote": "[확인 필요: 2023·2024년 부문별 매출]",
+  "class": "a",
+  "resolution_hint": "profile financials.revenue_by_area (2023·2024·2025)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 327,
+  "quote": "[확인 필요: 결산 재무제표의 자기자본·총자산으로 재계산]",
+  "class": "a",
+  "resolution_hint": "profile financials.years[].equity·total_assets"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 328,
+  "quote": "[확인 필요: 회사채·기업어음·기업신용 중 해당 종류]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 328,
+  "quote": "[확인 필요: 평가기관명]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 328,
+  "quote": "[확인 필요: 평가일]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 329,
+  "quote": "[확인 필요: 대표 구축 사례]",
+  "class": "a",
+  "resolution_hint": "profile infra_build_projects"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 330,
+  "quote": "[확인 필요: R11·R12 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 331,
+  "quote": "[확인 필요: 부가세 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 332,
+  "quote": "[확인 필요: 공동수급 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].joint_venture=false(단독 수행, 지분 100%)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 333,
+  "quote": "[확인 필요: 첨부 쪽번호]",
+  "class": "c",
+  "resolution_hint": "조판 후 기입. 증빙 번호는 profile projects[].evidence_ref(증빙 3-1~3-3)로 먼저 채우고 쪽번호는 최종 PDF에서 갱신"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 334,
+  "quote": "[확인 필요: DB 유지관리 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].includes"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 335,
+  "quote": "[확인 필요: DB·상용SW 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[].includes"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 336,
+  "quote": "[확인 필요: 건별 사업목적과 단계별 수행 내용]",
+  "class": "a",
+  "resolution_hint": "profile projects[].purpose·phases"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 337,
+  "quote": "[확인 필요: 공고문 추정가격]",
+  "class": "b",
+  "resolution_hint": "나라장터 공고문 원문 추정가격 확인"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 338,
+  "quote": "[확인 필요: P1 금액에 장비·S/W 도입비 포함 여부]",
+  "class": "a",
+  "resolution_hint": "profile projects[P1].hw_sw_purchase_krw=0"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 339,
+  "quote": "[확인 필요: 등급명이 Expert급 등 전문기술자격인지]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 339,
+  "quote": "[확인 필요: 등급명이 ASE·ATP 등 전문기술자격인지]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 340,
+  "quote": "[확인 필요: 정보보안기사의 '등 전문자격' 인정 여부]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의. 단, profile R10 CISA·R11 CISSP 보유로 점수 확보되어 질의 불요(본문에서 R11 CISSP로 대체하면 마커 삭제)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 341,
+  "quote": "[확인 필요: 사내 Dell EMC·LPIC-1·CISSP·CISA·CISM 보유자]",
+  "class": "a",
+  "resolution_hint": "profile staff: R05 Dell EMC 스토리지 자격, R12 LPIC-1, R11 CISSP, R10 CISA (8개 분야 전부 충족)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 342,
+  "quote": "[확인 필요: 별지서식 6 직무 구분]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 343,
+  "quote": "[확인 필요: 역할별 투입기간]",
+  "class": "a",
+  "resolution_hint": "profile staff[].participation (참여기간·투입률·월 방문일수·M/M)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 344,
+  "quote": "[확인 필요: R02~R10 입사일]",
+  "class": "a",
+  "resolution_hint": "profile staff[].joined"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 345,
+  "quote": "[확인 필요: 부가세 제외 금액]",
+  "class": "a",
+  "resolution_hint": "profile projects[].amount_krw는 부가세 제외 금액(amount_incl_vat_krw 별도)"
+ },
+ {
+  "file": "chapters/02.md",
+  "line": 345,
+  "quote": "[확인 필요: 등급 종류에 맞는 칸]",
+  "class": "a",
+  "resolution_hint": "profile eligibility.credit_rating (기업신용평가등급, 가상 평가기관, 2026-06-30 평가)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 56,
+  "quote": "[확인 필요: 현장 열람 결과 — 장비 제조사·모델·OS 버전 목록]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 120,
+  "quote": "[확인 필요: R11·R12 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 144,
+  "quote": "[확인 필요: 발주기관 확정 — 시스템별 중요도]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 192,
+  "quote": "[확인 필요: 고객 가격 검토 — 제조사 계약 비용 포함 여부와 금액(원)]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 193,
+  "quote": "[확인 필요: 고객 가격 검토 — 추가 대상 단가 산정 기준]",
+  "class": "a",
+  "resolution_hint": "profile pricing_terms"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 194,
+  "quote": "[확인 필요: 고객 가격 검토 — 추가비용 유무]",
+  "class": "a",
+  "resolution_hint": "profile pricing_terms"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 204,
+  "quote": "더하는지와 그 근거를 함께 제시합니다. 근거 자료가 아직 없는 부분은 [확인 필요]로 표시했습니다.",
+  "class": "c",
+  "resolution_hint": "안내 문구. 근거 자료 해소 후 문장 삭제"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 222,
+  "quote": "[확인 필요: 집계 근거 자료 — 월별 집계표 XLSX]",
+  "class": "a",
+  "resolution_hint": "profile projects[P1].outcomes[0].evidence (월별 집계표 보유)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 224,
+  "quote": "[확인 필요: 대체 운영용 예비장비 유형·사양·수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 224,
+  "quote": "[확인 필요: 협약서 또는 견적 회신]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 234,
+  "quote": "[확인 필요: SLA 월간 보고서 샘플(비식별) PDF 2~3쪽]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.sla_report_sample (비식별 샘플 보유)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 243,
+  "quote": "[확인 필요: 자격증 정확한 명칭·등급, 사본]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 244,
+  "quote": "[확인 필요: Dell 제조사 자격 취득 계획(자격명·취득 예정일) 또는 자격 보유 대체인력 이력]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 245,
+  "quote": "[확인 필요: 역할별 인력 지정 — 등급·자격·경력]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 265,
+  "quote": "[확인 필요: 고객 승인 시 3시간 이내 — 당사 제안 목표]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 267,
+  "quote": "[확인 필요: 시스템 중요도별 목표 발주기관 협의]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 269,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-6 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 291,
+  "quote": "\", \"제조사 유지관리 계약(Oracle·WEB/WAS·Tibero): [확인 필요](C-13)\", \"",
+  "class": "b",
+  "resolution_hint": "C-13 발주기관 회신 대기(제조사 유지관리 계약 비용 부담 주체)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 297,
+  "quote": "[확인 필요: 현장 열람 결과 — 장비 제조사·모델·OS 버전 목록]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 298,
+  "quote": "[확인 필요: 발주기관 확정 — 시스템별 중요도]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 299,
+  "quote": "[확인 필요: 고객 가격 검토 — 제조사 계약 비용 포함 여부와 금액(원)]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 300,
+  "quote": "[확인 필요: 고객 가격 검토 — 추가 대상 단가 산정 기준]",
+  "class": "a",
+  "resolution_hint": "profile pricing_terms"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 301,
+  "quote": "[확인 필요: 고객 가격 검토 — 추가비용 유무]",
+  "class": "a",
+  "resolution_hint": "profile pricing_terms"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 302,
+  "quote": "[확인 필요: 집계 근거 자료 — 월별 집계표 XLSX]",
+  "class": "a",
+  "resolution_hint": "profile projects[P1].outcomes[0].evidence (월별 집계표 보유)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 303,
+  "quote": "[확인 필요: 대체 운영용 예비장비 유형·사양·수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 304,
+  "quote": "[확인 필요: 협약서 또는 견적 회신]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 305,
+  "quote": "[확인 필요: SLA 월간 보고서 샘플(비식별) PDF 2~3쪽]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.sla_report_sample (비식별 샘플 보유)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 306,
+  "quote": "[확인 필요: 자격증 정확한 명칭·등급, 사본]",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 307,
+  "quote": "[확인 필요: Dell 제조사 자격 취득 계획(자격명·취득 예정일) 또는 자격 보유 대체인력 이력]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 308,
+  "quote": "[확인 필요: 역할별 인력 지정 — 등급·자격·경력]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 309,
+  "quote": "[확인 필요: 고객 승인 시 3시간 이내 — 당사 제안 목표]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 310,
+  "quote": "[확인 필요: 시스템 중요도별 목표 발주기관 협의]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/03.md",
+  "line": 311,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-6 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 15,
+  "quote": "[확인 필요: R11·R12 인력의 등급·제조사 자격·경력 — 미지정 시 제출 차단]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 22,
+  "quote": "[확인 필요: IBM 부품 수급처]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 23,
+  "quote": "[확인 필요: 제조사·부품 수급]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 24,
+  "quote": "위치 | 12, 13, 14 | R06 네트워크 엔지니어 | R05 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 25,
+  "quote": "6, 17, 18, 19 | R05 | R02 서버 엔지니어(HP) | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 27,
+  "quote": "32, 35 | R04 서버 엔지니어(Dell)·가상화 | R02 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 28,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 28,
+  "quote": "[확인 필요: 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 28,
+  "quote": "[확인 필요: 제품별 제조사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 29,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 29,
+  "quote": "[확인 필요: 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 31,
+  "quote": "[확인 필요: 솔루션 공급사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 74,
+  "quote": "[확인 필요: 야간·휴일 당직 인원 수와 순번 규칙]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 86,
+  "quote": "[확인 필요: R11·R12 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 86,
+  "quote": "[확인 필요: 클리닝 하도급 해당 여부]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 92,
+  "quote": "| 타 서버 엔지니어 | HP·Dell 부품: 공인 총판 / IBM: [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 93,
+  "quote": "[확인 필요: 제조사 기술지원]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 94,
+  "quote": "| 네트워크·SAN | 12~14 | 제안사 | R06 | R05 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 95,
+  "quote": "백업장비·백업 S/W | 15~19 | 제안사 | R05 | R02 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 97,
+  "quote": "| 가상화 | 30~32, 35 | 제안사 | R04 | R02 | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 98,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 98,
+  "quote": "[확인 필요: 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 98,
+  "quote": "[확인 필요: 제품별]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 99,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 99,
+  "quote": "[확인 필요: 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 99,
+  "quote": "| [확인 필요: 부 담당] | Tibero·JEUS/WebTob 확약 [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile partners[1]"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 101,
+  "quote": "[확인 필요: 공급사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 104,
+  "quote": "[확인 필요: 하도급 해당 여부 판단]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 110,
+  "quote": "- 강조: [확인 필요] 셀은 빗금 음영",
+  "class": "c",
+  "resolution_hint": "도식 제작 지시. 대상 셀이 해소되면 지시문 삭제"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 116,
+  "quote": "[확인 필요: 현장 열람 — 연번 1~5 제조사·모델·OS 버전]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 116,
+  "quote": "[확인 필요: 자격 취득 계획 또는 자격 보유 대체인력]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 182,
+  "quote": "[확인 필요: 상용S/W 20종 목록 XLSX]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 202,
+  "quote": "[확인 필요: 고객 승인 — 유형별 처리기한]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 259,
+  "quote": "[확인 필요: 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 351,
+  "quote": "[확인 필요: 평일 주간·야간 이동시간(분)]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 479,
+  "quote": "| IBM 서버 | 교체 부품 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 479,
+  "quote": "| IBM 서버 | 교체 부품 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 479,
+  "quote": "| IBM 서버 | 교체 부품 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 479,
+  "quote": "[확인 필요: 수급 경로 협약서]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 480,
+  "quote": "| 스토리지 4종 | 디스크·컨트롤러 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 480,
+  "quote": "| 스토리지 4종 | 디스크·컨트롤러 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 480,
+  "quote": "토리지 4종 | 디스크·컨트롤러 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 480,
+  "quote": "[확인 필요: 제조사 확인]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 481,
+  "quote": "| 백업장비 4종 | 드라이브·매체·모듈 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 481,
+  "quote": "| 백업장비 4종 | 드라이브·매체·모듈 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 481,
+  "quote": "비 4종 | 드라이브·매체·모듈 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 481,
+  "quote": "[확인 필요: 제조사 확인]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 482,
+  "quote": "| 네트워크·SAN·L4 | 모듈·전원 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 482,
+  "quote": "| 네트워크·SAN·L4 | 모듈·전원 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 482,
+  "quote": "워크·SAN·L4 | 모듈·전원 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements·partners (분야별 제조사/부품 연계)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 482,
+  "quote": "[확인 필요: 제조사 확인]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 483,
+  "quote": "[확인 필요: 보유 수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 483,
+  "quote": "| 케이블(광 포함) | 패치 케이블 | [확인 필요: 보유 수량] | [확인 필요] | 출동 시 지참",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 484,
+  "quote": "| 대체 운영용 장비 | 예비 서버·스위치 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 484,
+  "quote": "| 대체 운영용 장비 | 예비 서버·스위치 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 484,
+  "quote": "영용 장비 | 예비 서버·스위치 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 484,
+  "quote": "[확인 필요: 보유 여부·사양]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 499,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 514,
+  "quote": "[확인 필요: 본사 보관 또는 발주기관 내 보관 협의]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.storage (본사 보관 + 발주기관 허용 시 전산실 보관함)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 519,
+  "quote": "- 관계: 확보된 경로는 실선, [확인 필요] 경로(IBM·스토",
+  "class": "c",
+  "resolution_hint": "도식 지시. profile spare_parts.supplier_agreements로 전 경로 실선 처리 후 지시문 삭제"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 528,
+  "quote": "[확인 필요: 장비 유형·사양·수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 534,
+  "quote": "여유 자원에 VM 재배치 또는 당사 예비 서버 투입 | 예비 서버 보유 [확인 필요] | 발주기관 |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 535,
+  "quote": "| 예비 포트·경로 우회 또는 예비 스위치 투입 | 예비 스위치 보유 [확인 필요] | 발주기관 |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 548,
+  "quote": "[확인 필요: 확약서 발급 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 550,
+  "quote": "[확인 필요: 제조사 연계 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 551,
+  "quote": "[확인 필요: 제품별 제조사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 602,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 603,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 604,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 606,
+  "quote": "[확인 필요: 제조사 절차]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 609,
+  "quote": "[확인 필요: 확인 방식·알림 설정]",
+  "class": "b",
+  "resolution_hint": "발주기관 보안 정책에 따라 착수 시 협의"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 631,
+  "quote": "[확인 필요: 고객 승인 시 3시간 이내]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 633,
+  "quote": "[확인 필요: 시스템 등급별 협의]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 635,
+  "quote": "[확인 필요: 표 Ⅲ-2-6 기한 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 696,
+  "quote": "[확인 필요: 인증 갱신 계획]",
+  "class": "a",
+  "resolution_hint": "profile certifications[].renewal_plan"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 813,
+  "quote": "[확인 필요: 인수 후 확보 — 현행 자원관리 양식]",
+  "class": "b",
+  "resolution_hint": "기존 사업자 인수 후 확보"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 925,
+  "quote": "기관 지정 PC(승인 후) | 오픈소스 라이선스 조건 준수, 라이선스명 [확인 필요] | [RFP CO",
+  "class": "a",
+  "resolution_hint": "profile support_operations.monitoring_tools[0].license"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 927,
+  "quote": "[확인 필요: 지정 PC 기본 설치 여부]",
+  "class": "b",
+  "resolution_hint": "발주기관 지정 PC·망 구분·보안성 검토는 착수 후 발주기관이 정함. 당사 측 기능(단독 설치)은 profile support_operations.history_system 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 928,
+  "quote": "| 장비 상태 진단 | 점검용 장비 | 제조사 제공 조건 준수, 목록 [확인 필요] | [RFP CO",
+  "class": "a",
+  "resolution_hint": "profile support_operations.vendor_diagnostic_tools"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-4 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-6 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 야간·휴일 당직 인원 수와 순번 규칙]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: IBM 부품 수급처]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 제조사·부품 수급]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 솔루션 공급사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 하도급 해당 여부 판단]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 현장 열람 — 연번 1~5 제조사·모델·OS 버전]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 자격 취득 계획 또는 자격 보유 대체인력]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 상용S/W 20종 목록 XLSX]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 고객 승인 — 유형별 처리기한]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 평일 주간·야간 이동시간(분)]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 수급 경로 협약서]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 보유 수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 보유 여부·사양]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 본사 보관 또는 발주기관 내 보관 협의]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.storage (본사 보관 + 발주기관 허용 시 전산실 보관함)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 확약서 발급 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 제조사 연계 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 제품별 제조사]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 열람 후 제품·제조사 확정. 연계 원칙은 profile partners[3](상용 보안 S/W 제조사·총판 기존 채널) 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 고객 승인 시 3시간 이내]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 시스템 등급별 협의]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 인증 갱신 계획]",
+  "class": "a",
+  "resolution_hint": "profile certifications[].renewal_plan"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 인수 후 확보 — 현행 자원관리 양식]",
+  "class": "b",
+  "resolution_hint": "기존 사업자 인수 후 확보"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "\"section\": \"Ⅲ-7\", \"placeholder\": \"라이선스명 [확인 필요]\", \"item\":",
+  "class": "a",
+  "resolution_hint": "profile support_operations.monitoring_tools[0].license"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 지정 PC 기본 설치 여부]",
+  "class": "b",
+  "resolution_hint": "발주기관 지정 PC·망 구분·보안성 검토는 착수 후 발주기관이 정함. 당사 측 기능(단독 설치)은 profile support_operations.history_system 참조"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": ", {\"section\": \"Ⅲ-7\", \"placeholder\": \"목록 [확인 필요]\", \"item\":",
+  "class": "a",
+  "resolution_hint": "profile support_operations.vendor_diagnostic_tools"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: R11·R12 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 클리닝 하도급 해당 여부]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/04.md",
+  "line": 945,
+  "quote": "[확인 필요: 확인 방식·알림 설정]",
+  "class": "b",
+  "resolution_hint": "발주기관 보안 정책에 따라 착수 시 협의"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 207,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 207,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 208,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 208,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 209,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 209,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 210,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 210,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 211,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 211,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 212,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 212,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 213,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 213,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 214,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 214,
+  "quote": "[확인 필요: 상주 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile staff R08 onsite"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 214,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 215,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 215,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 216,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 216,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 217,
+  "quote": "23, 25~27 — 지정 전까지 R10(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 217,
+  "quote": "— 지정 전까지 R10(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 217,
+  "quote": "10(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 217,
+  "quote": "조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 217,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 218,
+  "quote": "34, 36~38 — 지정 전까지 R08(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 218,
+  "quote": "— 지정 전까지 R08(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 218,
+  "quote": "08(임시) + 제조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 218,
+  "quote": "조사 기술지원 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile staff R11·R12 (grade·position·years·itsqf_job)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 218,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 220,
+  "quote": "[확인 필요: R11·R12 전담 인력 지정(등급·자격·경력)]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 220,
+  "quote": "[확인 필요: 현장 열람 후 서버 1~5번의 제조사(HP·IBM·Dell) 매핑]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 267,
+  "quote": ".support_operations.dispatch_base --> | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 267,
+  "quote": "[확인 필요: 주간 ○분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 267,
+  "quote": "h_base --> | [확인 필요] | [확인 필요: 주간 ○분] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 268,
+  "quote": "| 야간·휴일 | 당직자 거주지 또는 본사 | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 268,
+  "quote": "[확인 필요: 야간 ○분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 268,
+  "quote": "거주지 또는 본사 | [확인 필요] | [확인 필요: 야간 ○분] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 270,
+  "quote": "[확인 필요: 당직 순번표(역할 기준)와 출동 거점에서 구청까지 이동시간 실측값]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 300,
+  "quote": "| 사업책임자 | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 300,
+  "quote": "| 사업책임자 | 〇〇〇 | [확인 필요] | [확인 필요] | R01 PM(",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 300,
+  "quote": "술사, PMP | 19 | 사업 총괄, 월간 보고, 로그 확인 총괄 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 300,
+  "quote": "19 | 사업 총괄, 월간 보고, 로그 확인 총괄 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 300,
+  "quote": ", 월간 보고, 로그 확인 총괄 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "| 서버(HP) | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "| 서버(HP) | 〇〇〇 | [확인 필요] | [확인 필요] | R02(고급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "[확인 필요] | R02(고급) | HPE 서버 제조사 기술자격(등급명 [확인 필요]), VCP-DCV",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "필요]), VCP-DCV | 11 (8) | HP 서버·가상화 부 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "-DCV | 11 (8) | HP 서버·가상화 부 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 301,
+  "quote": "(8) | HP 서버·가상화 부 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": "| 서버(IBM) | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": "| 서버(IBM) | 〇〇〇 | [확인 필요] | [확인 필요] | R03(고급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": "[확인 필요] | R03(고급) | IBM 서버 제조사 기술자격(등급명 [확인 필요]) | 13 (10",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": "급명 [확인 필요]) | 13 (10) | IBM 서버·스토리지 부 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": ") | 13 (10) | IBM 서버·스토리지 부 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 302,
+  "quote": ") | IBM 서버·스토리지 부 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "| 서버(Dell)·가상화 | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "| 서버(Dell)·가상화 | 〇〇〇 | [확인 필요] | [확인 필요] | R04(중급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "[확인 필요: Dell 제조사 자격]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "사 자격] | 6 (4) | Dell 서버, 가상화 30~32·35 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "(4) | Dell 서버, 가상화 30~32·35 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 303,
+  "quote": "서버, 가상화 30~32·35 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 304,
+  "quote": "| 스토리지·백업 | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 304,
+  "quote": "| 스토리지·백업 | 〇〇〇 | [확인 필요] | [확인 필요] | R05(고급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 304,
+  "quote": ") | 정보처리기사 | 10 (7) | 스토리지·백업, 네트워크 부 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 304,
+  "quote": "| 10 (7) | 스토리지·백업, 네트워크 부 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 304,
+  "quote": "| 스토리지·백업, 네트워크 부 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 305,
+  "quote": "| 네트워크 | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 305,
+  "quote": "| 네트워크 | 〇〇〇 | [확인 필요] | [확인 필요] | R06(중급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 305,
+  "quote": "CNP, 네트워크관리사 2급 | 7 (5) | 네트워크·SAN·L4 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 305,
+  "quote": "리사 2급 | 7 (5) | 네트워크·SAN·L4 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 305,
+  "quote": "(5) | 네트워크·SAN·L4 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 306,
+  "quote": "| DBMS | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 306,
+  "quote": "| DBMS | 〇〇〇 | [확인 필요] | [확인 필요] | R07(고급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 306,
+  "quote": "12 (9) | Oracle 2종, 성능 진단, 행정포털 부(DB) | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 306,
+  "quote": "racle 2종, 성능 진단, 행정포털 부(DB) | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 306,
+  "quote": "성능 진단, 행정포털 부(DB) | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 307,
+  "quote": "| 응용(행정포털) | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 307,
+  "quote": "| 응용(행정포털) | 〇〇〇 | [확인 필요] | [확인 필요] | R08(중급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 307,
+  "quote": "리기사 | 8 (5) | 행정포털, 미들웨어 정(임시), UMS 부 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 307,
+  "quote": ") | 행정포털, 미들웨어 정(임시), UMS 부 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 307,
+  "quote": "미들웨어 정(임시), UMS 부 | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 308,
+  "quote": "| 응용(통합메시지) | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 308,
+  "quote": "| 응용(통합메시지) | 〇〇〇 | [확인 필요] | [확인 필요] | R09(초급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 308,
+  "quote": "R09(초급) | 없음(경력 요건 분야) | 3 (2) | UMS | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 308,
+  "quote": "없음(경력 요건 분야) | 3 (2) | UMS | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 308,
+  "quote": "분야) | 3 (2) | UMS | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 309,
+  "quote": "| 보안·품질 | 〇〇〇 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 309,
+  "quote": "| 보안·품질 | 〇〇〇 | [확인 필요] | [확인 필요] | R10(고급)",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 309,
+  "quote": "10 (6) | 보안관리 책임자, SLA, 보안 S/W 정(임시) | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 309,
+  "quote": "보안관리 책임자, SLA, 보안 S/W 정(임시) | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 309,
+  "quote": "SLA, 보안 S/W 정(임시) | [확인 필요] | [확인 필요] | [확인 필요] | 〇 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "| 상용 보안 S/W | [확인 필요: 인력 지정] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "상용 보안 S/W | [확인 필요: 인력 지정] | [확인 필요] | [확인 필요] | R11 | [",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "필요: 인력 지정] | [확인 필요] | [확인 필요] | R11 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "] | [확인 필요] | [확인 필요] | R11 | [확인 필요] | [확인 필요] | 20~23,",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "11 | [확인 필요] | [확인 필요] | 20~23, 25~27 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "요] | [확인 필요] | 20~23, 25~27 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": "요] | 20~23, 25~27 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 310,
+  "quote": ", 25~27 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "| 미들웨어·상용 솔루션 | [확인 필요: 인력 지정] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "들웨어·상용 솔루션 | [확인 필요: 인력 지정] | [확인 필요] | [확인 필요] | R12 | [",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "필요: 인력 지정] | [확인 필요] | [확인 필요] | R12 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "] | [확인 필요] | [확인 필요] | R12 | [확인 필요] | [확인 필요] | 24, 28·",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "] | [확인 필요] | 24, 28·29, 33·34, 36~38 | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "] | 24, 28·29, 33·34, 36~38 | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": "·29, 33·34, 36~38 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요]",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 311,
+  "quote": ", 36~38 | [확인 필요] | [확인 필요] | [확인 필요] | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] age·itsqf_job·participation·certifications"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 313,
+  "quote": "[확인 필요: 역할별 투입률(%)·월 방문일수·투입 기간]",
+  "class": "a",
+  "resolution_hint": "profile staff[].participation (참여기간·투입률·월 방문일수·M/M)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 313,
+  "quote": "[확인 필요: KOSA 경력증명서·건강보험 자격득실 확인서 PDF]",
+  "class": "a",
+  "resolution_hint": "profile staff_evidence (KOSA 경력증명서·건강보험 자격득실 확인서 준비 완료, 원본 전용)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 319,
+  "quote": "| R01 | 제안사 | PM | [확인 필요] | 정보관리기술사",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 319,
+  "quote": "[확인 필요: 취득년월]",
+  "class": "a",
+  "resolution_hint": "profile staff[].project_history·certifications[].acquired"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 319,
+  "quote": ": 취득년월]) | 사업 총괄 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 320,
+  "quote": "| R02 | 제안사 | 서버(HP) | [확인 필요] | HPE 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 320,
+  "quote": ") | [확인 필요] | HPE 서버 제조사 기술자격, VCP-DCV ([확인 필요]) | HP 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 320,
+  "quote": "[확인 필요]) | HP 서버 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 321,
+  "quote": "| R03 | 제안사 | 서버(IBM) | [확인 필요] | IBM 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 321,
+  "quote": "| 서버(IBM) | [확인 필요] | IBM 서버 제조사 기술자격 ([확인 필요]) | IBM 서버",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 321,
+  "quote": "확인 필요]) | IBM 서버 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 322,
+  "quote": "| R04 | 제안사 | 서버(Dell)·가상화 | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 322,
+  "quote": "[확인 필요: Dell 제조사 자격]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 322,
+  "quote": "격] | Dell 서버·가상화 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 323,
+  "quote": "| R05 | 제안사 | 스토리지·백업 | [확인 필요] | 정보처리기사",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 323,
+  "quote": "R05 | 제안사 | 스토리지·백업 | [확인 필요] | 정보처리기사 ([확인 필요]) | 스토리지·백",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 323,
+  "quote": "인 필요]) | 스토리지·백업 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 324,
+  "quote": "| R06 | 제안사 | 네트워크 | [확인 필요] | CCNP, 네",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 324,
+  "quote": "안사 | 네트워크 | [확인 필요] | CCNP, 네트워크관리사 2급 ([확인 필요]) | 네트워크 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 324,
+  "quote": "([확인 필요]) | 네트워크 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 325,
+  "quote": "| R07 | 제안사 | DB(Oracle) | [확인 필요] | OCP, SQ",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 325,
+  "quote": "제안사 | DB(Oracle) | [확인 필요] | OCP, SQLP ([확인 필요]) | DBMS |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 325,
+  "quote": "([확인 필요]) | DBMS | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 326,
+  "quote": "| R08 | 제안사 | 응용(행정포털) | [확인 필요] | 정보처리기사",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 326,
+  "quote": "08 | 제안사 | 응용(행정포털) | [확인 필요] | 정보처리기사 ([확인 필요]) | 행정포털 |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 326,
+  "quote": "([확인 필요]) | 행정포털 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 327,
+  "quote": "| R09 | 제안사 | 응용(통합메시지) | [확인 필요] | 없음 | UM",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 327,
+  "quote": "인 필요] | 없음 | UMS | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 328,
+  "quote": "| R10 | 제안사 | 보안·품질 관리자 | [확인 필요] | 정보보안기사",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 328,
+  "quote": "0 | 제안사 | 보안·품질 관리자 | [확인 필요] | 정보보안기사 ([확인 필요]) | 보안관리 책",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 328,
+  "quote": "필요]) | 보안관리 책임자 | 2027. 1.~2028. 12. | [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff[] itsqf_job·years_in_company·certifications[].acquired·participation"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 339,
+  "quote": "[확인 필요: 인력별 사업 참여기간(년.월~년.월)·수행업무·발주처]",
+  "class": "a",
+  "resolution_hint": "profile staff[].project_history·certifications[].acquired"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 350,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 351,
+  "quote": "조①] | R02 | HPE 자격, 유지관리 8년 | 충족(자격 등급명 [확인 필요]) |",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 352,
+  "quote": "①] | R03 | IBM 자격, 유지관리 10년 | 충족(자격 등급명 [확인 필요]) |",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.owned_inventory·supplier_agreements·standby_equipment"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 353,
+  "quote": "-06, 제9조①] | R04 | 자격 없음, 유지관리 4년 | 미충족 [확인 필요] |",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 359,
+  "quote": "[확인 필요: R04 Dell 서버 담당의 Dell 제조사 기술자격증 보유 인력으로 교체 배치 또는 계약 전 취득 일정]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 395,
+  "quote": "[확인 필요: 상용 보안 S/W·미들웨어 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 402,
+  "quote": "R04, R02 / 보안 S/W = R11(미지정, 임시 R10), 부 [확인 필요] / 미들웨어 =",
+  "class": "a",
+  "resolution_hint": "profile backup_pool"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 402,
+  "quote": "부 [확인 필요] / 미들웨어 = R12(미지정, 임시 R08), 부 [확인 필요] / 행정포털 =",
+  "class": "a",
+  "resolution_hint": "profile backup_pool"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 402,
+  "quote": "털 = R08, R07(DB·SQL 측; 화면·로직은 사내 대체인력 풀 [확인 필요]) / UMS =",
+  "class": "a",
+  "resolution_hint": "profile backup_pool"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 402,
+  "quote": "[확인 필요: 사내 대체 가능 인력]",
+  "class": "a",
+  "resolution_hint": "profile backup_pool"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 403,
+  "quote": "- 강조: [확인 필요] 셀은 빗금 음영",
+  "class": "c",
+  "resolution_hint": "도식 제작 지시. 대상 셀이 해소되면 지시문 삭제"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 407,
+  "quote": "[확인 필요: 분야별 사내 대체인력 풀(역할·등급·자격) — 특히 DBMS(OCP 보유 부 담당)와 Dell 서버]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 425,
+  "quote": "안관리 책임자 | R10 보안·품질 관리자(고급, 정보보안기사), 직위 [확인 필요], 성명은 원본에만",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 432,
+  "quote": "[확인 필요: ISO/IEC 27001 2027. 9. 30. 만료 후 갱신 계획 — 사업기간 2028. 12. 31.까지 유효 여부]",
+  "class": "a",
+  "resolution_hint": "profile certifications[].renewal_plan"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 444,
+  "quote": "[확인 필요: 발주기관 로그 열람 방식 회신(질의서 3장 ⑨)]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 444,
+  "quote": "[확인 필요: 고객 승인 — PM 매 영업일 현장 확인 시 비용 영향]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 488,
+  "quote": "[확인 필요: 당사 사무실 출입통제 현황]",
+  "class": "a",
+  "resolution_hint": "profile security.office_access_control"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 561,
+  "quote": "[확인 필요: 검증된 삭제 S/W 보유 여부 또는 디가우징·완전파쇄 수행 수단(외부업체 포함)]",
+  "class": "a",
+  "resolution_hint": "profile security.data_destruction"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 607,
+  "quote": "[확인 필요: 최종 산출물 보안 취약점 점검 수행 주체(내부 인력 또는 외부 전문가)와 도구]",
+  "class": "a",
+  "resolution_hint": "profile security.vulnerability_check"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 664,
+  "quote": "[확인 필요: 현장 열람 결과 기반 노후 장비·EOS 목록(XLSX)]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 720,
+  "quote": "| DBMS 제조사(오라클) | 기술지원, 확약서 | [확인 필요] | 발급 가능(제",
+  "class": "a",
+  "resolution_hint": "profile partners[].support_hours (통보 후 4시간)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 721,
+  "quote": "제조사(Tibero, JEUS/WebTob) | 기술지원, 확약서 | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile partners[].support_hours (통보 후 4시간)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 721,
+  "quote": "[확인 필요: 확약서 발급 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 723,
+  "quote": "| IBM 서버·스토리지·백업 부품 | 부품 수급 | [확인 필요] | [확인 필요:",
+  "class": "a",
+  "resolution_hint": "profile partners[].support_hours (통보 후 4시간)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 723,
+  "quote": "[확인 필요: 수급 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 725,
+  "quote": "[확인 필요: Tibero·JEUS/WebTob 기술지원확약서 발급 가능 여부와 발급 예정일 — 입찰 전 확인 필수]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 729,
+  "quote": "[확인 필요: 전산실 클리닝 외부업체 활용의 하도급 해당 여부와 별지서식 14 제출 결정]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 756,
+  "quote": "[확인 필요: 발주기관 질의 — 기존 사업자의 착수 인계 지원 기간·범위]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 773,
+  "quote": "[확인 필요: 고객 승인 — 2026. 12. 사전 인수 인력 투입 비용]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 835,
+  "quote": "[확인 필요: 직무명]",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 836,
+  "quote": "[확인 필요: 현장 열람 후 서버 1~5번의 제조사(HP·IBM·Dell) 매핑]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 837,
+  "quote": "[확인 필요: 당직 순번표(역할 기준)와 출동 거점에서 구청까지 이동 계획]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 838,
+  "quote": "[확인 필요: 상주 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile staff R08 onsite"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 839,
+  "quote": "[확인 필요: 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 840,
+  "quote": "[확인 필요: Dell 제조사 자격]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 841,
+  "quote": "\"placeholder\": \"HPE·IBM 서버 제조사 기술자격(등급명 [확인 필요])\", \"item\"",
+  "class": "a",
+  "resolution_hint": "profile staff R02(HPE ASE)·R03(IBM Expert 등급) certifications 상세"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 842,
+  "quote": "[확인 필요: 역할별 투입률(%)·투입 기간]",
+  "class": "a",
+  "resolution_hint": "profile staff[].participation (참여기간·투입률·월 방문일수·M/M)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 843,
+  "quote": "[확인 필요: KOSA 경력증명서·건강보험 자격득실 확인서 PDF]",
+  "class": "a",
+  "resolution_hint": "profile staff_evidence (KOSA 경력증명서·건강보험 자격득실 확인서 준비 완료, 원본 전용)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 844,
+  "quote": "[확인 필요: 분야별 사내 대체인력 풀(역할·등급·자격) — 특히 DBMS(OCP 보유 부 담당)와 Dell 서버]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 845,
+  "quote": "{\"section\": \"Ⅳ-5\", \"placeholder\": \"직위 [확인 필요]\", \"item\":",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 846,
+  "quote": "[확인 필요: ISO/IEC 27001 2027. 9. 30. 만료 후 갱신 계획 — 사업기간 2028. 12. 31.까지 유효 여부]",
+  "class": "a",
+  "resolution_hint": "profile certifications[].renewal_plan"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 847,
+  "quote": "[확인 필요: 당사 사무실 출입통제 현황]",
+  "class": "a",
+  "resolution_hint": "profile security.office_access_control"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 848,
+  "quote": "[확인 필요: 검증된 삭제 S/W 보유 여부 또는 디가우징·완전파쇄 수행 수단(외부업체 포함)]",
+  "class": "a",
+  "resolution_hint": "profile security.data_destruction"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 849,
+  "quote": "[확인 필요: 최종 산출물 보안 취약점 점검 수행 주체(내부 인력 또는 외부 전문가)와 도구]",
+  "class": "a",
+  "resolution_hint": "profile security.vulnerability_check"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 850,
+  "quote": "[확인 필요: 현장 열람 결과 기반 노후 장비·EOS 목록(XLSX)]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 851,
+  "quote": "[확인 필요: Tibero·JEUS/WebTob 기술지원확약서 발급 가능 여부와 발급 예정일 — 입찰 전 확인 필수]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 852,
+  "quote": "[확인 필요: 수급 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 853,
+  "quote": "[확인 필요: 전산실 클리닝 외부업체 활용의 하도급 해당 여부와 별지서식 14 제출 결정]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 854,
+  "quote": "[확인 필요: 고객 승인 — 2026. 12. 사전 인수 인력 투입 비용]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 855,
+  "quote": "[확인 필요: 직위]",
+  "class": "a",
+  "resolution_hint": "profile staff[].position"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 856,
+  "quote": "[확인 필요: 주간 ○분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 856,
+  "quote": "[확인 필요: 야간 ○분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 857,
+  "quote": "der\": \"연령(만)·ITSQF 직무·참여율·월 방문일수·2년 M/M [확인 필요]\", \"item\":",
+  "class": "a",
+  "resolution_hint": "profile staff[].itsqf_job"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 858,
+  "quote": "[확인 필요: 인력별 사업 참여기간(년.월~년.월)·수행업무·발주처]",
+  "class": "a",
+  "resolution_hint": "profile staff[].project_history·certifications[].acquired"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 859,
+  "quote": "[확인 필요: 상용 보안 S/W·미들웨어 부 담당]",
+  "class": "a",
+  "resolution_hint": "profile staff R11 부=R10, R12 부=R08 (staff[].backup_role)"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 860,
+  "quote": "[확인 필요: 발주기관 로그 열람 방식 회신(질의서 3장 ⑨)]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "chapters/05.md",
+  "line": 861,
+  "quote": "[확인 필요: 고객 승인 — PM 매 영업일 현장 확인 시 비용 영향]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 40,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속(강사 투입·교재 제작, 과정당 4시간·연 1회)]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 41,
+  "quote": "[확인 필요: R11 상용 보안 S/W 엔지니어 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 46,
+  "quote": "[확인 필요: 고객 승인 — 외부 정규교육 지원 여부·비용]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 71,
+  "quote": "[확인 필요: 고객 승인 — 비장애 현장지원 당일 투입]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 122,
+  "quote": "[확인 필요: 확약서 발급 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 124,
+  "quote": "[확인 필요: 부품·기술지원 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 124,
+  "quote": "[확인 필요: 협약 여부]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 133,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-6 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 151,
+  "quote": "[확인 필요: 협력사별 책임 범위 합의 조항(부품 총판·클리닝 업체)]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 153,
+  "quote": "[확인 필요: 클리닝 업체 활용의 하도급 해당 여부]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 189,
+  "quote": "[확인 필요: 영업배상책임보험 가입 여부·보상한도]",
+  "class": "a",
+  "resolution_hint": "profile insurance"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 231,
+  "quote": "[확인 필요: 현장 열람 후 기재 — DB보안 구성 방식(게이트웨이·에이전트)에 따른 ③·④ 순서]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 306,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속(강사 투입·교재 제작, 과정당 4시간·연 1회)]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 307,
+  "quote": "[확인 필요: R11 상용 보안 S/W 엔지니어 인력 지정]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 308,
+  "quote": "[확인 필요: 고객 승인 — 외부 정규교육 지원 여부·비용]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 309,
+  "quote": "[확인 필요: 고객 승인 — 비장애 현장지원 당일 투입]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 310,
+  "quote": "[확인 필요: 확약서 발급 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 311,
+  "quote": "[확인 필요: 부품·기술지원 경로]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 312,
+  "quote": "[확인 필요: 유형별 처리기한 승인 — 표 Ⅲ-2-6 초안]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 313,
+  "quote": "[확인 필요: 협력사별 책임 범위 합의 조항(부품 총판·클리닝 업체)]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 314,
+  "quote": "[확인 필요: 클리닝 업체 활용의 하도급 해당 여부]",
+  "class": "a",
+  "resolution_hint": "profile subcontracting_plan (클리닝 하도급 해당 판단, 별지서식 14 제출)"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 315,
+  "quote": "[확인 필요: 영업배상책임보험 가입 여부·보상한도]",
+  "class": "a",
+  "resolution_hint": "profile insurance"
+ },
+ {
+  "file": "chapters/06.md",
+  "line": 316,
+  "quote": "[확인 필요: 현장 열람 후 기재 — DB보안 구성 방식(게이트웨이·에이전트)에 따른 ③·④ 순서]",
+  "class": "b",
+  "resolution_hint": "붙임1 상세규격 방문 열람(보안서약 후) 결과로만 확정. 착수 전 열람 메모 기반 목록으로 대체"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 32,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 97,
+  "quote": "[확인 필요: 외부 연결 없는 단독 설치 가능 여부]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.history_system 기능"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 99,
+  "quote": "[확인 필요: 등급·조치내용·부품 교체내역 기록 기능 보유 여부 — 미보유 시 설치 전 기능 보완]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.history_system 기능"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 102,
+  "quote": "[확인 필요: CSV 내보내기 기능 보유 여부]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.history_system 기능"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 104,
+  "quote": "[확인 필요: 설치 대상 PC 사양·망 구분과 보안성 검토 소요기간]",
+  "class": "b",
+  "resolution_hint": "발주기관 지정 PC·망 구분·보안성 검토는 착수 후 발주기관이 정함. 당사 측 기능(단독 설치)은 profile support_operations.history_system 참조"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 154,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "chapters/07.md",
+  "line": 155,
+  "quote": "[확인 필요: 설치 대상 PC 사양·망 구분과 보안성 검토 소요기간]",
+  "class": "b",
+  "resolution_hint": "발주기관 지정 PC·망 구분·보안성 검토는 착수 후 발주기관이 정함. 당사 측 기능(단독 설치)은 profile support_operations.history_system 참조"
+ },
+ {
+  "file": "deck.md",
+  "line": 10,
+  "quote": "[확인 필요: …]",
+  "class": "c",
+  "resolution_hint": "덱 범례 설명문. 마커 정의 문구이므로 해소 대상 아님(최종본에서 범례 문장 삭제)"
+ },
+ {
+  "file": "deck.md",
+  "line": 112,
+  "quote": "함 여부는 발주기관 회신 전이므로 장표에 쓰지 않음(본문 표 Ⅱ-2-5 [확인 필요])",
+  "class": "b",
+  "resolution_hint": "C-13 회신 대기"
+ },
+ {
+  "file": "deck.md",
+  "line": 149,
+  "quote": "[확인 필요: 발주기관 확정]",
+  "class": "b",
+  "resolution_hint": "착수 후 발주기관과 시스템 중요도·가용률 목표 확정(제안서에는 초안·협의 대상으로 표기)"
+ },
+ {
+  "file": "deck.md",
+  "line": 168,
+  "quote": "S/W·미들웨어 15종의 직접 수행 여부는 R11·R12 지정 후 확정 [확인 필요]. 전산실 클리닝",
+  "class": "a",
+  "resolution_hint": "profile R11·R12 지정 + subcontracting_plan"
+ },
+ {
+  "file": "deck.md",
+  "line": 168,
+  "quote": "후 확정 [확인 필요]. 전산실 클리닝 업체 활용의 하도급 해당 여부 [확인 필요]. 두 건이 해소되",
+  "class": "a",
+  "resolution_hint": "profile R11·R12 지정 + subcontracting_plan"
+ },
+ {
+  "file": "deck.md",
+  "line": 188,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "deck.md",
+  "line": 228,
+  "quote": "시점은 (제안 목표) 각주 별도 표기. 출동 거점에서 구청까지 이동시간 [확인 필요]가 확보되면 발화에",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "deck.md",
+  "line": 267,
+  "quote": "[확인 필요: 협약서 또는 견적 회신]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "deck.md",
+  "line": 267,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "deck.md",
+  "line": 286,
+  "quote": "- 제작 주의: 대체 운영용 예비 서버·스위치 보유 여부 [확인 필요]. 보유가 확인되지",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "deck.md",
+  "line": 306,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "deck.md",
+  "line": 382,
+  "quote": "R04(Dell 서버) 제조사 자격 미충족, R11·R12 인력 미지정 [확인 필요]. 이 세 건이 해",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "deck.md",
+  "line": 457,
+  "quote": "[확인 필요: 고객 승인 — 강사 투입·교재 제작 비용]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "deck.md",
+  "line": 476,
+  "quote": "[확인 필요: 발급 가능 여부, 입찰 전 확인 필수]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "deck.md",
+  "line": 514,
+  "quote": "[확인 필요: 고객 승인 — 비용 수반 약속]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "deck.md",
+  "line": 589,
+  "quote": "- 제작 주의: R04·R11·R12 행은 [확인 필요] 해소 후 수록.",
+  "class": "c",
+  "resolution_hint": "덱 제작 지시. profile R04 Dell 자격·R11·R12 지정 반영 후 부록 장표 수록, 지시문 삭제"
+ },
+ {
+  "file": "qna.md",
+  "line": 6,
+  "quote": "lation)는 이번 입력에 없습니다. 그래서 \"약한 절\"은 본문에서 `[확인 필요]`가 많은 절(Ⅲ-",
+  "class": "c",
+  "resolution_hint": "QnA 메타 설명문. 본문 해소 후 문장 갱신·삭제"
+ },
+ {
+  "file": "qna.md",
+  "line": 7,
+  "quote": "약속(더 짧은 시간, 추가 인력, 금액)을 현장에서 말하지 않습니다. `[확인 필요]`가 남은 답변은",
+  "class": "c",
+  "resolution_hint": "QnA 메타 설명문. 본문 해소 후 문장 갱신·삭제"
+ },
+ {
+  "file": "qna.md",
+  "line": 19,
+  "quote": "[확인 필요: 고객 결정 — 답변 숙련도 기준]",
+  "class": "a",
+  "resolution_hint": "profile approvals.qna_hw_responder=R05"
+ },
+ {
+  "file": "qna.md",
+  "line": 35,
+  "quote": "[확인 필요: 분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "qna.md",
+  "line": 35,
+  "quote": "[확인 필요: 분]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.travel_time (2026-11 실측)"
+ },
+ {
+  "file": "qna.md",
+  "line": 35,
+  "quote": "통보 후 2시간 이내 현장 도착 기준을 적용합니다(당직 인원·출동 방식 [확인 필요]). 시간대별 접수",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "qna.md",
+  "line": 36,
+  "quote": "[확인 필요: 인원 수·순번 규칙]",
+  "class": "a",
+  "resolution_hint": "profile support_operations.on_call"
+ },
+ {
+  "file": "qna.md",
+  "line": 37,
+  "quote": "[확인 필요: 장비 유형·사양·수량]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.standby_equipment"
+ },
+ {
+  "file": "qna.md",
+  "line": 38,
+  "quote": "[확인 필요: 협약서 또는 견적 회신]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "qna.md",
+  "line": 40,
+  "quote": "[확인 필요: 질의 회신 — 사업비 포함 여부와 가격 반영 상태]",
+  "class": "b",
+  "resolution_hint": "발주기관 질의 회신 대기. 회신 전에는 질의 번호와 양쪽 시나리오 대응을 적고 마커 대신 '질의 중(C-xx)' 표기"
+ },
+ {
+  "file": "qna.md",
+  "line": 41,
+  "quote": "[확인 필요: 발급 가능 여부·발급 예정일]",
+  "class": "a",
+  "resolution_hint": "profile partners[1] Tibero·JEUS/WebTob 확약서 발급 가능(제조사 사전확인 회신)"
+ },
+ {
+  "file": "qna.md",
+  "line": 42,
+  "quote": "[확인 필요: Dell 제조사 자격 보유 인력 교체 배치 또는 계약 전 취득 일정]",
+  "class": "a",
+  "resolution_hint": "profile staff R04 Dell 서버 제조사 기술자격(2026-10 취득)"
+ },
+ {
+  "file": "qna.md",
+  "line": 43,
+  "quote": "[확인 필요: 역할·등급·자격·경력]",
+  "class": "a",
+  "resolution_hint": "profile staff R11(상용 보안 S/W)·R12(미들웨어·상용 솔루션) 지정"
+ },
+ {
+  "file": "qna.md",
+  "line": 44,
+  "quote": "[확인 필요: 고객 승인 — 비용 영향]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 49,
+  "quote": "[확인 필요: 월별 집계표]",
+  "class": "a",
+  "resolution_hint": "profile projects[P1].outcomes[0].evidence (월별 집계표 보유)"
+ },
+ {
+  "file": "qna.md",
+  "line": 49,
+  "quote": "[확인 필요: 고객 승인 — 승인 시 \"목표로 적용\", 미승인 시 \"측정·보고 지표로 운영\"]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 50,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 50,
+  "quote": "[확인 필요: 추가 제안 채택 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 54,
+  "quote": "[확인 필요: 갱신 심사 일정]",
+  "class": "a",
+  "resolution_hint": "profile certifications[].renewal_plan"
+ },
+ {
+  "file": "qna.md",
+  "line": 55,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 57,
+  "quote": "[확인 필요: 판단 결과와 별지서식 14 제출 여부]",
+  "class": "a",
+  "resolution_hint": "profile spare_parts.supplier_agreements (IBM·스토리지·백업·네트워크 4시간 공급 협약)"
+ },
+ {
+  "file": "qna.md",
+  "line": 58,
+  "quote": "[확인 필요: 협약서 조항]",
+  "class": "a",
+  "resolution_hint": "profile partners[].liability_clause"
+ },
+ {
+  "file": "qna.md",
+  "line": 59,
+  "quote": "[확인 필요: 고객 승인 — 추가 제안 4건]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 60,
+  "quote": "[확인 필요: 고객 승인]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 61,
+  "quote": "[확인 필요: 고객 승인 — 유형별 처리기한]",
+  "class": "a",
+  "resolution_hint": "profile approvals.commitments (고객 승인 완료 목록)"
+ },
+ {
+  "file": "qna.md",
+  "line": 82,
+  "quote": "3. #6·#7 대체장비·부품 경로: W-01 핵심 근거가 `[확인 필요]`입니다.",
+  "class": "c",
+  "resolution_hint": "QnA 메타 설명문. 본문 해소 후 문장 갱신·삭제"
+ },
+ {
+  "file": "qna.md",
+  "line": 115,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 116,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 117,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 118,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 119,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 120,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 121,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 122,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 123,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 124,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 125,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 126,
+  "quote": "[확인 필요: 고객 결정 — 양보 가능 범위]",
+  "class": "a",
+  "resolution_hint": "profile approvals.negotiation_positions"
+ },
+ {
+  "file": "qna.md",
+  "line": 156,
+  "quote": "결론 먼저 말함 | 근거 위치 말함 | 제안서보다 강한 약속 없음 | `[확인 필요]` 해소 |",
+  "class": "c",
+  "resolution_hint": "QnA 메타 설명문. 본문 해소 후 문장 갱신·삭제"
+ },
+ {
+  "file": "qna.md",
+  "line": 190,
+  "quote": "경로, 이동시간, 당직 인원, R11·R12, Dell 자격은 모두 `[확인 필요]`로 두었습니다.",
+  "class": "c",
+  "resolution_hint": "QnA 메타 설명문. 본문 해소 후 문장 갱신·삭제"
+ }
+]

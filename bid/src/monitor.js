@@ -134,12 +134,16 @@ export async function dailyReport(env, origin, now = new Date()) {
   const confirmMails = await one(env, "SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE '[입찰알리미] 이메일 확인 ·%' AND created_at >= ?", sinceIso);
   const paused = await one(env, "SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until > ?1 AND paused_until > ?1", nowIso);
   const syncAgeMin = lastSync.v ? Math.round((now - new Date(lastSync.v)) / 60e3) : null;
+  // [WS4] PC 에이전트 상태: jobs.checkAgentHealth 가 남긴 meta 'agent_health' 를 보여 주기만 한다
+  let agent = null;
+  try { const v = (await one(env, "SELECT v FROM meta WHERE k='agent_health'")).v; agent = v ? JSON.parse(v) : null; } catch {}
   const m = {
     day, bids_new: bidsNew.n || 0, bids_active: bidsActive.n || 0, sync_age_min: syncAgeMin,
     subs_new: subsNew.n || 0, subs_confirmed: subsConfirmed.n || 0, subs_active: subsActive.n || 0, subs_paying: subsPaying.n || 0, subs_expiring_3d: expiring.n || 0,
     paid_24h: paid.n || 0, revenue_24h: paid.won || 0, paid_30d: paid30.n || 0, revenue_30d: paid30.won || 0, refunded_30d: refunded.n || 0,
     mail_ok: mailOk.n || 0, mail_err: mailErr.n || 0, errors: errs.n || 0, top_errors: topErr, top_searches: topQ,
     subs_paused: paused.n || 0, unsub_reasons: unsubWhy, confirm_mails: confirmMails.n || 0,
+    agent: agent ? { state: agent.state, age_min: agent.age_min, queued: agent.queued, running: agent.running } : null,
   };
   // 퍼널·코호트·이탈 지표. 계산에 실패해도 기본 보고는 그대로 나간다
   let gm = null;
@@ -153,6 +157,7 @@ export async function dailyReport(env, origin, now = new Date()) {
   if (m.errors > 0) alerts.push(`오류 기록 ${m.errors}건`);
   if (m.confirm_mails >= 50) alerts.push(`확인 메일 ${m.confirm_mails}통 발송 (하루 한도 60통 근접)`);
   if (bizInfo(env).placeholder) alerts.push("사업자 정보(BIZ_INFO) 미입력: 결제가 막혀 있음");
+  if (agent && agent.state === "down" && agent.queued > 0) alerts.push(`PC 에이전트 ${agent.age_min}분째 연결 없음 (기다리는 작업 ${agent.queued}개)`);
   m.alerts = alerts;
   await env.DB.prepare("INSERT INTO daily (day,json,created_at) VALUES (?1,?2,?3) ON CONFLICT(day) DO UPDATE SET json=?2, created_at=?3")
     .bind(day, JSON.stringify(m), nowIso).run();
@@ -182,6 +187,7 @@ export async function dailyReport(env, origin, now = new Date()) {
       ${growthRows}
       ${row("새 공고 / 진행 중", `${w(m.bids_new)}건 / ${w(m.bids_active)}건`)}
       ${row("메일 발송 성공 / 실패", `${m.mail_ok} / ${m.mail_err}`)}
+      ${row("PC 에이전트", !agent ? "기록 없음" : `${esc({ ok: "정상", late: "늦음", down: "끊김", none: "연결된 적 없음" }[agent.state] || agent.state)}${agent.age_min != null ? ` · ${agent.age_min}분 전` : ""} · 대기 ${w(agent.queued || 0)} · 실행 ${w(agent.running || 0)}`)}
     </table>
     ${topQ.length ? `<h3 style="margin:18px 0 4px;font-size:15px;color:#16324f">많이 찾은 검색어</h3><p style="font-size:14px;margin:0">${topQ.map((x) => `${esc(x.q)} (${x.n}회${x.hits === 0 ? ", 결과 없음" : ""})`).join(" · ")}</p>` : ""}
     ${topErr.length ? `<h3 style="margin:18px 0 4px;font-size:15px;color:#c0392b">오류</h3><p style="font-size:13px;margin:0">${topErr.map((x) => `[${esc(x.area)}] ${esc(x.msg.slice(0, 160))} × ${x.n}`).join("<br>")}</p>` : ""}`,

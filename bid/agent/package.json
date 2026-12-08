@@ -1,0 +1,13 @@
+{
+  "name": "bid-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "입찰알리미 PC 에이전트 (Node 내장 모듈만 사용, 외부 패키지 없음)",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node agent.mjs",
+    "selftest": "node selftest.mjs",
+    "test": "node --test test"
+  }
+}

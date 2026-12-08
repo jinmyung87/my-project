@@ -1,7 +1,26 @@
+# 내 PC 테스트용 값 (모두 가짜). cp .dev.vars.example .dev.vars
+# *_MOCK 이 켜져 있으면 SITE_URL 이 내 PC 주소(127.0.0.1/localhost)여야 한다. 아니면 모든 요청이 500 이 된다 (src/http.js assertSafeEnv)
+SITE_URL=http://127.0.0.1:8788
 G2B_MOCK=1
 EMAIL_MOCK=1
 PAYAPP_MOCK=1
+KAKAO_MOCK=1
+GOOGLE_MOCK=1
+AI_MOCK=1
 G2B_SERVICE_KEY=dummy
 PAYAPP_USERID=testuser
 PAYAPP_LINKKEY=testkey
 PAYAPP_LINKVAL=testval
+AGENT_TOKEN=test-agent-token
+AGENT_SECRETS_TOKEN=test-secrets-token
+SESSION_SECRET=dev-session-secret
+APP_ENC_KEY=dGVzdC1rZXktMzItYnl0ZXMtZm9yLWRldi1vbmx5ISE=
+ADMIN_KAKAO_IDS=900001
+ADMIN_GOOGLE_SUBS=mock-google-900001
+KAKAO_REST_KEY=dummy
+KAKAO_CLIENT_SECRET=dummy
+GOOGLE_CLIENT_ID=dummy
+GOOGLE_CLIENT_SECRET=dummy
+
+# [WS4] 1 이면 내 PC(SITE_URL 이 127.0.0.1/localhost)에서만 응답에 x-rows-read(읽은 행 수) 헤더를 붙인다. e2e-features 의 읽기 예산 검사용
+# DEBUG_ROWS_READ=1

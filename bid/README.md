@@ -84,16 +84,21 @@
 ## 로컬 테스트
 ```bash
 cd bid && cp .dev.vars.example .dev.vars   # 가짜 공고·가짜 메일·가짜 결제
-npm run db:local
-npx wrangler dev --test-scheduled --port 8788
-npm test   # 수집→검색→신청→메일확인→아침발송→결제→위조차단→환불→정정공고→수신중단→체험 재사용 방지 (40개 항목, 브라우저 불필요)
+npm run db:local   # DB 세 개(schema.sql, schema-hist.sql, schema-hist-bidders.sql)
+npm run dev        # wrangler dev --test-scheduled --port 8788 --ip 127.0.0.1 --local-upstream 127.0.0.1:8788
+npm test           # test/e2e.mjs 다음에 test/e2e-*.mjs (브라우저 불필요)
+npm run test:unit  # node --test test/unit (node:sqlite 로 실제 스키마를 읽는 단위 테스트, 서버 불필요)
 ```
+- `.dev.vars` 에 `SITE_URL=http://127.0.0.1:8788` 이 꼭 있어야 합니다. `*_MOCK` 이 켜져 있는데 SITE_URL 이 내 PC 주소가 아니면 모든 요청이 500 이 됩니다 (운영에 테스트 모드가 섞이는 사고 방지). 예전 `.dev.vars` 를 쓰고 있다면 `.dev.vars.example` 을 다시 복사하세요.
+- `--local-upstream` 이 없으면 wrangler 가 요청 주소를 대표 도메인(ai-bidscan.com)으로 바꿔서, 내 PC 전용 가짜 결제·로그인 경로가 열리지 않습니다.
+
 폴더 경로가 아주 긴 Windows PC에서 DB 오류(SQLITE_CANTOPEN)가 나면 저장 위치를 짧은 경로로 지정합니다.
 ```bash
-npx wrangler d1 execute bid-alert --local --file=schema.sql --persist-to C:/bidtmp
-npx wrangler dev --test-scheduled --port 8788 --persist-to C:/bidtmp
+npm run db:local -- --persist-to C:/bidtmp
+npm run dev -- --persist-to C:/bidtmp
 set PERSIST=C:/bidtmp && npm test
 ```
+운영 DB 에는 `schema*.sql` 을 다시 돌리지 않습니다. `npm run db:remote` 가 `migrations/` 만 적용합니다. `npm run deploy` 는 wrangler.toml 에 PLACEHOLDER(아직 만들지 않은 bid-hist·bid-hist-bidders·bid-files)가 남은 블록을 빼고 배포합니다. 그 기능만 꺼지고 /admin 에 상태가 보입니다. 자원을 만들어 값을 넣으면 다음 배포부터 켜집니다.
 
 ## 마케팅 (사장님이 할 일)
 - **네이버 검색광고:** "나라장터 입찰정보", "입찰공고 알림", "조달청 입찰 알리미", "용역 입찰공고" 등. 랜딩은 `/alerts` 로 합니다.

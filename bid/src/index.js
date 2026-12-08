@@ -5,36 +5,29 @@ import { homePage, bidPage, hubPage, alertsPage, managePage, messagePage, termsP
 import { logEvent, logSearch, dailyReport } from "./monitor.js";
 import { track, trackVisit, vidOf, botName, attOf } from "./track.js";
 import { ogPng } from "./og.js";
-import { esc, randomId, safeEqual, kstNowStr, KIND_LIST, REGIONS, regionNeedles, normEmail, hmacHex, bizInfo, UNSUB_WHY, canonicalTarget, isIndexNowKey, indexNowPayload, redact, replyTo, ipSecret, ipKey } from "./util.js";
+import { esc, randomId, safeEqual, kstNowStr, KIND_LIST, REGIONS, regionNeedles, normEmail, hmacHex, bizInfo, UNSUB_WHY, canonicalTarget, isIndexNowKey, indexNowPayload, redact, replyTo } from "./util.js";
+// [WS0] 공용 HTTP 도구와 처리기 사슬
+import { SEC, PRIVATE, html, json, text, cspFor, originOf, isLocal, readCapped, limited, BODY_MAX, bodyCap, assertSafeEnv, csrfOk, isAdmin, siteIsLocal } from "./http.js";
+import { meterEnv } from "./features/common.js";
+import * as session from "./session.js";
+import * as mock from "./mock.js";
+import * as mockKakao from "./mock-kakao.js";
+import * as mockGoogle from "./mock-google.js";
+import * as agentApi from "./agent-api.js";
+import * as auth from "./auth.js";
+import * as admin from "./admin.js";
+import * as features from "./features/index.js";
+import * as collect from "./collect/cron.js";
 
 const PAYAPP_API = "https://api.payapp.kr/oapi/apiLoad.html";
-const SEC = {
-  "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "strict-origin-when-cross-origin",
-  "strict-transport-security": "max-age=31536000", "permissions-policy": "geolocation=(), camera=(), microphone=()",
-};
-// CSP: 실행 스크립트는 같은 출처의 /app.js 하나뿐이다. style 속성과 <style> 을 쓰므로 style-src 만 'unsafe-inline'.
-// 애드센스는 여러 도메인의 스크립트·프레임을 불러 script-src 를 좁힐 수 없으므로, 광고를 켠 뒤에는 광고가 없는 페이지(토큰 주소: 관리·확인·수신중단)에만 엄격한 정책을 건다.
-// form-action 에는 SITE_URL 도 넣는다: 확인·멈추기 폼의 303 이동이 SITE_URL 로 가므로, 접속한 주소와 다를 때 브라우저가 막지 않게 한다.
-function cspFor(env, res) {
-  const site = (env.SITE_URL || "").replace(/\/$/, "");
-  const formAction = `form-action 'self'${/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(site) ? " " + site : ""}`;
-  const priv = (res.headers.get("cache-control") || "").includes("private");
-  return !env.ADSENSE_CLIENT || priv
-    ? `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; ${formAction}; base-uri 'none'; frame-ancestors 'none'`
-    : `object-src 'none'; base-uri 'none'; ${formAction}; frame-ancestors 'none'`;
-}
-// 관리 토큰이 들어간 주소의 페이지: 캐시 금지, 외부로 주소가 새지 않게 Referer 차단
-const PRIVATE = { "cache-control": "no-store, private", "referrer-policy": "same-origin" };
-const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...SEC, ...extra } });
-const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...SEC } });
-const text = (t, status = 200, type = "text/plain", extra = {}) => new Response(t, { status, headers: { "content-type": `${type}; charset=utf-8`, ...SEC, ...extra } });
-const originOf = (req, env) => (env.SITE_URL || new URL(req.url).origin).replace(/\/$/, "");
 const price = (env) => Number(env.PRICE || 9900);
 const trialDays = (env) => Number(env.TRIAL_DAYS || 7);
 const isId = (s) => /^[0-9a-f]{32}$/.test(s || "");
-const isLocal = (url) => ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
 const ACTIVE = `(clse_dt = '' OR clse_dt >= ?) AND ntce_kind <> '취소공고' AND ${LATEST}`;
-const LIST_COLS = "id,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,budget,category,ntce_dt,clse_dt,regions";
+// [WS4] src·licenses·qual: 목록의 출처 표시와 참가자격 배지에 쓴다
+const LIST_COLS = "id,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,budget,category,ntce_dt,clse_dt,regions,src,licenses,qual";
+const EV_TYPES = ["nobid", "rebid", "renotice"];
+const SRC_FILTER = ["g2b", "lh", "d2b", "kogas", "kwater", "self", "bizinfo"];
 const likeEsc = (s) => `%${String(s).replace(/[\\%_]/g, (c) => "\\" + c)}%`;
 const PER_PAGE = 50, MAX_PAGE = 100;
 // 검색어(띄어쓰기로 최대 4단어, 모두 포함)를 공고명·분류·수요기관 조건으로 바꾼다. 목록과 알림 페이지 예시가 같은 기준을 쓴다
@@ -61,7 +54,12 @@ async function listing(url, env, preset = null, human = true) {
   const sort = ["new", "clse", "amt"].includes(sp.get("sort")) ? sp.get("sort") : "new";
   const page = Math.max(1, Math.min(MAX_PAGE, parseInt(sp.get("page"), 10) || 1));
   const now = kstNowStr();
-  const where = [ACTIVE], args = [now];
+  // [WS4] ?src=<출처> 다른 기관 공고만, ?ev=nobid|rebid|renotice 최근 30일 사건 (유찰·재입찰은 마감된 공고도 보여 준다)
+  const src = !preset && SRC_FILTER.includes(sp.get("src")) ? sp.get("src") : "";
+  const ev = !preset && EV_TYPES.includes(sp.get("ev")) ? sp.get("ev") : "";
+  const where = ev && ev !== "renotice" ? [`ntce_kind <> '취소공고' AND ${LATEST}`] : [ACTIVE], args = ev && ev !== "renotice" ? [] : [now];
+  if (src) { where.push("src = ?"); args.push(src); } else where.push("src <> 'bizinfo'");
+  if (ev) { where.push("id IN (SELECT bid_id FROM bid_events WHERE type = ? AND at >= ?)"); args.push(ev, new Date(Date.now() - 30 * 864e5).toISOString()); }
   if (q) { const k = kwWhere(q); where.push(...k.where); args.push(...k.args); }
   if (kind) { where.push("kind = ?"); args.push(kind); }
   if (category) { where.push("category = ?"); args.push(category); }
@@ -75,9 +73,9 @@ async function listing(url, env, preset = null, human = true) {
   const w = where.join(" AND ");
   const soon = kstNowStr(new Date(Date.now() + 2 * 864e5));
   // 조건 없는 최신순 목록은 공고일 인덱스를 따라 걷다가 50건에서 멈춘다. 검색어·분류가 있으면 결과가 적을 때 오히려 전체를 걷게 되므로 쓰지 않는다
-  const hint = sort === "new" && !q && !category ? " INDEXED BY idx_bids_ntce" : "";
+  const hint = sort === "new" && !q && !category && !src && !ev ? " INDEXED BY idx_bids_ntce" : "";
   // 조건이 하나도 없는 목록의 총 건수와 통계(오늘 새 공고·48시간 안 마감)는 수집 때 계산해 둔 값(meta.stats)을 읽는다. 다음 수집까지 최대 1시간 늦을 수 있다
-  const plain = !q && !kind && !region && !category;
+  const plain = !q && !kind && !region && !category && !src && !ev;
   const countSql = () => env.DB.prepare(`SELECT COUNT(*) AS n FROM bids WHERE ${w}`).bind(...args).first();
   const [{ results: rows, meta: qm }, { results: metaRows }, cnt] = await Promise.all([
     env.DB.prepare(`SELECT ${LIST_COLS} FROM bids${hint} WHERE ${w} ORDER BY ${order}, id LIMIT ${PER_PAGE} OFFSET ?`).bind(...args, (page - 1) * PER_PAGE).all(),
@@ -125,9 +123,10 @@ async function listing(url, env, preset = null, human = true) {
     ]);
     agg = a; topCats = c.results;
   }
+  const deco = env.USER ? await features.listDecorator(env, rows) : null;
   return html(homePage(env, {
     q, kind, region, category, sort, page, rows, total, lastSync, price: price(env), perPage: PER_PAGE, maxPage: MAX_PAGE,
-    stats: { today: Number(st?.today) || 0, closing: Number(st?.closing) || 0 }, landing: preset?.path || "", ltype, agg, topCats,
+    stats: { today: Number(st?.today) || 0, closing: Number(st?.closing) || 0 }, landing: preset?.path || "", ltype, agg, topCats, deco, src, ev,
   }));
 }
 
@@ -160,7 +159,8 @@ async function bidDetail(id, env) {
   const related = state === "open" ? (byCat.length ? byCat : byOrg) : byCat;
   const seen = new Set(related.map((x) => x.id));
   const relatedOrg = state === "open" ? [] : byOrg.filter((x) => !seen.has(x.id));
-  return html(bidPage(env, b, related, { state, latestId: latest?.id || b.id, relatedOrg }));
+  const extra = await features.bidDecor(env, b, { open: state === "open" });
+  return html(bidPage(env, b, related, { state, latestId: latest?.id || b.id, relatedOrg, extra }));
 }
 
 // 분류 허브(/c): 진행 중 공고가 있는 분류 목록
@@ -211,7 +211,7 @@ async function sitemapPages(req, env) {
   const kindN = Object.fromEntries(kinds.results.map((r) => [r.kind, r.n]));
   const hasCats = !!(await env.DB.prepare(`SELECT 1 FROM bids WHERE ${ACTIVE} AND category <> '' LIMIT 1`).bind(now).first());
   const urls = [
-    loc("/"), loc("/alerts", ""), loc("/terms", ""),
+    loc("/"), loc("/alerts", ""), loc("/terms", ""), ...(await features.sitemapPaths(env)).map((p) => loc(p, "")),
     ...KIND_LIST.filter((k) => kindN[k] > 0).map((k) => loc(`/kind/${encodeURIComponent(k)}`)),
     ...REGIONS.filter((_, i) => regs?.[`c${i}`] > 0).map((r) => loc(`/region/${encodeURIComponent(r)}`)),
     ...SEED_KEYWORDS.filter((_, i) => kws?.[`c${i}`] > 0).map((k) => loc(`/k/${encodeURIComponent(k)}`)),
@@ -304,36 +304,8 @@ async function trialOpen(env, email) {
 
 // 요청 횟수 제한: IP 원문은 저장하지 않고 비밀값을 섞은 해시만 rl 테이블에 센다. [이름, 허용 횟수, 분]
 const LIMITS = { "/api/subscribe": ["sub", 10, 10], "/api/order": ["order", 10, 10], "/api/e": ["ev", 20, 10] };
-const BODY_MAX = 4096;
 const CONFIRM_DAILY_MAX = 60; // 확인 메일 24시간 총량. 메일 발송 요금제를 올리면 같이 올린다
 const SUB_IP_DAILY = 10;      // 한 IP(IPv6 는 /64)가 하루에 보내게 할 수 있는 확인 메일 수. 한 곳에서 하루 총량을 다 써서 신청을 막지 못하게 한다
-// 요청 본문을 정해진 크기까지만 읽는다. Content-Length 가 없는 요청(chunked)도 여기서 걸린다. 넘으면 null
-async function readCapped(req, max) {
-  if (!req.body) return new Uint8Array(0);
-  const reader = req.body.getReader(), chunks = [];
-  let n = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    n += value.byteLength;
-    if (n > max) { await reader.cancel().catch(() => {}); return null; }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const c of chunks) { out.set(c, o); o += c.byteLength; }
-  return out;
-}
-async function limited(env, req, name, max, minutes) {
-  const ip = req.headers.get("cf-connecting-ip");
-  if (!ip) return false;
-  const slot = Math.floor(Date.now() / (minutes * 60e3));
-  const h = (await hmacHex(ipSecret(env), ipKey(ip))).slice(0, 24);
-  const r = await env.DB.prepare("INSERT INTO rl (k,n,exp) VALUES (?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n")
-    .bind(`${name}:${h}:${slot}`, new Date(Date.now() + 2 * minutes * 60e3).toISOString()).first();
-  return (r?.n || 0) > max;
-}
-
 async function subscribe(req, env, url) {
   const body = await req.json().catch(() => ({}));
   const email = String(body.email || "").trim().toLowerCase();
@@ -673,27 +645,52 @@ async function cleanup(env, now = new Date()) {
 }
 
 // ---------------------------------------------------------------- 라우터
-async function route(req, env, url, m, head = false) {
+// [WS0] 처리기 사슬: 앞에서부터 차례로 부르고, Response 를 돌려준 첫 처리기의 응답을 쓴다. 모두 null 이면 기존 경로(legacy)로 간다.
+// 규약: handle(req, env, c) → Response | null,  c = { url, p, m, head, ctx }
+const HANDLERS = [mock.handle, mockKakao.handle, mockGoogle.handle, agentApi.handle, auth.handle, admin.handle, features.handle].filter((f) => typeof f === "function");
+const deny = (env, p, status, msg) => p.startsWith("/api/") || p.startsWith("/admin/api/")
+  ? json({ error: msg }, status)
+  : html(messagePage(env, "요청을 처리할 수 없습니다", `<p>${esc(msg)} <a href="/">처음으로</a></p>`), status);
+
+async function route(req, env, url, m, head = false, ctx = null) {
   const p = url.pathname;
-  // 다른 사이트에서 보낸 요청으로 신청·수정·결제가 실행되지 않게 한다 (PayApp 통보는 서버 간 요청이라 제외)
-  if (m === "POST" && p !== "/api/payapp/feedback") {
-    const o = req.headers.get("origin");
-    // 주소 자체가 비밀 토큰인 확인·수신중단 폼은 출처를 숨기는 브라우저(Origin: null)도 허용한다
-    const tokenForm = ["/confirm/", "/unsubscribe/", "/pause/", "/resume/"].some((x) => p.startsWith(x)) && o === "null";
-    if (o && !tokenForm && o !== url.origin && o !== (env.SITE_URL || "").replace(/\/$/, ""))
-      return p.startsWith("/api/") ? json({ error: "잘못된 요청" }, 403) : html(messagePage(env, "요청을 처리할 수 없습니다", '<p>페이지를 새로고침한 뒤 다시 시도해 주세요. <a href="/">처음으로</a></p>'), 403);
+  if (m !== "GET") {
+    // 다른 사이트에서 보낸 요청으로 신청·수정·결제가 실행되지 않게 한다 (PayApp 통보와 PC 에이전트는 서버 간 요청이라 제외)
+    if (p !== "/api/payapp/feedback" && !p.startsWith("/api/agent/")) {
+      const o = req.headers.get("origin");
+      // 주소 자체가 비밀 토큰인 확인·수신중단 폼은 출처를 숨기는 브라우저(Origin: null)도 허용한다
+      const tokenForm = ["/confirm/", "/unsubscribe/", "/pause/", "/resume/"].some((x) => p.startsWith(x)) && o === "null";
+      if (o && !tokenForm && o !== url.origin && o !== (env.SITE_URL || "").replace(/\/$/, ""))
+        return p.startsWith("/api/") ? json({ error: "잘못된 요청" }, 403) : html(messagePage(env, "요청을 처리할 수 없습니다", '<p>페이지를 새로고침한 뒤 다시 시도해 주세요. <a href="/">처음으로</a></p>'), 403);
+    }
+    if (m === "POST" && LIMITS[p]) {
+      if (Number(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "요청이 너무 큽니다." }, 413);
+      const [name, max, min] = LIMITS[p];
+      if (await limited(env, req, name, max, min)) return json({ error: "요청이 너무 많습니다. 10분 뒤 다시 시도해 주세요." }, 429);
+    }
+    // 모든 본문은 경로별 한도(bodyCap)까지만 읽는다 (Content-Length 를 보내지 않는 요청 포함). 읽은 본문으로 요청을 다시 만들어 넘긴다.
+    // stream 경로(파일 올리기)는 미리 읽지 않는다: 처리기가 content-length 를 확인하고 직접 흘려 보낸다
+    const cap = bodyCap(p, m);
+    let buf = null;
+    if (!cap.stream) {
+      buf = await readCapped(req, cap.max);
+      if (!buf) return p.startsWith("/api/") ? json({ error: "요청이 너무 큽니다." }, 413) : html(messagePage(env, "요청을 처리할 수 없습니다", '<p>요청이 너무 큽니다. <a href="/">처음으로</a></p>'), 413);
+      req = new Request(req.url, { method: m, headers: req.headers, body: buf });
+    }
+    // 로그인 상태의 상태 변경 요청은 CSRF 토큰(x-csrf 헤더 또는 _csrf 칸)이 꼭 있어야 한다. Origin 이 없어도 마찬가지
+    if (!csrfOk(req, env, p, buf)) return deny(env, p, 403, "페이지를 새로고침한 뒤 다시 시도해 주세요.");
   }
-  if (m === "POST" && LIMITS[p]) {
-    if (Number(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "요청이 너무 큽니다." }, 413);
-    const [name, max, min] = LIMITS[p];
-    if (await limited(env, req, name, max, min)) return json({ error: "요청이 너무 많습니다. 10분 뒤 다시 시도해 주세요." }, 429);
+  const c = { url, p, m, head, ctx };
+  for (const h of HANDLERS) {
+    const r = await h(req, env, c);
+    if (r) return r;
   }
-  // 모든 POST 본문은 정해진 크기까지만 읽는다 (Content-Length 를 보내지 않는 요청 포함). 읽은 본문으로 요청을 다시 만들어 넘긴다
-  if (m === "POST") {
-    const buf = await readCapped(req, p === "/api/payapp/feedback" ? 4 * BODY_MAX : BODY_MAX);
-    if (!buf) return p.startsWith("/api/") ? json({ error: "요청이 너무 큽니다." }, 413) : html(messagePage(env, "요청을 처리할 수 없습니다", '<p>요청이 너무 큽니다. <a href="/">처음으로</a></p>'), 413);
-    req = new Request(req.url, { method: "POST", headers: req.headers, body: buf });
-  }
+  return legacy(req, env, url, m, head);
+}
+
+// 기존 경로 (공고 검색·상세, 이메일 알림, 결제)
+async function legacy(req, env, url, m, head) {
+  const p = url.pathname;
   if (m === "GET") {
     // HEAD 요청(링크 검사·미리보기)은 검색어 집계에 넣지 않는다
     const human = !head && !botName(req.headers.get("user-agent") || "");
@@ -770,19 +767,47 @@ async function route(req, env, url, m, head = false) {
   return html(messagePage(env, "페이지를 찾을 수 없습니다", '<p>주소가 바뀌었거나 삭제된 페이지입니다. <a href="/">공고 검색으로</a></p>'), 404);
 }
 
+// [WS0] 로그인 사용자: 세션 모듈(WS2)이 돌려준 값에 관리자 여부를 요청마다 다시 계산해 붙인다. 오류가 나면 손님으로 처리한다
+async function currentUser(req, env) {
+  try {
+    const u = await session.current(req, env);
+    return u ? { ...u, isAdmin: isAdmin(env, u) } : null;
+  } catch (e) {
+    await logEvent(env, "warn", "session", redact(e?.message || e));
+    return null;
+  }
+}
+
+// 테스트 모드가 운영에 섞이면 모든 요청·크론을 멈춘다. 같은 실행 단위에서는 한 번만 기록한다
+let unsafeLogged = false;
+async function unsafe(env) {
+  const why = assertSafeEnv(env);
+  if (why && !unsafeLogged) { unsafeLogged = true; await logEvent(env, "error", "config", why).catch(() => {}); }
+  return why;
+}
+
 export default {
   async fetch(req, rawEnv, ctx) {
     const url = new URL(req.url);
+    if (await unsafe(rawEnv)) return text("서버 설정 오류입니다. 운영자에게 알려 주세요.", 500, "text/plain", { "cache-control": "no-store" });
     // 대표 도메인(CANONICAL_HOST)이 정해져 있으면 다른 주소(workers.dev 등)로 온 GET/HEAD 를 그쪽으로 301. 비어 있으면 아무 일도 하지 않는다
     const moved = canonicalTarget(url, req.method, rawEnv.CANONICAL_HOST);
     if (moved) return Response.redirect(moved, 301);
     // 페이지 안의 대표 주소(canonical)·공유 주소를 만들 때 쓰는 사이트 주소
     const env = { ...rawEnv, ORIGIN: originOf(req, rawEnv) };
+    // [WS4] 내 PC 시험에서만: 요청 하나가 읽은 행 수를 x-rows-read 헤더로 (DEBUG_ROWS_READ=1)
+    const rowsMeter = rawEnv.DEBUG_ROWS_READ === "1" && siteIsLocal(rawEnv) ? meterEnv(env) : null;
     const head = req.method === "HEAD";
     try {
-      const res = await route(req, env, url, head ? "GET" : req.method, head);
+      env.USER = await currentUser(req, env);
+      // 로그인한 사람에게는 광고를 싣지 않는다 (페이지 안의 광고 칸도 ADSENSE_CLIENT 를 보므로 여기서 끈다)
+      if (env.USER) env.ADSENSE_CLIENT = "";
+      const res = await route(req, env, url, head ? "GET" : req.method, head, ctx);
       const isHtml = (res.headers.get("content-type") || "").startsWith("text/html");
+      // 로그인한 사람의 페이지는 캐시하지 않는다
+      if (env.USER && isHtml) for (const [k, v] of Object.entries(PRIVATE)) res.headers.set(k, v);
       if (isHtml) res.headers.set("content-security-policy", cspFor(env, res));
+      if (rowsMeter) { try { res.headers.set("x-rows-read", String(rowsMeter.total())); } catch {} }
       // 방문 집계: 응답을 기다리게 하지 않는다. 요청 한 번에 DB 쓰기 한 번 (봇은 종류별 횟수만)
       if (req.method === "GET" && res.status === 200 && (isHtml || url.pathname === "/robots.txt" || url.pathname.startsWith("/sitemap"))) {
         const t = trackVisit(env, req, url);
@@ -799,13 +824,20 @@ export default {
     }
   },
 
-  // 매시 7분: 공고 수집 / 매일 22:00 UTC(= 07:00 KST): 수집 후 이메일 발송, 오래된 데이터 정리
+  // 매시 7분: 공고 수집(+ WS1 수집기) / 매일 22:00 UTC(= 07:00 KST): 수집 후 이메일 발송, 오래된 데이터 정리
+  // 무료 요금제에서도 돌아가도록 크론은 가볍게 둔다. 무거운 일(과거 자료 쌓기, 첨부, AI)은 PC 에이전트가 맡는다
   async scheduled(event, env, ctx) {
+    if (await unsafe(env)) return;
     const origin = (env.SITE_URL || "").replace(/\/$/, "");
-    const safe = (area, p) => p.catch((e) => logEvent(env, "error", area, e));
+    const safe = (area, p) => Promise.resolve(p).catch((e) => logEvent(env, "error", area, e));
+    const run = (fn) => { try { return fn(); } catch (e) { return Promise.reject(e); } };
     if (event.cron !== "0 22 * * *") return ctx.waitUntil((async () => {
-      await safe("sync", syncAndPing(env, origin));
-      await safe("stats", refreshStats(env));
+      // WS1 이 수집을 넘겨받으면(OWNS_SYNC) 예전 sync 는 건너뛴다
+      if (!collect.OWNS_SYNC) {
+        await safe("sync", syncAndPing(env, origin));
+        await safe("stats", refreshStats(env));
+      }
+      await safe("collect", run(() => collect.hourly(env, { origin, now: new Date(event.scheduledTime || Date.now()), cron: event.cron })));
     })());
     ctx.waitUntil((async () => {
       await safe("sync", syncAndPing(env, origin));
