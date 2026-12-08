@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나라장터 맞춤 입찰공고 알림, 매일 아침 7시 메일 | 입찰알리미</title>
+<meta name="description" content="키워드, 소재지, 금액을 한 번 저장해 두면 조건에 맞는 새 나라장터 공고만 매일 아침 7시에 메일로 보내드립니다. 7일 무료, 카드 등록 없음.">
+<meta name="theme-color" content="#070b15">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html" translate="no">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="ring" cx="13" cy="13" r="11"/><path class="arm" d="M13 13 L13 2 A11 11 0 0 1 23.5 9.6 Z"/></svg>
+      <span>입찰알리미</span>
+    </a>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="index.html">공고 검색</a>
+      <a class="opt" href="#how">이용 방법</a>
+      <a class="opt" href="#price">요금</a>
+      <a class="btn btn-sig btn-sm" href="#start">무료로 시작</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="a-hero" aria-labelledby="h1">
+    <div class="wrap">
+      <div>
+        <h1 id="h1">매일 아침 7시, 우리 회사 조건에 맞는 새 공고만</h1>
+        <p class="lead">키워드와 소재지, 금액을 한 번 저장해 두면 새로 올라온 나라장터 공고 가운데 조건에 맞는 것만 추려 보내드립니다. 마감 48시간 전에는 한 번 더 알려드립니다.</p>
+        <ul class="facts">
+          <li>7일 무료</li><li>카드 등록 없음</li><li>자동결제 없음</li><li class="price">이후 30일 9,900원</li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-sig" href="#start">7일 무료 체험 시작</a>
+          <a class="textlink" href="index.html">공고 먼저 검색해 보기</a>
+        </div>
+      </div>
+
+      <!-- The morning email. HTML is the delivered state; app.js plays the 07:00 arrival once in view. -->
+      <div class="inbox" id="inbox">
+        <div class="clock" id="clock">
+          <span class="t">발송 시각 <b id="clk"><span>07:00</span></b></span>
+          <span class="cond-line"><span class="m">예시 조건</span><span class="m">CCTV, 홈페이지</span><span class="m">소재지 부산</span></span>
+          <button type="button" id="replay" hidden>다시 보기</button>
+        </div>
+        <div class="tray">
+          <p class="wait" aria-hidden="true">07:00 발송 대기</p>
+          <article class="mail" aria-label="알림 메일 예시">
+            <header class="mail-head">
+              <div class="from">
+                <span class="av"><svg viewBox="0 0 26 26" aria-hidden="true"><circle class="ring" cx="13" cy="13" r="10"/><path class="arm" d="M13 13 L13 3 A10 10 0 0 1 22.5 9.9 Z"/></svg></span>
+                <span><b>입찰알리미</b> 보낸 메일, 오전 7:00</span>
+              </div>
+              <p class="subj">[입찰알리미] CCTV 카메라 및 저장장치 구매설치 외 1건</p>
+            </header>
+            <div class="mail-row" style="--i:0">
+              <div class="mm"><span class="m">물품</span><span class="m">부산광역시 북구</span><span class="m">제한경쟁</span></div>
+              <a href="#">CCTV 카메라 및 저장장치 구매설치</a>
+              <div class="fig"><span>추정가격 <b>1.54억원</b></span><span>마감 <b>2026-12-15 10:00</b></span><span class="dd">D-7</span><span>참가 지역 부산광역시</span></div>
+            </div>
+            <div class="mail-row" style="--i:1">
+              <div class="mm"><span class="m">용역</span><span class="m">부산광역시 해운대구</span><span class="m">일반경쟁</span></div>
+              <a href="#">홈페이지 유지관리 및 보안취약점 점검 용역</a>
+              <div class="fig"><span>추정가격 <b>4,800만원</b></span><span>마감 <b>2026-12-15 10:00</b></span><span class="dd">D-7</span><span>지역 제한 없음</span></div>
+            </div>
+            <p class="mail-foot" style="--i:2">조건 변경과 수신 중단은 이 메일 아래 관리 링크에서 바로 할 수 있습니다.</p>
+          </article>
+        </div>
+        <p class="cap">테스트용 예시 공고로 만든 메일입니다. 첫 화면의 예시 조건에 맞는 2건이 이렇게 도착합니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec tight" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="how-title">이용 방법</h2></div>
+      <ol class="steps" id="steps">
+        <li class="track" aria-hidden="true"></li>
+        <li class="step"><span class="no">1</span><span class="at">한 번, 1분</span><h3>조건 입력</h3><p>키워드, 회사 소재지, 금액 범위를 입력하고 이메일을 확인합니다.</p></li>
+        <li class="step"><span class="no">2</span><span class="at">매일 오전 7시</span><h3>메일 도착</h3><p>조건에 맞는 새 공고가 있는 날만 보냅니다. 공고명, 금액, 마감일, 참가 지역이 한눈에 보입니다.</p></li>
+        <li class="step"><span class="no">3</span><span class="at">마감 전까지</span><h3>원문 확인 후 입찰</h3><p>메일에서 공고를 누르면 상세 내용과 나라장터 원문 링크로 바로 이동합니다.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec flush" id="start" aria-labelledby="start-title">
+    <div class="wrap signup">
+      <div class="formcard">
+        <h2 id="start-title">알림 조건 저장하기</h2>
+        <p class="sub">필수는 키워드와 이메일 두 가지입니다. 나머지는 나중에 바꿀 수 있습니다.</p>
+        <form id="subform" novalidate action="#" method="post">
+          <div class="field">
+            <label for="keywords">키워드 <span class="req" aria-hidden="true">*</span><span class="hint">쉼표로 여러 개. 공고명, 분류, 기관명에 하나라도 들어 있으면 알립니다.</span></label>
+            <input id="keywords" name="keywords" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 청소, 방역, 시설관리…" aria-describedby="keywords-err">
+            <span class="err" id="keywords-err"></span>
+          </div>
+          <div class="field">
+            <label for="region">우리 회사 소재지 <span class="hint">다른 지역 업체만 참가할 수 있는 공고를 빼고 보냅니다.</span></label>
+            <select id="region" name="region">
+              <option value="" selected>선택 안 함 (전체 공고 받기)</option><option>서울</option><option>부산</option><option>대구</option><option>인천</option><option>광주</option><option>대전</option><option>울산</option><option>세종</option><option>경기</option><option>강원</option><option>충북</option><option>충남</option><option>전북</option><option>전남</option><option>경북</option><option>경남</option><option>제주</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="email">받을 이메일 <span class="req" aria-hidden="true">*</span></label>
+            <input id="email" name="email" type="email" required autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" placeholder="you@company.com" aria-describedby="email-err">
+            <span class="err" id="email-err"></span>
+          </div>
+          <details class="more">
+            <summary>더 좁히기: 제외 키워드, 구분, 금액 (선택)</summary>
+            <div class="field">
+              <label for="excludes">제외 키워드 <span class="hint">이 단어가 들어간 공고는 빼고 보냅니다.</span></label>
+              <input id="excludes" name="excludes" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 학교, 교육청…">
+            </div>
+            <fieldset class="kinds"><legend>구분</legend>
+              <label class="ck"><input type="checkbox" name="kinds" value="물품" checked> 물품</label><label class="ck"><input type="checkbox" name="kinds" value="용역" checked> 용역</label><label class="ck"><input type="checkbox" name="kinds" value="공사" checked> 공사</label>
+            </fieldset>
+            <div class="two field">
+              <div><label for="min_amt">최소 추정가격</label><span class="unit"><input id="min_amt" name="min_amt" inputmode="numeric" autocomplete="off" placeholder="1,000"><span aria-hidden="true">만원</span></span></div>
+              <div><label for="max_amt">최대 추정가격</label><span class="unit"><input id="max_amt" name="max_amt" inputmode="numeric" autocomplete="off" placeholder="50,000"><span aria-hidden="true">만원</span></span></div>
+            </div>
+          </details>
+          <div class="agree">
+            <label class="ck"><input type="checkbox" id="agree" required> <span><a href="#">이용약관</a>에 동의합니다 (필수)</span></label>
+            <label class="ck"><input type="checkbox" id="agree2" required> <span><a href="#">개인정보 수집, 이용</a>에 동의합니다 (필수)</span></label>
+            <p class="priv">수집 항목은 이메일 주소, 목적은 맞춤 공고 알림 발송이며, 수신을 중단하면 즉시 삭제합니다.</p>
+          </div>
+          <p class="notice" id="msg" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn btn-sig" id="submit">7일 무료 체험 시작</button>
+          <p class="after">카드 등록 없이 이메일만으로 시작합니다. 체험이 끝나면 알림만 멈추고 요금은 청구되지 않습니다.</p>
+        </form>
+      </div>
+      <div class="gets">
+        <h3>받는 것</h3>
+        <ul>
+          <li>물품, 용역, 공사 나라장터 공고를 <b>매시간 수집</b></li>
+          <li>키워드, 제외어, 금액, 지역제한으로 걸러 <b>우리 회사 것만</b></li>
+          <li><b>마감 48시간 전</b> 한 번 더 알림</li>
+          <li>로그인 없이 메일 링크로 조건 변경, 수신 중단</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec flush" id="price" aria-labelledby="price-title">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="price-title">요금</h2></div>
+      <div class="price-wrap">
+        <div class="price-card">
+          <div class="amount"><b>9,900원</b><span>/ 30일</span></div>
+          <p class="per">하루 약 330원</p>
+          <ul>
+            <li>처음 <b>7일은 무료</b>, 카드 등록 없음</li>
+            <li><b>자동결제 없음</b>, 필요할 때만 30일씩 결제</li>
+            <li>남은 기간이 있을 때 결제하면 그 뒤에 30일이 더해짐</li>
+            <li>결제 후 7일 이내 요청 시 남은 기간 일할 환불</li>
+          </ul>
+          <a class="btn btn-sig" href="#start">7일 무료로 시작하기</a>
+        </div>
+        <div class="free-note">
+          <h3>공고 검색은 계속 무료입니다</h3>
+          <p>알림 없이도 <a href="index.html">공고 검색</a>과 공고 상세 페이지는 누구나 무료로 이용할 수 있습니다. 유료 이용권은 매일 아침 맞춤 메일과 마감 임박 알림에 대한 요금입니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec flush" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="faq-title">자주 묻는 질문</h2></div>
+      <div class="faqs">
+        <details class="faq"><summary>무료 체험이 끝나면 자동으로 결제되나요?<span class="chev" aria-hidden="true"></span></summary><p>아니요. 카드 정보를 받지 않으므로 자동결제가 없습니다. 7일 뒤 직접 결제하지 않으면 알림만 멈추고 요금은 청구되지 않습니다.</p></details>
+        <details class="faq"><summary>어떤 공고가 오나요?<span class="chev" aria-hidden="true"></span></summary><p>나라장터에 올라오는 물품, 용역, 공사 입찰공고 가운데 입력한 키워드가 공고명, 분류, 수요기관명에 들어 있고 금액과 지역 조건에 맞는 공고만 보냅니다.</p></details>
+        <details class="faq"><summary>지역 조건은 어떻게 쓰이나요?<span class="chev" aria-hidden="true"></span></summary><p>우리 회사 소재지를 고르면, 다른 지역 업체만 참가할 수 있는 지역제한 공고를 빼고 보냅니다. 지역 제한이 없는 공고는 그대로 받습니다.</p></details>
+        <details class="faq"><summary>메일은 언제 오나요?<span class="chev" aria-hidden="true"></span></summary><p>조건에 맞는 새 공고나 마감이 가까운 공고가 있는 날 아침 7시에 한 번 옵니다. 둘 다 없는 날은 보내지 않습니다. 이미 보내드린 공고는 마감 48시간 안에 들어온 날 아침에 한 번 더 알려드립니다.</p></details>
+        <details class="faq"><summary>조건을 바꾸거나 그만 받으려면요?<span class="chev" aria-hidden="true"></span></summary><p>메일 하단의 관리 페이지 링크에서 언제든 조건을 바꾸거나 [알림 수신 중단]을 누르면 됩니다. 로그인과 비밀번호가 없습니다.</p></details>
+        <details class="faq"><summary>환불이 되나요?<span class="chev" aria-hidden="true"></span></summary><p>결제 후 7일 이내에 요청하시면 남은 기간을 일할 계산해 환불합니다. 자세한 내용은 환불정책을 확인하세요.</p></details>
+        <details class="faq"><summary>나라장터에서 직접 보면 되지 않나요?<span class="chev" aria-hidden="true"></span></summary><p>매일 직접 검색하면 됩니다. 입찰알리미는 그 반복 작업을 대신해, 저장한 조건(키워드, 소재지, 금액)에 맞는 공고만 추려서 아침마다 보내드리는 서비스입니다. 업종(면허)이나 실적 같은 참가 자격은 걸러 주지 않으므로 공고 원문에서 확인해야 하고, 입찰 참가 자체는 나라장터에서 하셔야 합니다.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</p>
+    <p>사업자 정보 등록 준비 중입니다. 등록 전에는 결제를 받지 않습니다.</p>
+    <ul><li><a href="#">물품</a></li><li><a href="#">용역</a></li><li><a href="#">공사</a></li><li><a href="#">분류별</a></li><li><a href="alerts.html">맞춤 알림</a></li><li><a href="#">이용약관</a></li><li><a href="#">환불정책</a></li><li><a href="#">개인정보처리방침</a></li></ul>
+  </div>
+</footer>
+</body>
+</html>

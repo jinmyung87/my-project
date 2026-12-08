@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나라장터 입찰공고 검색과 맞춤 이메일 알림 | 입찰알리미</title>
+<meta name="description" content="나라장터 물품, 용역, 공사 입찰공고를 무료로 검색하고, 우리 회사 조건에 맞는 새 공고만 매일 아침 7시 메일로 받으세요.">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="index.html" translate="no"><span class="brand-mark" aria-hidden="true">입</span>입찰알리미</a>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="#search" aria-current="page">공고 검색</a>
+      <a href="#how">이용 방법</a>
+      <a href="alerts.html#pricing">요금</a>
+    </nav>
+    <a class="btn btn-sm" href="alerts.html#signup">무료로 시작</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1 id="hero-h">나라장터 입찰공고, 우리 회사 것만 골라 보세요</h1>
+        <p class="lede">물품·용역·공사 공고를 매시간 모읍니다. 키워드·지역·금액만 정해 두면, 조건에 맞는 새 공고만 매일 아침 7시 메일로 보내드립니다.</p>
+
+        <form id="search" class="search" role="search" action="index.html" method="get" aria-label="입찰공고 검색">
+          <div class="field field-wide">
+            <label for="q">키워드</label>
+            <input id="q" name="q" type="search" placeholder="예: 청소, CCTV…" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field field-kind">
+            <label for="kind">구분</label>
+            <select id="kind" name="kind">
+              <option value="">전체</option>
+              <option>물품</option>
+              <option>용역</option>
+              <option>공사</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="region">참가 가능 지역</label>
+            <select id="region" name="region">
+              <option value="">전국</option>
+              <option>서울</option><option>부산</option><option>대구</option><option>인천</option><option>광주</option><option>대전</option><option>울산</option><option>세종</option><option>경기</option><option>강원</option><option>충북</option><option>충남</option><option>전북</option><option>전남</option><option>경북</option><option>경남</option><option>제주</option>
+            </select>
+          </div>
+          <button class="btn" type="submit">검색</button>
+        </form>
+        <p class="hero-alt"><a href="alerts.html">매일 아침 메일로 받기</a>7일 무료, 카드 등록 없음</p>
+      </div>
+
+      <figure class="stage-fig">
+        <div class="stage" id="stage" aria-hidden="true">
+          <div class="slip">
+            <span>키워드 <b>청소, CCTV, 홈페이지</b></span>
+            <span>소재지 <b>서울</b></span>
+            <span class="slip-count">남은 공고 <span id="stage-count">2</span>건</span>
+          </div>
+
+          <div class="tray"><span>조건 밖 <b id="stage-out">6</b>건</span></div>
+
+          <div class="env-wrap">
+            <div class="env">
+              <svg class="env-flap" viewBox="0 0 62 16" preserveAspectRatio="none"><polygon points="0,16 31,0 62,16"/></svg>
+              <div class="env-back"></div>
+            </div>
+          </div>
+
+          <div class="sheet out s1"><span class="k">공사</span><p class="t">하수관로 정비공사</p><p class="o">충청남도 아산시</p><p class="a">12.5억원</p></div>
+          <div class="sheet out s2"><span class="k">용역</span><p class="t">구정 홍보영상 제작 용역</p><p class="o">서울특별시 마포구</p><p class="a">2,700만원</p></div>
+          <div class="sheet out region s3"><span class="k">물품</span><p class="t"><span class="kw">CCTV</span> 카메라 및 저장장치 구매설치</p><p class="o">부산광역시 북구</p><p class="a">1.54억원</p><span class="strike"></span><span class="xtag">부산 업체만 참가</span></div>
+          <div class="sheet out s4"><span class="k">용역</span><p class="t">2027년 도로변 가로수 전정 및 병해충 방제 용역</p><p class="o">대구광역시 수성구</p><p class="a">8,500만원</p></div>
+          <div class="sheet out s5"><span class="k">공사</span><p class="t">○○초등학교 외벽 도장공사</p><p class="o">경기도교육청</p><p class="a">3.1억원</p></div>
+          <div class="sheet out s6"><span class="k">물품</span><p class="t">사무용 노트북 구매(50대)</p><p class="o">한국전력공사</p><p class="a">7,250만원</p></div>
+          <div class="sheet hit s7"><span class="k">용역</span><p class="t"><span class="kw">홈페이지</span> 유지관리 및 보안취약점 점검 용역</p><p class="o">부산광역시 해운대구</p><p class="a">4,800만원</p><span class="seal far"><span class="seal-l">마감</span><span class="seal-n">D-7</span></span></div>
+          <div class="sheet hit s8"><span class="k">용역</span><p class="t">2027년 청사 시설물 <span class="kw">청소</span>용역</p><p class="o">서울특별시 강남구</p><p class="a">1.3억원</p><span class="seal"><span class="seal-l">마감</span><span class="seal-n">D-4</span></span></div>
+
+          <div class="env-wrap front">
+            <div class="env">
+              <div class="env-front">
+                <svg viewBox="0 0 62 26" preserveAspectRatio="none"><polygon class="pocket" points="0,0 31,5 62,0 62,26 0,26"/></svg>
+                <div class="env-label"><span class="env-time">오전 7:00</span><span class="env-sub">새 공고 2건</span></div>
+                <div class="env-post">받는 곳<br>우리 회사 메일함</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption class="stage-cap">
+          <span>조건을 저장하면, 새 공고 8건 가운데 맞는 2건만 아침 7시 메일로 갑니다. 서울 업체가 참가할 수 없는 지역제한 공고는 뺍니다.</span>
+          <button class="replay" type="button" id="replay" hidden>다시 보기</button>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="today" aria-label="오늘 수집 현황">
+    <div class="wrap today-in">
+      <dl class="stats">
+        <div><dt>오늘 새 공고</dt><dd><span class="num" data-count="8">8</span><small>건</small></dd></div>
+        <div><dt>48시간 안에 마감</dt><dd><span class="num" data-count="0">0</span><small>건</small></dd></div>
+        <div class="src"><dt>나라장터 데이터 수집</dt><dd><time datetime="2026-12-08T02:15">12-08 02:15</time></dd></div>
+      </dl>
+      <nav class="trades" aria-labelledby="trades-h">
+        <h2 id="trades-h">많이 찾는 업종</h2>
+        <ul class="chips">
+          <li><a href="/k/청소">청소</a></li>
+          <li><a href="/k/방역">방역</a></li>
+          <li><a href="/k/시설관리">시설관리</a></li>
+          <li><a href="/k/경비">경비</a></li>
+          <li><a href="/k/CCTV">CCTV</a></li>
+          <li><a href="/k/홈페이지">홈페이지</a></li>
+          <li><a href="/k/소프트웨어">소프트웨어</a></li>
+          <li><a href="/k/인쇄">인쇄</a></li>
+          <li><a href="/k/급식">급식</a></li>
+          <li><a href="/k/조경">조경</a></li>
+          <li><a href="/k/도장">도장</a></li>
+          <li><a href="/k/전기">전기</a></li>
+          <li><a href="/k/소방">소방</a></li>
+          <li><a href="/k/통신">통신</a></li>
+          <li><a href="/k/폐기물">폐기물</a></li>
+          <li><a href="/k/측량">측량</a></li>
+        </ul>
+      </nav>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="list-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="list-h">진행 중인 공고<span class="count">16건</span></h2>
+        <div class="sorts" role="group" aria-label="정렬">
+          <button type="button" data-sort="new" aria-pressed="true">최신순</button>
+          <button type="button" data-sort="due" aria-pressed="false">마감 임박순</button>
+          <button type="button" data-sort="amt" aria-pressed="false">금액 큰순</button>
+        </div>
+      </div>
+
+      <div class="ledger-cols" aria-hidden="true"><span>구분</span><span>공고명과 공고기관</span><span>참가 지역</span><span class="r">추정가격</span><span class="r">마감</span></div>
+      <ol class="ledger" id="ledger">
+        <li class="row rv" style="--i:0" data-new="8" data-due="202612151000" data-amt="1250000000">
+          <span class="kind">공사</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012087-000">하수관로 정비공사</a><span class="row-o">충청남도 아산시, 제한경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>충청남도</span>
+          <span class="row-a"><span class="vh">추정가격: </span>12.5억원</span>
+          <span class="row-d"><span class="seal far"><span class="seal-l">마감</span><span class="seal-n">D-7</span></span><time datetime="2026-12-15T10:00">12-15 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:1" data-new="7" data-due="202612121000" data-amt="27000000">
+          <span class="kind">용역</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012056-000">구정 홍보영상 제작 용역</a><span class="row-o">서울특별시 마포구, 일반경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>제한 없음</span>
+          <span class="row-a"><span class="vh">추정가격: </span>2,700만원</span>
+          <span class="row-d"><span class="seal"><span class="seal-l">마감</span><span class="seal-n">D-4</span></span><time datetime="2026-12-12T10:00">12-12 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:2" data-new="6" data-due="202612151000" data-amt="154000000">
+          <span class="kind">물품</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012085-000">CCTV 카메라 및 저장장치 구매설치</a><span class="row-o">부산광역시 북구, 제한경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>부산광역시</span>
+          <span class="row-a"><span class="vh">추정가격: </span>1.54억원</span>
+          <span class="row-d"><span class="seal far"><span class="seal-l">마감</span><span class="seal-n">D-7</span></span><time datetime="2026-12-15T10:00">12-15 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:3" data-new="5" data-due="202612121000" data-amt="85000000">
+          <span class="kind">용역</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012054-000">2027년 도로변 가로수 전정 및 병해충 방제 용역</a><span class="row-o">대구광역시 수성구, 제한경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>대구광역시</span>
+          <span class="row-a"><span class="vh">추정가격: </span>8,500만원</span>
+          <span class="row-d"><span class="seal"><span class="seal-l">마감</span><span class="seal-n">D-4</span></span><time datetime="2026-12-12T10:00">12-12 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:4" data-new="4" data-due="202612151000" data-amt="310000000">
+          <span class="kind">공사</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012083-000">○○초등학교 외벽 도장공사</a><span class="row-o">경기도교육청, 제한경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>경기도</span>
+          <span class="row-a"><span class="vh">추정가격: </span>3.1억원</span>
+          <span class="row-d"><span class="seal far"><span class="seal-l">마감</span><span class="seal-n">D-7</span></span><time datetime="2026-12-15T10:00">12-15 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:5" data-new="3" data-due="202612121000" data-amt="72500000">
+          <span class="kind">물품</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012052-000">사무용 노트북 구매(50대)</a><span class="row-o">한국전력공사, 일반경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>제한 없음</span>
+          <span class="row-a"><span class="vh">추정가격: </span>7,250만원</span>
+          <span class="row-d"><span class="seal"><span class="seal-l">마감</span><span class="seal-n">D-4</span></span><time datetime="2026-12-12T10:00">12-12 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:6" data-new="2" data-due="202612151000" data-amt="48000000">
+          <span class="kind">용역</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012081-000">홈페이지 유지관리 및 보안취약점 점검 용역</a><span class="row-o">부산광역시 해운대구, 일반경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>제한 없음</span>
+          <span class="row-a"><span class="vh">추정가격: </span>4,800만원</span>
+          <span class="row-d"><span class="seal far"><span class="seal-l">마감</span><span class="seal-n">D-7</span></span><time datetime="2026-12-15T10:00">12-15 10:00</time></span>
+        </li>
+        <li class="row rv" style="--i:7" data-new="1" data-due="202612121000" data-amt="130000000">
+          <span class="kind">용역</span>
+          <div class="row-main"><a class="row-t" href="/bid/R26BK90012050-000">2027년 청사 시설물 청소용역</a><span class="row-o">서울특별시 강남구, 제한경쟁</span></div>
+          <span class="row-r"><span class="vh">참가 지역: </span>서울특별시</span>
+          <span class="row-a"><span class="vh">추정가격: </span>1.3억원</span>
+          <span class="row-d"><span class="seal"><span class="seal-l">마감</span><span class="seal-n">D-4</span></span><time datetime="2026-12-12T10:00">12-12 10:00</time></span>
+        </li>
+      </ol>
+      <div class="ledger-foot">
+        <span>16건 가운데 8건 표시</span>
+        <span class="key"><i aria-hidden="true"></i>빨간 관인은 마감 5일 이내, 먹 관인은 그 이후</span>
+        <a class="btn btn-ghost btn-sm" href="index.html?page=2">다음 8건 보기</a>
+      </div>
+      <p class="vh" aria-live="polite" id="sort-status"></p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="band-h">
+    <div class="wrap band-in">
+      <div>
+        <h2 id="band-h">찾는 공고, 매일 아침 메일로 받으세요</h2>
+        <p>지역제한 때문에 참가 못 하는 공고는 빼고, 마감 48시간 전에 한 번 더 알려드립니다.</p>
+        <ul class="terms">
+          <li>7일 무료</li>
+          <li>카드 등록 없음</li>
+          <li>이후 30일 9,900원</li>
+          <li>자동결제 없음</li>
+        </ul>
+      </div>
+      <a class="btn btn-light" href="alerts.html#signup">7일 무료로 시작하기</a>
+    </div>
+  </section>
+
+  <section class="sec" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <h2 id="how-h">이용 방법</h2>
+      <ol class="gyeoljae rv">
+        <li>
+          <h3 class="gj-h"><span>1</span>조건 저장</h3>
+          <div class="gj-box"><span class="dojang" aria-hidden="true">1분</span></div>
+          <p class="gj-p">키워드, 우리 회사 소재지, 금액 범위를 1분 안에 입력합니다.</p>
+        </li>
+        <li>
+          <h3 class="gj-h"><span>2</span>매일 아침 7시 메일</h3>
+          <div class="gj-box"><span class="dojang" aria-hidden="true">07:00</span></div>
+          <p class="gj-p">조건에 맞는 새 공고만 골라 보냅니다. 없는 날은 보내지 않습니다.</p>
+        </li>
+        <li>
+          <h3 class="gj-h"><span>3</span>마감 48시간 전 재알림</h3>
+          <div class="gj-box"><span class="dojang" aria-hidden="true">D-2</span></div>
+          <p class="gj-p">놓치기 쉬운 마감을 한 번 더 알려드립니다.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html" translate="no"><span class="brand-mark" aria-hidden="true">입</span>입찰알리미</a>
+        <ul class="foot-legal">
+          <li><a href="alerts.html">맞춤 알림</a></li>
+          <li><a href="alerts.html#faq">자주 묻는 질문</a></li>
+          <li><a href="/terms">이용약관</a></li>
+          <li><a href="/terms#refund">환불정책</a></li>
+          <li><a href="/terms#privacy">개인정보처리방침</a></li>
+        </ul>
+      </div>
+      <nav aria-labelledby="foot-cat-h">
+        <h2 id="foot-cat-h">구분과 지역별 공고</h2>
+        <ul>
+          <li><a href="/kind/물품">물품 입찰공고</a></li>
+          <li><a href="/kind/용역">용역 입찰공고</a></li>
+          <li><a href="/kind/공사">공사 입찰공고</a></li>
+          <li><a href="/region/서울">서울</a></li><li><a href="/region/부산">부산</a></li><li><a href="/region/대구">대구</a></li><li><a href="/region/인천">인천</a></li><li><a href="/region/광주">광주</a></li><li><a href="/region/대전">대전</a></li><li><a href="/region/울산">울산</a></li><li><a href="/region/세종">세종</a></li><li><a href="/region/경기">경기</a></li><li><a href="/region/강원">강원</a></li><li><a href="/region/충북">충북</a></li><li><a href="/region/충남">충남</a></li><li><a href="/region/전북">전북</a></li><li><a href="/region/전남">전남</a></li><li><a href="/region/경북">경북</a></li><li><a href="/region/경남">경남</a></li><li><a href="/region/제주">제주</a></li><li><a href="/c">분류별 공고 전체 보기</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot-note">
+      <p>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</p>
+      <p>사업자 정보 등록 준비 중입니다. 등록 전에는 결제를 받지 않습니다.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

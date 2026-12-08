@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>나라장터 입찰공고 검색, 맞춤 이메일 알림 | 입찰알리미</title>
+<meta name="description" content="물품, 용역, 공사 입찰공고를 키워드와 지역, 금액으로 검색하고 우리 회사 조건에 맞는 새 공고만 매일 아침 이메일로 받아보세요. 7일 무료.">
+<meta name="theme-color" content="#070b15">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html" translate="no">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><circle class="ring" cx="13" cy="13" r="11"/><path class="arm" d="M13 13 L13 2 A11 11 0 0 1 23.5 9.6 Z"/></svg>
+      <span>입찰알리미</span>
+    </a>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="index.html" aria-current="page">공고 검색</a>
+      <a class="opt" href="alerts.html#how">이용 방법</a>
+      <a class="opt" href="alerts.html#price">요금</a>
+      <a class="btn btn-sig btn-sm" href="alerts.html">무료로 시작</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="h1">
+    <div class="wrap">
+      <div>
+        <h1 id="h1">나라장터 입찰공고, 우리 회사 것만 골라 보세요</h1>
+        <p class="lead">물품, 용역, 공사 공고를 매시간 모읍니다. 키워드와 지역, 금액만 정해 두면 조건에 맞는 새 공고만 매일 아침 7시에 메일로 보내드립니다.</p>
+
+        <form class="search" method="get" action="index.html" role="search">
+          <div class="q">
+            <label for="q">키워드</label>
+            <input id="q" name="q" type="search" autocomplete="off" placeholder="예: 청소, CCTV, 홈페이지, 도장공사…">
+          </div>
+          <div>
+            <label for="kind">구분</label>
+            <select id="kind" name="kind">
+              <option value="" selected>전체</option><option>물품</option><option>용역</option><option>공사</option>
+            </select>
+          </div>
+          <div>
+            <label for="region">참가 가능 지역</label>
+            <select id="region" name="region">
+              <option value="" selected>전국</option><option>서울</option><option>부산</option><option>대구</option><option>인천</option><option>광주</option><option>대전</option><option>울산</option><option>세종</option><option>경기</option><option>강원</option><option>충북</option><option>충남</option><option>전북</option><option>전남</option><option>경북</option><option>경남</option><option>제주</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-light">검색</button>
+        </form>
+      </div>
+
+      <!-- Signature: the collection board. HTML holds the finished state; app.js replays how it got there. -->
+      <figure class="board filtered" id="board" aria-labelledby="board-title">
+        <div class="board-head">
+          <h2 id="board-title">수집 현황</h2>
+          <span class="when">12월 8일 02:15 수집분</span>
+          <span class="prog" id="prog" aria-hidden="true"></span>
+        </div>
+        <div class="board-body">
+          <div class="mapcol">
+            <div class="sweep" aria-hidden="true"></div>
+            <svg class="map" viewBox="0 0 230 296" role="img" aria-label="17개 시도 도식. 이번 수집분 8건은 서울 2건, 부산 2건, 충남 1건, 대구 1건, 경기 1건, 지역 미표시 1건이며, 예시 조건에 맞는 공고는 부산의 2건입니다.">
+              <g class="scope" aria-hidden="true"><circle cx="114" cy="148" r="56"/><circle cx="114" cy="148" r="104"/><circle cx="114" cy="148" r="152"/><path d="M114 0 V296 M0 148 H230"/></g>
+              <g class="tile" data-r="인천" transform="translate(1,1)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">인천</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile has" data-r="서울" transform="translate(59,1)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">서울</text><text class="cnt" x="26" y="38">2</text></g>
+              <g class="tile has" data-r="경기" transform="translate(117,1)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">경기</text><text class="cnt" x="26" y="38">1</text></g>
+              <g class="tile" data-r="강원" transform="translate(175,1)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">강원</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile has" data-r="충남" transform="translate(1,59)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">충남</text><text class="cnt" x="26" y="38">1</text></g>
+              <g class="tile" data-r="세종" transform="translate(59,59)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">세종</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="충북" transform="translate(117,59)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">충북</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="경북" transform="translate(175,59)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">경북</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="전북" transform="translate(1,117)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">전북</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="대전" transform="translate(59,117)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">대전</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile has" data-r="대구" transform="translate(117,117)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">대구</text><text class="cnt" x="26" y="38">1</text></g>
+              <g class="tile" data-r="울산" transform="translate(175,117)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">울산</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="광주" transform="translate(1,175)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">광주</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="전남" transform="translate(59,175)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">전남</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile" data-r="경남" transform="translate(117,175)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">경남</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="tile has match" data-r="부산" transform="translate(175,175)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">부산</text><text class="cnt" x="26" y="38">2</text></g>
+              <g class="tile" data-r="제주" transform="translate(30,242)"><rect class="pulse" width="52" height="52" rx="10"/><rect class="base" width="52" height="52" rx="10"/><text class="nm" x="26" y="26">제주</text><text class="cnt" x="26" y="38">0</text></g>
+              <g class="nation" data-r="전국" transform="translate(117,248)"><rect width="110" height="40" rx="8"/><text x="55" y="20">지역 미표시 1</text></g>
+            </svg>
+          </div>
+
+          <div class="feedcol">
+            <div class="cond">
+              <h3>예시 조건</h3>
+              <dl>
+                <dt>키워드</dt><dd>CCTV, 홈페이지</dd>
+                <dt>소재지</dt><dd>부산</dd>
+              </dl>
+            </div>
+            <div class="tick-head"><span id="ticker-label">이번 수집분 공고</span><span class="num" id="tally">8 / 8</span></div>
+            <ol class="ticker" id="ticker" aria-labelledby="ticker-label" reversed>
+              <li><span class="k">용역</span><span class="t">2027년 청사 시설물 청소용역</span></li>
+              <li class="hit"><span class="k">용역</span><span class="t">홈페이지 유지관리 및 보안취약점 점검 용역</span></li>
+              <li><span class="k">물품</span><span class="t">사무용 노트북 구매(50대)</span></li>
+              <li><span class="k">공사</span><span class="t">○○초등학교 외벽 도장공사</span></li>
+            </ol>
+            <div class="outbox" aria-live="off">
+              <b class="n" id="outn">2</b>
+              <p>오전 7시 메일에 담을 공고<span id="outt">CCTV 카메라 및 저장장치 구매설치 외 1건</span></p>
+            </div>
+          </div>
+        </div>
+        <figcaption class="board-foot">
+          <span>공고는 매시간 모읍니다. 화면은 마지막 수집분을 다시 보여 줍니다.</span>
+          <button type="button" id="board-toggle" aria-pressed="false" hidden>멈춤</button>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="counters" aria-label="오늘의 수집 현황">
+    <div class="wrap">
+      <div class="counter"><b><span class="num" data-count="8">8</span><small>건</small></b><span>오늘 새 공고</span></div>
+      <div class="counter"><b><span class="num" data-count="16">16</span><small>건</small></b><span>진행 중인 공고</span></div>
+      <div class="counter zero"><a href="index.html?sort=clse" rel="nofollow"><b><span class="num" data-count="0">0</span><small>건</small></b><span>48시간 안에 마감</span></a></div>
+      <p class="note"><strong>조달청 나라장터 공개 데이터</strong>를 매시간 모읍니다. 이 시안의 공고와 숫자는 테스트용 예시 데이터이고, 실제 화면에는 마지막 수집 시각과 그때의 건수가 나옵니다.</p>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="list-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="list-title">진행 중인 공고</h2>
+        <div class="listmeta">
+          <span class="count">16건 가운데 8건 표시</span>
+          <span class="seg" role="group" aria-label="정렬">
+            <b aria-current="true">최신순</b><a href="index.html?sort=clse" rel="nofollow">마감 임박순</a><a href="index.html?sort=amt" rel="nofollow">금액 큰순</a>
+          </span>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="lbl">많이 찾는 업종</span>
+        <a class="chip" href="#">청소</a><a class="chip" href="#">방역</a><a class="chip" href="#">시설관리</a><a class="chip" href="#">경비</a><a class="chip" href="#">CCTV</a><a class="chip" href="#">홈페이지</a><a class="chip" href="#">소프트웨어</a><a class="chip" href="#">인쇄</a><a class="chip" href="#">급식</a><a class="chip" href="#">조경</a><a class="chip" href="#">도장</a><a class="chip" href="#">전기</a>
+      </div>
+
+      <div class="bids" id="bids">
+        <div class="bid-head" aria-hidden="true"><span>공고</span><span>추정가격</span><span>마감</span></div>
+
+        <a class="bid today" style="--i:0" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">공사</span><span class="m">충청남도 아산시</span><span class="m">제한경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">하수관로 정비공사</div>
+            <div class="meta"><span class="m">참가 지역 충청남도</span><span class="m">하수도공사</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>12.5억원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today" style="--i:1" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">용역</span><span class="m">서울특별시 마포구</span><span class="m">일반경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">구정 홍보영상 제작 용역</div>
+            <div class="meta"><span class="m">지역 제한 없음</span><span class="m">동영상제작서비스</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>2,700만원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today hit" style="--i:2" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">물품</span><span class="m">부산광역시 북구</span><span class="m">제한경쟁</span><span class="m new">오늘 등록</span><span class="m pick">예시 조건에 맞음</span></div>
+            <div class="t">CCTV 카메라 및 저장장치 구매설치</div>
+            <div class="meta"><span class="m">참가 지역 부산광역시</span><span class="m">영상감시장치</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>1.54억원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today" style="--i:3" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">용역</span><span class="m">대구광역시 수성구</span><span class="m">제한경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">2027년 도로변 가로수 전정 및 병해충 방제 용역</div>
+            <div class="meta"><span class="m">참가 지역 대구광역시</span><span class="m">조경관리서비스</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>8,500만원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today" style="--i:4" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">공사</span><span class="m">경기도교육청</span><span class="m">제한경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">○○초등학교 외벽 도장공사</div>
+            <div class="meta"><span class="m">참가 지역 경기도</span><span class="m">도장공사</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>3.1억원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today" style="--i:5" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">물품</span><span class="m">한국전력공사</span><span class="m">일반경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">사무용 노트북 구매(50대)</div>
+            <div class="meta"><span class="m">지역 제한 없음</span><span class="m">노트북컴퓨터</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>7,250만원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today hit" style="--i:6" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">용역</span><span class="m">부산광역시 해운대구</span><span class="m">일반경쟁</span><span class="m new">오늘 등록</span><span class="m pick">예시 조건에 맞음</span></div>
+            <div class="t">홈페이지 유지관리 및 보안취약점 점검 용역</div>
+            <div class="meta"><span class="m">지역 제한 없음</span><span class="m">웹사이트유지보수서비스</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>4,800만원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+        <a class="bid today" style="--i:7" href="#">
+          <div class="main">
+            <div class="meta"><span class="tag">용역</span><span class="m">서울특별시 강남구</span><span class="m">제한경쟁</span><span class="m new">오늘 등록</span></div>
+            <div class="t">2027년 청사 시설물 청소용역</div>
+            <div class="meta"><span class="m">참가 지역 서울특별시</span><span class="m">건물청소서비스</span></div>
+          </div>
+          <div class="amt"><span class="lbl-m">추정가격</span>1.3억원</div>
+          <div class="due"><span class="dd">D-7</span><span class="when">12-15 10:00 마감</span></div>
+        </a>
+      </div>
+      <div class="listfoot">
+        <span>왼쪽 회색 선은 오늘 등록, 신호색 선은 위 예시 조건에 맞는 공고입니다.</span>
+        <a class="btn btn-ghost btn-sm" href="index.html?page=2">다음 공고 보기</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="band-title">
+    <div class="wrap">
+      <div class="band-in">
+        <div>
+          <h2 id="band-title">찾는 공고, 매일 아침 메일로 받으세요</h2>
+          <p>지역제한 때문에 참가 못 하는 공고는 빼고, 마감 48시간 전에 한 번 더 알려드립니다.</p>
+          <ul class="facts">
+            <li>7일 무료</li><li>카드 등록 없음</li><li class="price">이후 30일 9,900원</li><li>자동결제 없음</li>
+          </ul>
+        </div>
+        <a class="btn btn-sig" href="alerts.html" rel="nofollow">7일 무료로 시작하기</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec flush" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="how-title">이용 방법</h2></div>
+      <ol class="steps" id="steps">
+        <li class="track" aria-hidden="true"></li>
+        <li class="step"><span class="no">1</span><span class="at">한 번, 1분</span><h3>조건 저장</h3><p>키워드, 우리 회사 소재지, 금액 범위를 1분 안에 입력합니다.</p></li>
+        <li class="step"><span class="no">2</span><span class="at">매일 오전 7시</span><h3>아침 메일</h3><p>조건에 맞는 새 공고만 골라 보냅니다. 없는 날은 보내지 않습니다.</p></li>
+        <li class="step"><span class="no">3</span><span class="at">마감 48시간 전</span><h3>마감 재알림</h3><p>놓치기 쉬운 마감을 한 번 더 알려드립니다.</p></li>
+      </ol>
+      <p class="more-links"><a href="alerts.html#how">자세히 보기</a><a href="alerts.html#faq">자주 묻는 질문</a></p>
+    </div>
+  </section>
+
+  <section class="sec flush" aria-labelledby="browse-title">
+    <div class="wrap">
+      <div class="sec-head"><h2 id="browse-title">구분, 지역별 공고</h2></div>
+      <div class="browse">
+        <h3>구분</h3>
+        <ul><li><a href="#">물품 입찰공고</a></li><li><a href="#">용역 입찰공고</a></li><li><a href="#">공사 입찰공고</a></li><li><a href="#">분류별 공고 전체</a></li></ul>
+      </div>
+      <div class="browse">
+        <h3>지역</h3>
+        <ul><li><a href="#">서울</a></li><li><a href="#">부산</a></li><li><a href="#">대구</a></li><li><a href="#">인천</a></li><li><a href="#">광주</a></li><li><a href="#">대전</a></li><li><a href="#">울산</a></li><li><a href="#">세종</a></li><li><a href="#">경기</a></li><li><a href="#">강원</a></li><li><a href="#">충북</a></li><li><a href="#">충남</a></li><li><a href="#">전북</a></li><li><a href="#">전남</a></li><li><a href="#">경북</a></li><li><a href="#">경남</a></li><li><a href="#">제주</a></li></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</p>
+    <p>사업자 정보 등록 준비 중입니다. 등록 전에는 결제를 받지 않습니다.</p>
+    <ul><li><a href="#">물품</a></li><li><a href="#">용역</a></li><li><a href="#">공사</a></li><li><a href="#">분류별</a></li><li><a href="alerts.html">맞춤 알림</a></li><li><a href="#">이용약관</a></li><li><a href="#">환불정책</a></li><li><a href="#">개인정보처리방침</a></li></ul>
+  </div>
+</footer>
+</body>
+</html>

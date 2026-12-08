@@ -28,12 +28,12 @@ export function matches(sub, bid, nowStr = kstNowStr()) {
 // tag: 주소 뒤에 붙일 쿼리(HTML 이스케이프된 상태). 아침 메일에서 온 방문을 새 유입과 구분하는 데 쓴다
 export function bidRowHtml(b, origin, tag = "") {
   const dd = dday(b.clse_dt);
-  const hot = dd === "오늘 마감" || /^D-[1-3]$/.test(dd);
+  const hot = dd === "오늘 마감" || /^D-[1-5]$/.test(dd);
   return `<tr><td style="padding:12px 4px;border-bottom:1px solid #e5e9ef">
     <div style="font-size:12px;color:#56616e">${esc(b.kind)} · ${esc(b.dminstt || b.org)}${b.contract_method ? ` · ${esc(b.contract_method)}` : ""}</div>
     <a href="${origin}/bid/${encodeURIComponent(b.id)}${tag}" style="display:block;margin:2px 0 4px;font-size:15px;font-weight:700;color:#16324f;text-decoration:none">${esc(b.name)}</a>
     <div style="font-size:13px;color:#1a2430">추정가격 <b>${b.presmpt ? won(b.presmpt) : "-"}</b> · 마감 <b>${esc((b.clse_dt || "").slice(0, 16))}</b>
-      ${dd ? `<span style="display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;${hot ? "background:#c0392b;color:#fff" : "background:#eef1f5;color:#3b4a5a"}">${dd}</span>` : ""}${b.regions ? ` · 지역 ${esc(b.regions)}` : ""}</div>
+      ${dd ? `<span style="display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;${hot ? "background:#b3141f;color:#fff" : "background:#eef1f5;color:#3b4a5a"}">${dd}</span>` : ""}${b.regions ? ` · 지역 ${esc(b.regions)}` : ""}</div>
   </td></tr>`;
 }
 
