@@ -7,7 +7,7 @@ import { track, trackVisit, vidOf, botName, attOf } from "./track.js";
 import { ogPng } from "./og.js";
 import { esc, randomId, safeEqual, kstNowStr, KIND_LIST, REGIONS, regionNeedles, normEmail, hmacHex, bizInfo, UNSUB_WHY, canonicalTarget, isIndexNowKey, indexNowPayload, redact, replyTo } from "./util.js";
 // [WS0] 공용 HTTP 도구와 처리기 사슬
-import { SEC, PRIVATE, html, json, text, cspFor, originOf, isLocal, readCapped, limited, BODY_MAX, bodyCap, assertSafeEnv, csrfOk, isAdmin, siteIsLocal } from "./http.js";
+import { SEC, PRIVATE, html, json, text, cspFor, isPrivate, originOf, isLocal, readCapped, limited, BODY_MAX, bodyCap, assertSafeEnv, csrfOk, isAdmin, siteIsLocal } from "./http.js";
 import { meterEnv } from "./features/common.js";
 import * as session from "./session.js";
 import * as mock from "./mock.js";
@@ -232,17 +232,29 @@ async function sitemapBids(req, env, part) {
 
 // 수집 직후 새 공고 주소를 IndexNow(네이버·Bing)에 알린다. INDEXNOW_KEY 가 있을 때만, 테스트 모드·내 PC 에서는 보내지 않는다.
 // 실패해도 수집을 막지 않고 기록만 남긴다.
+// 429(너무 잦음)를 받은 곳은 24시간 쉰다. 쉬는 동안 생긴 공고는 sitemap 으로 알려진다.
 const INDEXNOW_ENDPOINTS = ["https://api.indexnow.org/indexnow", "https://searchadvisor.naver.com/indexnow"];
+const INDEXNOW_PAUSE_MS = 24 * 3600 * 1000;
 async function indexNow(env, origin, paths) {
   if (env.G2B_MOCK === "1") return;
   const payload = indexNowPayload(env.INDEXNOW_KEY, origin, paths);
   if (!payload) return;
   const body = JSON.stringify(payload);
+  const now = Date.now();
+  let paused = {};
+  try { paused = JSON.parse((await env.DB.prepare("SELECT v FROM meta WHERE k='indexnow_pause'").first())?.v || "{}") || {}; } catch {}
+  let changed = false;
   for (const ep of INDEXNOW_ENDPOINTS) {
+    const host = new URL(ep).hostname;
+    if (Number(paused[host] || 0) > now) continue;
     try {
       const r = await fetch(ep, { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) await logEvent(env, "warn", "indexnow", `${new URL(ep).hostname} ${r.status}`);
-    } catch (e) { await logEvent(env, "warn", "indexnow", `${new URL(ep).hostname} ${e?.message || e}`); }
+      if (r.status === 429) { paused[host] = now + INDEXNOW_PAUSE_MS; changed = true; }
+      if (!r.ok) await logEvent(env, "warn", "indexnow", `${host} ${r.status}${r.status === 429 ? " (24시간 쉼)" : ""}`);
+    } catch (e) { await logEvent(env, "warn", "indexnow", `${host} ${e?.message || e}`); }
+  }
+  if (changed) {
+    try { await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('indexnow_pause', ?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(paused)).run(); } catch {}
   }
 }
 
@@ -251,7 +263,8 @@ async function syncAndPing(env, origin) {
   if (!isIndexNowKey(env.INDEXNOW_KEY) || env.G2B_MOCK === "1" || !origin || !r?.stamp) return;
   try {
     const { results } = await env.DB.prepare(`SELECT id FROM bids WHERE first_seen = ? AND ntce_kind <> '취소공고' AND ${LATEST} LIMIT 2000`).bind(r.stamp).all();
-    if (results.length) await indexNow(env, origin, [...results.map((x) => `/bid/${encodeURIComponent(x.id)}`), "/", ...KIND_LIST.map((k) => `/kind/${encodeURIComponent(k)}`)]);
+    // 새 공고 주소만 보낸다. 바뀌지 않은 첫 화면·분류 주소를 매시간 다시 보내면 스팸으로 보고 429 로 막힌다 (그 주소들은 sitemap 에 있다)
+    if (results.length) await indexNow(env, origin, results.map((x) => `/bid/${encodeURIComponent(x.id)}`));
   } catch (e) { await logEvent(env, "warn", "indexnow", e?.message || e); }
 }
 
@@ -806,7 +819,13 @@ export default {
       const isHtml = (res.headers.get("content-type") || "").startsWith("text/html");
       // 로그인한 사람의 페이지는 캐시하지 않는다
       if (env.USER && isHtml) for (const [k, v] of Object.entries(PRIVATE)) res.headers.set(k, v);
-      if (isHtml) res.headers.set("content-security-policy", cspFor(env, res));
+      if (isHtml) {
+        res.headers.set("content-security-policy", cspFor(env, res));
+        // 로그인·관리 페이지(캐시 금지)에는 Cloudflare 가 웹 분석 스크립트를 끼워 넣지 않게 한다 (그 페이지 CSP 는 'self' 만 허락).
+        // 공개 페이지에는 붙이지 않는다: no-transform 은 Cloudflare 의 Brotli/Gzip 압축까지 끈다 (공개 페이지 약 4.8배 커짐)
+        const cc = res.headers.get("cache-control") || "";
+        if (isPrivate(res) && !/no-transform/.test(cc)) res.headers.set("cache-control", `${cc}, no-transform`);
+      }
       if (rowsMeter) { try { res.headers.set("x-rows-read", String(rowsMeter.total())); } catch {} }
       // 방문 집계: 응답을 기다리게 하지 않는다. 요청 한 번에 DB 쓰기 한 번 (봇은 종류별 횟수만)
       if (req.method === "GET" && res.status === 200 && (isHtml || url.pathname === "/robots.txt" || url.pathname.startsWith("/sitemap"))) {

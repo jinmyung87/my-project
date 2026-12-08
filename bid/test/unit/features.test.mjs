@@ -56,7 +56,7 @@ test("guest: login-gated pages redirect; public pages render with strict CSP", a
     const t = await r.text();
     assert.equal(r.status, 200, p);
     assert.equal(inlineJs(t), 0, p);
-    assert.match(r.headers.get("content-security-policy"), /script-src 'self';/);
+    assert.match(r.headers.get("content-security-policy"), /script-src 'self'( https:\/\/static\.cloudflareinsights\.com)?;/);
   }
   const l = await (await g.get("/login")).text();
   assert.ok(l.includes('id="login-kakao"') && l.includes('id="login-google"') && inlineJs(l) === 0);
@@ -75,7 +75,7 @@ test("profile, badges on list and detail, autofill without CEO name, watches", a
   const me = await u.get("/me");
   const mt = await me.text();
   assert.equal(me.status, 200);
-  assert.equal(me.headers.get("cache-control"), "no-store, private");
+  assert.equal(me.headers.get("cache-control"), "no-store, private, no-transform");
   assert.ok(mt.includes('src="/me.js"') && inlineJs(mt) === 0);
   assert.ok(mt.includes("미국 소재 Anthropic으로 전송됩니다"));
   // 저장

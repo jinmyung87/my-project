@@ -13,7 +13,7 @@ const sqlOnce = (q) => JSON.parse(execSync(`npx wrangler d1 execute bid-alert --
 const sql = (q) => { for (let i = 0; ; i++) { try { return sqlOnce(q); } catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 const browser = () => client((u, i) => fetch(u, i), BASE);
 const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin)\.js"/.test(m[1])).length + (t.match(/<[^>]+\son[a-z]+\s*=/g) || []).length;
-const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && c.includes("script-src 'self';") && c.includes("frame-ancestors 'none'"); };
+const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && /script-src 'self'( https:\/\/static\.cloudflareinsights\.com)?;/.test(c) && c.includes("frame-ancestors 'none'"); };
 const ADMIN_K = "900001", ADMIN_G = "mock-google-900001";
 
 sql("DELETE FROM sessions; DELETE FROM users; DELETE FROM settings; DELETE FROM settings_secrets; DELETE FROM audit; DELETE FROM rl; DELETE FROM prompt_history; DELETE FROM subs WHERE id LIKE 'e2eauth%';");
@@ -42,12 +42,12 @@ ok(/^__Host-s=[0-9a-f]{32}\.[0-9a-f]{32}; Path=\/; Max-Age=43200; HttpOnly; Secu
 const acc = await adm.get("/account");
 const acct = await acc.text();
 ok(acc.status === 200 && acct.includes(`<code id="provider-id">${ADMIN_K}</code>`) && acct.includes("카카오 회원번호") && acct.includes("관리자 계정입니다"), "Kakao id shown on the account page");
-ok(acc.headers.get("cache-control") === "no-store, private" && strictCsp(acc) && inlineJs(acct) === 0 && !acct.includes("adsbygoogle"), "logged-in page: no-store private, strict CSP, no ads, no inline script");
+ok(acc.headers.get("cache-control") === "no-store, private, no-transform" && strictCsp(acc) && inlineJs(acct) === 0 && !acct.includes("adsbygoogle"), "logged-in page: no-store private, strict CSP, no ads, no inline script");
 ok(acct.includes('href="/admin"') && /data-csrf="[0-9a-f]{32}"/.test(acct), "header shows 관리 link; body carries data-csrf");
 for (const p of ["/admin", "/admin/settings", "/admin/keys", "/admin/prompts", "/admin/prompts/system.md", "/admin/data", "/admin/jobs", "/admin/users", "/admin/proposals", "/admin/optout"]) {
   const r = await adm.get(p);
   const t = await r.text();
-  ok(r.status === 200 && strictCsp(r) && inlineJs(t) === 0 && t.includes('src="/admin.js"') && r.headers.get("cache-control") === "no-store, private", `admin page ${p}: 200, strict CSP, only /admin.js`);
+  ok(r.status === 200 && strictCsp(r) && inlineJs(t) === 0 && t.includes('src="/admin.js"') && r.headers.get("cache-control") === "no-store, private, no-transform", `admin page ${p}: 200, strict CSP, only /admin.js`);
 }
 const ajs = await adm.get("/admin.js");
 ok(ajs.status === 200 && /javascript/.test(ajs.headers.get("content-type")) && !(await ajs.text()).includes("innerHTML"), "/admin.js served to the admin, no innerHTML");

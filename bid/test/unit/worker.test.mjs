@@ -19,7 +19,8 @@ test("home renders with strict CSP and the login link (mock providers on)", asyn
   const res = await call(env, "/");
   assert.equal(res.status, 200);
   const h = await res.text();
-  assert.match(res.headers.get("content-security-policy"), /script-src 'self';/);
+  assert.match(res.headers.get("content-security-policy"), /script-src 'self' https:\/\/static\.cloudflareinsights\.com;/);
+  assert.doesNotMatch(res.headers.get("cache-control") || "", /no-transform/, "public pages keep Cloudflare compression");
   assert.ok(h.includes('<a href="/login" rel="nofollow">로그인</a>'));
   assert.deepEqual(errors(env), []);
 });

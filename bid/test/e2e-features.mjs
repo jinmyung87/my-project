@@ -24,7 +24,7 @@ const XQ = "<script>alert(1)</script><img src=x onerror=alert(1)>";
 // 인라인 스크립트·이벤트 속성 세기 (따옴표 안 속성 값은 이스케이프된 데이터라 뺀다)
 const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin|me)\.js"/.test(m[1])).length
   + [...t.matchAll(/<[a-zA-Z][^>]*>/g)].filter((m) => /\son[a-z]+\s*=/i.test(m[0].replace(/"[^"]*"|'[^']*'/g, '""'))).length;
-const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && c.includes("script-src 'self';") && c.includes("frame-ancestors 'none'"); };
+const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && /script-src 'self'( https:\/\/static\.cloudflareinsights\.com)?;/.test(c) && c.includes("frame-ancestors 'none'"); };
 const inert = (t) => !t.includes("<script>alert(1)") && !t.includes("<img src=x onerror");
 const cron = async (c) => { await fetch(`${BASE}/__scheduled?cron=${encodeURIComponent(c)}`); await new Promise((r) => setTimeout(r, 2000)); };
 const agent = (p, body, method = "POST", extra = {}) => fetch(BASE + p, { method, redirect: "manual", headers: { authorization: `Bearer ${TOKEN}`, "x-agent-id": "e2ef-pc", ...(body && typeof body === "object" && !(body instanceof Uint8Array) ? { "content-type": "application/json" } : {}), ...extra }, body: body == null ? undefined : body instanceof Uint8Array || typeof body === "string" ? body : JSON.stringify(body) });
@@ -85,7 +85,7 @@ const csrf = await u.csrf("/me");
 ok(/^[0-9a-f]{32}$/.test(csrf), "logged in; csrf from /me");
 const me = await u.get("/me");
 const met = await me.text();
-ok(me.status === 200 && strictCsp(me) && inlineJs(met) === 0 && met.includes('src="/me.js"') && me.headers.get("cache-control") === "no-store, private", "/me: private, strict CSP, only /me.js");
+ok(me.status === 200 && strictCsp(me) && inlineJs(met) === 0 && met.includes('src="/me.js"') && me.headers.get("cache-control") === "no-store, private, no-transform", "/me: private, strict CSP, only /me.js");
 ok(met.includes("회사소개·실적 설명에 직원 이름·연락처를 쓰지 마세요. AI 초안 작성 시 미국 소재 Anthropic으로 전송됩니다."), "/me shows the PII warning");
 const mjs = await u.get("/me.js");
 ok(mjs.status === 200 && /javascript/.test(mjs.headers.get("content-type")) && !(await mjs.text()).includes("innerHTML"), "/me.js served, no innerHTML");

@@ -168,7 +168,7 @@ test("logged-in pages: no-store private, strict CSP, header links, no inline scr
   for (const p of ["/account", "/admin", "/admin/settings", "/admin/keys", "/admin/prompts", "/admin/prompts/system.md", "/admin/data", "/admin/jobs", "/admin/users", "/admin/proposals", "/admin/optout", "/"]) {
     const r = await cl.get(p);
     assert.equal(r.status, 200, p);
-    assert.equal(r.headers.get("cache-control"), "no-store, private", p);
+    assert.equal(r.headers.get("cache-control"), "no-store, private, no-transform", p);
     const csp = r.headers.get("content-security-policy");
     assert.ok(csp.includes("script-src 'self';"), p);
     const h = await r.text();

@@ -20,13 +20,18 @@ export const isLocal = (url) => LOCAL_HOSTS.includes(url.hostname);
 // CSP: 실행 스크립트는 같은 출처 파일(/app.js, /me.js, /admin.js)뿐이다. style 속성과 <style> 을 쓰므로 style-src 만 'unsafe-inline'.
 // 애드센스는 여러 도메인의 스크립트·프레임을 불러 script-src 를 좁힐 수 없으므로, 광고를 켠 뒤에는 광고가 없는 페이지(캐시 금지 페이지)에만 엄격한 정책을 건다.
 // form-action 에는 SITE_URL 도 넣는다: 확인·멈추기 폼의 303 이동이 SITE_URL 로 가므로, 접속한 주소와 다를 때 브라우저가 막지 않게 한다.
+// 공개 페이지에는 Cloudflare 웹 분석(방문 통계) 스크립트 하나만 더 허락한다. Cloudflare 가 응답에 자동으로 끼워 넣으므로
+// 막으면 모든 페이지에 콘솔 오류가 남는다. 로그인·관리 페이지(캐시 금지)는 'self' 만 두고, 끼워 넣기 자체를 no-transform 으로 막는다.
+export const CF_BEACON = { script: "https://static.cloudflareinsights.com", connect: "https://cloudflareinsights.com" };
+export const isPrivate = (res) => (res.headers.get("cache-control") || "").includes("private");
 export function cspFor(env, res) {
   const site = (env.SITE_URL || "").replace(/\/$/, "");
   const formAction = `form-action 'self'${/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(site) ? " " + site : ""}`;
-  const priv = (res.headers.get("cache-control") || "").includes("private");
-  return !env.ADSENSE_CLIENT || priv
-    ? `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; ${formAction}; base-uri 'none'; frame-ancestors 'none'`
-    : `object-src 'none'; base-uri 'none'; ${formAction}; frame-ancestors 'none'`;
+  const priv = isPrivate(res);
+  if (env.ADSENSE_CLIENT && !priv) return `object-src 'none'; base-uri 'none'; ${formAction}; frame-ancestors 'none'`;
+  const script = priv ? "'self'" : `'self' ${CF_BEACON.script}`;
+  const connect = priv ? "'self'" : `'self' ${CF_BEACON.connect}`;
+  return `default-src 'none'; script-src ${script}; style-src 'unsafe-inline'; img-src 'self' data:; connect-src ${connect}; ${formAction}; base-uri 'none'; frame-ancestors 'none'`;
 }
 
 // ---------------------------------------------------------------- 목(mock) 안전장치

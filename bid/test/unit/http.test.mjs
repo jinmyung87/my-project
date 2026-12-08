@@ -88,8 +88,14 @@ test("loginProviders: only providers with a key or a mock", () => {
   assert.deepEqual(loginProviders({ GOOGLE_CLIENT_ID: "g", KAKAO_MOCK: "0" }), ["google"]);
 });
 
-test("CSP stays script-src 'self'", () => {
-  const c = cspFor({ SITE_URL: "https://ai-bidscan.com" }, new Response(""));
-  assert.match(c, /script-src 'self';/);
-  assert.doesNotMatch(/script-src [^;]*/.exec(c)[0], /unsafe-inline|unsafe-eval|https?:/);
+test("CSP: private pages script-src 'self' only; public pages add only the Cloudflare analytics beacon", () => {
+  const env = { SITE_URL: "https://ai-bidscan.com" };
+  const priv = cspFor(env, new Response("", { headers: { "cache-control": "no-store, private" } }));
+  assert.match(priv, /script-src 'self';/);
+  assert.match(priv, /connect-src 'self';/);
+  const pub = cspFor(env, new Response(""));
+  const s = /script-src [^;]*/.exec(pub)[0];
+  assert.equal(s, "script-src 'self' https://static.cloudflareinsights.com");
+  assert.match(pub, /connect-src 'self' https:\/\/cloudflareinsights\.com;/);
+  for (const c of [priv, pub]) assert.doesNotMatch(/script-src [^;]*/.exec(c)[0], /unsafe-inline|unsafe-eval|\*/);
 });
