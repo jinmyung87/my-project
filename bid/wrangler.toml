@@ -2,6 +2,13 @@ name = "bid-alert"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# 대표 도메인 (Cloudflare 에서 구입). www 는 CANONICAL_HOST 로 대표 주소에 301
+workers_dev = true   # 예전 주소(workers.dev)로 들어온 링크도 열려서 대표 주소로 301 되게 둔다
+routes = [
+  { pattern = "ai-bidscan.com", custom_domain = true },
+  { pattern = "www.ai-bidscan.com", custom_domain = true },
+]
+
 # 매시 7분 공고 수집, 매일 22:00 UTC(= 한국 07:00) 수집 후 이메일 발송
 [triggers]
 crons = ["7 * * * *", "0 22 * * *"]
@@ -13,19 +20,19 @@ database_name = "bid-alert"
 database_id = "b3fa9c97-2762-40c8-824b-3bb29ddc6e61"
 
 [vars]
-SITE_URL = "https://bid-alert.jinmyung87.workers.dev"                # 예: https://ipchal.kr  (이메일 속 링크에 사용, 꼭 입력)
+SITE_URL = "https://ai-bidscan.com"                # 예: https://ipchal.kr  (이메일 속 링크에 사용, 꼭 입력)
 PRICE = "9900"               # 30일 이용권 가격(원)
 PAY_DAYS = "30"
 TRIAL_DAYS = "7"
-MAIL_FROM = "입찰알리미 <alert@YOUR-DOMAIN>"   # Resend 에서 인증한 도메인 주소
+MAIL_FROM = "입찰알리미 <alert@ai-bidscan.com>"   # Resend 에서 인증한 도메인 주소
 MAIL_REPLY_TO = ""           # (선택) 이용자가 메일에 답장하면 받을 주소. 비워 두면 답장 주소를 넣지 않습니다
 # BIZ_INFO(사업자 정보)는 주소·전화가 저장소에 남지 않도록 아래 비밀값으로 넣는다. 여기 [vars] 에 다시 적으면 비밀값과 이름이 겹쳐 배포가 실패한다.
 ADSENSE_CLIENT = ""          # 애드센스 승인 후 ca-pub-…
 ADSENSE_SLOT = ""
 NAVER_VERIFY = ""            # 네이버 서치어드바이저 소유확인 메타태그의 content 값
 GOOGLE_VERIFY = ""           # 구글 서치콘솔 소유확인 메타태그의 content 값
-INDEXNOW_KEY = ""            # (선택) IndexNow 키. 영문·숫자 8~128자(보통 32자리 hex). 넣으면 /<키>.txt 가 열리고, 수집 직후 새 공고 주소를 네이버·Bing 에 알립니다. 비어 있으면 무동작. 대표 도메인을 정한 뒤에 넣으세요
-# CANONICAL_HOST = "ipchal.kr"   # (선택) 대표 도메인. 넣으면 다른 주소(workers.dev 등)로 온 GET/HEAD 요청을 https://<이 값> 의 같은 경로로 301 합니다.
+INDEXNOW_KEY = "9b4b408131664d721a8d9702df68b063"            # (선택) IndexNow 키. 영문·숫자 8~128자(보통 32자리 hex). 넣으면 /<키>.txt 가 열리고, 수집 직후 새 공고 주소를 네이버·Bing 에 알립니다. 비어 있으면 무동작. 대표 도메인을 정한 뒤에 넣으세요
+CANONICAL_HOST = "ai-bidscan.com"   # (선택) 대표 도메인. 넣으면 다른 주소(workers.dev 등)로 온 GET/HEAD 요청을 https://<이 값> 의 같은 경로로 301 합니다.
 #   POST 와 결제 통보(/api/payapp/feedback)는 옮기지 않습니다. 비워 두면(기본) 아무 일도 하지 않습니다.
 #   순서: 새 도메인을 Worker 에 연결하고 그 주소에서 / 가 200 인지 확인 -> SITE_URL 을 새 도메인으로 교체 -> 그 다음에 이 값을 넣고 배포. 연결 전에 넣으면 사이트가 열리지 않는 주소로 옮겨집니다.
 G2B_API_VERSION = "02"       # 활용 신청한 조달청 API 버전: "02"(.../BidPublicInfoService02) 또는 "current"(.../BidPublicInfoService). 비우면 자동 선택
