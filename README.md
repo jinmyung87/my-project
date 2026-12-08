@@ -53,6 +53,7 @@ npm run dev        # http://localhost:3000
 | `npm run typecheck` | TypeScript 검사 (먼저 `npx next typegen`) |
 | `npm test` | Vitest 단위 테스트 |
 | `npm run snapshot` | 대체 데이터(`snapshot.json`) 갱신 — 인터넷 필요 |
+| `npm run vapid` | 웹 푸시 VAPID 키와 `CRON_SECRET` 을 새로 만들어 화면에 출력 (파일에 쓰지 않음) |
 
 ## 환경변수
 
@@ -68,6 +69,7 @@ npm run dev        # http://localhost:3000
 | 채널 | `NEXT_PUBLIC_KAKAO_CHANNEL_URL`, `NEXT_PUBLIC_TELEGRAM_URL` | 링크 숨김 |
 | 서버 전용 | `NEWSLETTER_WEBHOOK_URL`, `NEWSLETTER_WEBHOOK_SECRET` | 구독 신청을 저장하지 않는 데모 모드 |
 | 서버 전용 | `COINGECKO_DEMO_API_KEY` | 무료 한도로 호출 |
+| 웹 푸시 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | '브라우저를 닫아도 받기' 옵션 숨김 (탭이 열려 있을 때만 알림) |
 | 개발 | `MARKET_DATA_OFFLINE=1` | 외부 호출 없이 스냅샷만 사용 |
 
 ## 배포 (Vercel 권장)
@@ -78,6 +80,24 @@ Next.js 16 의 Cache Components(`'use cache'`, 약 1분 재검증)를 그대로 
 2. Project Settings → Environment Variables 에 `.env.example` 의 값을 등록(최소 `NEXT_PUBLIC_SITE_URL`).
 3. Domains 에서 커스텀 도메인 연결 후 `NEXT_PUBLIC_SITE_URL` 을 그 주소로 맞추고 다시 배포.
 4. Node 버전은 22.x 이상으로 둡니다.
+
+## 웹 푸시 설정 (브라우저를 닫아도 받는 알림)
+
+`/alerts` 의 조건 알림은 기본적으로 **사이트 탭이 열려 있을 때만** 옵니다. 아래를 설정하면 알림 화면에 **'브라우저를 닫아도 받기 (웹 푸시)'** 옵션이 나타나고, 켠 사용자는 브라우저를 닫아도 알림을 받습니다(알림을 누르면 해당 시세·분석 페이지로 이동). 서버가 약 10분마다 조건을 확인합니다. 설정이 하나라도 빠지면 옵션은 보이지 않습니다.
+
+1. **키 만들기**: `npm run vapid` → 출력된 4줄(`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`)을 로컬은 `.env.local`, 운영은 Vercel → Project Settings → Environment Variables 에 넣습니다. `VAPID_SUBJECT` 는 실제 연락 가능한 `mailto:이메일` 로 바꾸세요. 키는 한 번 정하면 바꾸지 마세요(바꾸면 기존 구독이 무효가 되고, 사용자가 다음에 방문할 때 자동으로 다시 등록됩니다).
+2. **Upstash 무료 DB 만들기**: upstash.com 가입 → Redis → Create Database(지역은 서울/도쿄 등 가까운 곳) → 상세 화면의 **REST API** 탭에서 `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` 을 복사해 Vercel 환경변수에 넣습니다. 운영(production)에서는 Upstash 가 없으면 웹 푸시가 꺼집니다. 개발 중(`npm run dev`)에는 비워 두면 `.data/push.json` 파일에 저장합니다(git 제외).
+3. **CRON_SECRET**: 1번에서 출력된 값(16자 이상 무작위 문자열)을 그대로 씁니다. 따로 만들려면 `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+4. **GitHub 저장소 Secrets**: 저장소 → Settings → Secrets and variables → Actions → New repository secret 으로 `SITE_URL`(예: `https://내도메인`, 끝에 `/` 없이)과 `CRON_SECRET`(서버와 같은 값)을 등록합니다. `.github/workflows/push-check.yml` 이 10분마다 `/api/push/check` 를 호출합니다.
+   - 예약 실행은 **기본 브랜치(main)에 이 파일이 있어야** 동작합니다. GitHub 사정으로 몇 분~수십 분 늦거나 가끔 건너뛸 수 있습니다. 공개 저장소는 60일간 활동이 없으면 예약 실행이 자동으로 멈추니 Actions 탭에서 다시 켜 주세요.
+   - Vercel Hobby(무료)의 Cron 은 하루 1회만 가능해서 쓰지 않습니다. 더 정확한 주기가 필요하면 Upstash QStash(무료 한도 있음)의 스케줄로 같은 주소를 `Authorization: Bearer <CRON_SECRET>` 헤더와 함께 호출해도 됩니다.
+5. **배포 후 확인**
+   - `curl https://내도메인/api/push/config` → `{"enabled":true,"publicKey":"..."}` 이면 켜진 것입니다.
+   - `curl -H "Authorization: Bearer <CRON_SECRET>" https://내도메인/api/push/check` → `{"ok":true,"subscriptions":…,"sent":…}`. 비밀값 없이 부르면 401.
+   - GitHub → Actions → push-check → Run workflow 로 수동 실행해 초록색인지 봅니다.
+   - 안드로이드 크롬(또는 PC 크롬·엣지·파이어폭스)에서 `/alerts` → '브라우저를 닫아도 받기' 켜기 → 곧 닿을 가격으로 알림 만들기 → 브라우저를 닫고 10~20분 기다립니다.
+
+알아 둘 점: iPhone·iPad 는 사파리에서 '홈 화면에 추가'한 앱에서만(iOS 16.4 이상) 받을 수 있습니다. 확인 주기가 약 10분이라 탭을 열어 둘 때(약 1분)보다 늦고, 15분 안에 전달되지 못한 알림은 버려집니다. 대체(스냅샷) 데이터로는 알림을 보내지 않습니다. Upstash 무료 한도(월 명령 수)를 넘지 않도록 구독 수 상한(`PUSH_MAX_SUBSCRIPTIONS`, 기본 5000)이 있습니다. 구독 요청에 IP 당 요청 수 제한은 없으니 호스팅(Vercel Firewall 등)에서 걸어 두세요.
 
 ## 검색엔진 등록
 

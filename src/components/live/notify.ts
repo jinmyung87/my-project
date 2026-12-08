@@ -4,7 +4,8 @@
  * Desktop browsers: `new Notification()`; its click focuses this tab and navigates to the condition's page.
  * Android Chrome forbids `new Notification()` → falls back to a minimal service worker (public/sw.js) that only
  * handles `notificationclick` (focus an open tab of this site or open the page). The SW is registered lazily,
- * only after the user granted permission. Nothing is pushed from a server — the tab must be open.
+ * only after the user granted permission. These in-tab notifications need an open tab; the optional web push
+ * ("브라우저를 닫아도 받기", push.ts) is sent by the server and shown by the same service worker.
  */
 import type { AlertFire } from "./alertEngine";
 

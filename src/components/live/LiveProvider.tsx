@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { evaluateAlerts, type AlertFire } from "./alertEngine";
 import { safeInternalHref, showNotification } from "./notify";
-import { getAlerts, saveAlerts } from "./stores";
+import { usePushAutoSync } from "./push";
+import { getAlerts, getPushPrefs, saveAlerts } from "./stores";
 import { QUOTES_VERSION, type QuotesPayload } from "./types";
 import { Toasts, type Toast } from "./Toasts";
 
@@ -78,6 +79,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const lastInteraction = useRef(0);
   const tickRef = useRef<() => void>(() => {});
   const toastSeq = useRef(0);
+  usePushAutoSync();
 
   const pushToast = useCallback((t: Omit<Toast, "id">) => {
     toastSeq.current += 1;
@@ -98,7 +100,14 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       if (!list.length) return;
       const { next, fired, changed } = evaluateAlerts(list, d, Date.now());
       if (changed) saveAlerts(next);
+      // web push on: the server notifies for the conditions it holds → this tab only shows the in-page toast
+      const push = getPushPrefs();
+      const serverHandled = push.enabled ? new Set(push.ids) : null;
       fired.forEach((f: AlertFire) => {
+        if (serverHandled?.has(f.id)) {
+          if (document.visibilityState === "visible") pushToast({ title: f.title, body: f.body, href: f.href });
+          return;
+        }
         void showNotification(f, open).then((shown) => {
           // in-page toast when the tab is visible, or when the OS notification could not be shown
           if (!shown || document.visibilityState === "visible") pushToast({ title: f.title, body: f.body, href: f.href });

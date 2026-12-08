@@ -7,7 +7,7 @@ import { EFFECTIVE_DATE_PLACEHOLDER, josa, LegalDraftNote, LegalHeader, LegalLin
 
 export const metadata: Metadata = pageMetadata({
   title: "개인정보처리방침",
-  description: `${SITE.name} 개인정보처리방침(초안). 수집 항목(이메일, 쿠키·로컬 저장소, 접속 로그), 이용 목적, 보유 기간, 처리 위탁, 파기, 정보주체의 권리, 광고·분석 쿠키 거부 방법을 안내합니다.`,
+  description: `${SITE.name} 개인정보처리방침(초안). 수집 항목(이메일, 웹 푸시 구독 정보, 쿠키·로컬 저장소, 접속 로그), 이용 목적, 보유 기간, 처리 위탁, 파기, 정보주체의 권리, 광고·분석 쿠키 거부 방법을 안내합니다.`,
   path: "/privacy",
   keywords: ["개인정보처리방침", "쿠키 안내", "광고 쿠키 거부", "뉴스레터 수신 동의"],
 });
@@ -75,9 +75,15 @@ export default function PrivacyPage() {
               "계약의 이행 (결제 연동 시 이 방침을 개정해 고지)",
             ],
             [
-              <strong key="k">회원 가입·알림 (예정)</strong>,
-              "이메일 또는 간편 로그인 식별자, 알림 조건, 웹 푸시 토큰",
-              "회원 식별, 알림 발송",
+              <strong key="k">웹 푸시 알림 (선택)</strong>,
+              "브라우저 푸시 구독 정보(푸시 서비스가 발급한 수신 주소와 암호화 키), 이용자가 정한 알림 조건과 알림 발송 상태, 등록·갱신·마지막 발송 일시 — 이름·이메일·전화번호 등 개인을 식별하는 정보는 받지 않음",
+              "'브라우저를 닫아도 받기'를 켠 이용자에게 조건이 맞을 때 알림 발송",
+              "이용자의 요청(설정을 켤 때) — 끄면 즉시 삭제",
+            ],
+            [
+              <strong key="k">회원 가입 (예정)</strong>,
+              "이메일 또는 간편 로그인 식별자",
+              "회원 식별",
               "계약의 이행·동의 (기능 제공 시 이 방침을 개정해 고지)",
             ],
           ]}
@@ -101,6 +107,10 @@ export default function PrivacyPage() {
             데모 상태는 7일 뒤 자동 만료되고, 브라우저의 사이트 데이터 삭제로 언제든 지울 수 있습니다.
           </li>
           <li>
+            <strong>웹 푸시 구독 정보·알림 조건</strong>: 이용자가 &lsquo;브라우저를 닫아도 받기&rsquo;를 끄면(구독 해지) 즉시 삭제합니다. 90일 동안 사이트를
+            이용하지 않아 갱신되지 않은 구독, 브라우저나 푸시 서비스가 더 이상 유효하지 않다고 알려 온 구독도 자동으로 삭제합니다.
+          </li>
+          <li>
             <strong>접속 로그</strong>: <span className="num">{TBD.logRetention}</span>
           </li>
           <li>
@@ -122,6 +132,12 @@ export default function PrivacyPage() {
           rows={[
             [<span key="h" className="num">{TBD.host}</span>, "웹 서비스 호스팅, 접속 로그 보관", "운영 중 — 업체 정보 기재 필요"],
             [<span key="m" className="num">{TBD.mailer}</span>, "브리핑 이메일(뉴스레터) 발송 대행", "예정"],
+            ["Upstash, Inc.", "웹 푸시 구독 정보·알림 조건 저장(데이터베이스)", "웹 푸시 운영 시 — 저장 지역은 설정 후 기재"],
+            [
+              "브라우저 푸시 서비스 제공자 (Google FCM, Mozilla, Apple, Microsoft 등 이용자 브라우저에 따라 결정)",
+              "웹 푸시 알림 전달 (알림 문구는 암호화되어 전달)",
+              "웹 푸시 운영 시",
+            ],
             [<span key="p" className="num">{TBD.pg}</span>, "유료 서비스 결제·환불 처리", "예정 (결제 연동 준비 중)"],
           ]}
         />
@@ -139,6 +155,7 @@ export default function PrivacyPage() {
             하단의 수신 거부 링크로도 바로 해지할 수 있습니다.
           </li>
           <li>관심자산과 데모 상태는 이용자 브라우저에서 직접 삭제할 수 있습니다(관심자산 해제, 데모 종료, 사이트 데이터 삭제).</li>
+          <li>웹 푸시는 내 알림 화면에서 &lsquo;브라우저를 닫아도 받기&rsquo;를 끄면 서버에 저장된 구독 정보와 알림 조건이 바로 삭제됩니다. 브라우저 설정에서 이 사이트의 알림 권한을 꺼도 더 이상 알림이 오지 않습니다.</li>
           <li>권리 행사는 법정대리인이나 위임받은 사람을 통해서도 할 수 있습니다.</li>
         </ul>
       </LegalSection>
@@ -146,7 +163,7 @@ export default function PrivacyPage() {
       <LegalSection id="cookies" title="5. 쿠키 · 로컬 저장소 · 광고 식별자 · 애널리틱스">
         <ul>
           <li>
-            <strong>기능용 저장소</strong>: 관심자산 목록(st_watchlist), 데모 상태(st_plan, st_premium 쿠키)를 이용자 기기에 저장합니다. 서비스 기능에만
+            <strong>기능용 저장소</strong>: 관심자산 목록(st_watchlist), 알림 조건(st_alerts)과 웹 푸시 설정(st_push), 데모 상태(st_plan, st_premium 쿠키)를 이용자 기기에 저장합니다. 서비스 기능에만
             쓰이며 광고에 사용하지 않습니다.
           </li>
           <li>

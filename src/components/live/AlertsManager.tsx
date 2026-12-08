@@ -8,6 +8,8 @@ import { AlertForm } from "./AlertForm";
 import { HONEST_NOTE, Modal, PermissionExplainer } from "./AlertDialog";
 import { useLive } from "./LiveProvider";
 import { showNotification } from "./notify";
+import { useWebPushOn } from "./push";
+import { PushToggle } from "./PushToggle";
 import { removeAlert, setLivePref, toggleAlert, useAlerts, useLivePrefs, useMounted } from "./stores";
 import { useNotifyPermission } from "./usePermission";
 
@@ -79,6 +81,7 @@ export function AlertsManager() {
   const perm = useNotifyPermission();
   const mounted = useMounted();
   const [permOpen, setPermOpen] = useState(false);
+  const pushOn = useWebPushOn();
 
   async function testNotify() {
     const fire = {
@@ -98,7 +101,7 @@ export function AlertsManager() {
         <h2 id="alert-perm-title" className="text-base font-bold tracking-tight text-ink">
           알림 상태
         </h2>
-        <p className="mt-1 text-sm leading-6 text-sub">{HONEST_NOTE}</p>
+        {!pushOn && <p className="mt-1 text-sm leading-6 text-sub">{HONEST_NOTE}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="chip min-h-9">
             브라우저 알림:{" "}
@@ -115,6 +118,7 @@ export function AlertsManager() {
             테스트 알림 보내기
           </button>
         </div>
+        <PushToggle className="mt-3" />
         <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
@@ -133,7 +137,7 @@ export function AlertsManager() {
           <h2 id="alert-list-title" className="text-base font-bold tracking-tight text-ink">
             저장된 알림 {ready && <span className="num text-sm font-medium text-muted">{alerts.length}/{MAX_ALERTS}</span>}
           </h2>
-          <p className="text-[11px] text-muted">이 기기 브라우저에만 저장됩니다</p>
+          <p className="text-[11px] text-muted">{pushOn ? "이 브라우저와 서버(웹 푸시용)에 저장됩니다" : "이 기기 브라우저에만 저장됩니다"}</p>
         </div>
         {!ready ? (
           <div aria-hidden="true" className="mt-3 h-16 animate-pulse rounded-xl bg-bg" />

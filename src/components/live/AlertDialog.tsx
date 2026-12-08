@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChartAssetId } from "@/lib/analysis/chart/contracts";
 import type { AlertKind } from "./alertEngine";
 import { AlertForm } from "./AlertForm";
+import { useWebPushOn } from "./push";
+import { PUSH_NOTE, PushToggle } from "./PushToggle";
 import { askPermission, useNotifyPermission } from "./usePermission";
 
 export const HONEST_NOTE = "이 사이트 탭이 열려 있을 때 알려 드립니다 (브라우저를 닫으면 알림이 오지 않습니다).";
@@ -54,12 +56,14 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
  */
 export function PermissionExplainer({ onDone }: { onDone?: () => void }) {
   const perm = useNotifyPermission();
+  const pushOn = useWebPushOn();
+  const note = pushOn ? PUSH_NOTE : HONEST_NOTE;
   const [asking, setAsking] = useState(false);
   if (perm === "granted") {
     return (
       <div className="rounded-xl bg-bg p-3 text-sm leading-6 text-sub">
         <p className="font-semibold text-ink">브라우저 알림이 켜져 있습니다.</p>
-        <p>조건이 맞으면 화면 구석에 알림이 뜨고, 누르면 해당 페이지로 이동합니다. {HONEST_NOTE}</p>
+        <p>조건이 맞으면 화면 구석에 알림이 뜨고, 누르면 해당 페이지로 이동합니다. {note}</p>
         {onDone && (
           <button type="button" className="btn-ghost mt-2 w-full" onClick={onDone}>
             확인
@@ -89,8 +93,12 @@ export function PermissionExplainer({ onDone }: { onDone?: () => void }) {
       <p className="font-semibold text-ink">브라우저 알림을 허용할까요?</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         <li>조건이 맞으면 OS 알림으로 알려 드리고, 누르면 해당 시세·분석 페이지가 열립니다.</li>
-        <li>{HONEST_NOTE}</li>
-        <li>알림 조건은 이 기기 브라우저에만 저장되며 서버로 보내지 않습니다.</li>
+        <li>{note}</li>
+        <li>
+          {pushOn
+            ? "웹 푸시를 켜 두어 알림 조건이 서버에도 저장되어 있습니다(끄면 삭제)."
+            : "알림 조건은 이 기기 브라우저에만 저장되며 서버로 보내지 않습니다."}
+        </li>
       </ul>
       <div className="mt-3 flex gap-2">
         <button
@@ -133,6 +141,7 @@ export function AlertDialog({
   initialKind?: AlertKind;
 }) {
   const [step, setStep] = useState<"form" | "perm">("form");
+  const pushOn = useWebPushOn();
   const close = () => {
     setStep("form");
     onClose();
@@ -142,7 +151,8 @@ export function AlertDialog({
       {step === "form" ? (
         <>
           <AlertForm initialKey={initialKey} initialTa={initialTa} initialKind={initialKind} onSaved={() => setStep("perm")} />
-          <p className="mt-3 text-xs leading-5 text-muted">{HONEST_NOTE}</p>
+          <PushToggle className="mt-3" />
+          {!pushOn && <p className="mt-3 text-xs leading-5 text-muted">{HONEST_NOTE}</p>}
         </>
       ) : (
         <PermissionExplainer onDone={close} />

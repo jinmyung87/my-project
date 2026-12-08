@@ -162,3 +162,39 @@ export function useLivePrefs(): LivePrefs {
 export function setLivePref<K extends keyof LivePrefs>(k: K, v: LivePrefs[K]) {
   prefStore.set({ ...prefStore.get(), [k]: v }, (p) => JSON.stringify(p));
 }
+
+/* ───────────────────────────── web push state ───────────────────────────── */
+
+/**
+ * st_push — this browser's web-push opt-in (see push.ts).
+ *   enabled   user turned on "브라우저를 닫아도 받기"
+ *   ids       alert ids the server holds (the open tab skips OS notifications for these → no double alert)
+ *   syncedAt  epoch ms of the last successful sync (re-synced daily so the server record does not expire)
+ */
+export interface PushPrefs {
+  enabled: boolean;
+  ids: string[];
+  syncedAt: number;
+}
+export const PUSH_KEY = "st_push";
+const DEFAULT_PUSH: PushPrefs = { enabled: false, ids: [], syncedAt: 0 };
+
+function parsePush(raw: string | null): PushPrefs {
+  if (!raw) return DEFAULT_PUSH;
+  try {
+    const o = JSON.parse(raw) as Partial<PushPrefs>;
+    const ids = Array.isArray(o.ids) ? o.ids.filter((x): x is string => typeof x === "string").slice(0, MAX_ALERTS) : [];
+    return { enabled: o.enabled === true, ids, syncedAt: typeof o.syncedAt === "number" ? o.syncedAt : 0 };
+  } catch {
+    return DEFAULT_PUSH;
+  }
+}
+const pushStore = createStore<PushPrefs>(PUSH_KEY, parsePush, DEFAULT_PUSH);
+
+export const getPushPrefs = pushStore.get;
+export function usePushPrefs(): PushPrefs {
+  return pushStore.useStore();
+}
+export function setPushPrefs(p: PushPrefs) {
+  pushStore.set(p, (v) => (v.enabled ? JSON.stringify(v) : null));
+}

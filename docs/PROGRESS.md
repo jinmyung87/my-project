@@ -50,3 +50,4 @@
   - 업비트 429 대응: 일봉 요청을 프로세스당 160ms 간격으로 순차 실행, 실패·부족 결과는 수 시간 대신 수 분만 캐시. 실데이터 빌드에서 일봉 실패 0건.
   - 검증: tsc·eslint 0, vitest 405 통과, 오프라인·실데이터 빌드 성공(454 페이지), sitemap 389 URL, 운영 모드 경로·브라우저(시세 띠·탭 제목) 점검.
   - 남은 제안(계정·결정 필요): 브라우저를 닫아도 오는 웹 푸시(호스팅+작은 DB+정기 실행), 텔레그램·카카오 채널 자동 게시, 차트 분석 애니메이션 쇼츠 영상, 네이버 블로그 게시. /gold/don-1 과 /gold 가 '금 1돈 가격' 키워드를 함께 노림 — 검색 성과 보고 조정.
+- [pc 2026-12-08 KST] 웹 푸시(브라우저를 닫아도 오는 조건 알림): src/lib/push(구독 주소 허용 목록·저장소(Upstash REST, 개발용 .data 파일)·확인 실행·발송), /api/push/{config,subscribe,unsubscribe,check}, sw.js push 처리, /alerts·알림 창의 '브라우저를 닫아도 받기' 토글, .github/workflows/push-check.yml(10분마다), 개인정보처리방침·README·.env.example 갱신, `npm run vapid`. 운영에서는 VAPID 키+Upstash 가 있어야 켜짐(없으면 토글 숨김). 검증: tsc·eslint 0, vitest 449 통과, 실데이터 빌드 성공(458), API 상태 코드 점검. 실제 브라우저 구독→수신은 사용자 확인 필요.

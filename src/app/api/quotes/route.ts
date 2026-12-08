@@ -6,30 +6,13 @@
  * Other methods → 405 automatically.
  *
  * Cheap by design: it only reads the existing `'use cache'` getters (≈1-minute cache; chart analyses hourly),
- * wrapped in one more `'use cache'` helper so the JSON itself is built at most once a minute per server.
+ * wrapped in one more `'use cache'` helper (src/lib/data/quotes.ts, shared with /api/push/check) so the JSON
+ * itself is built at most once a minute per server.
  * Cache Components: `connection()` makes the handler request-time (never prerendered at build), so the
  * CDN headers below are what actually controls freshness. No request data is read; nothing is personalised.
  */
-import { cacheLife } from "next/cache";
 import { connection } from "next/server";
-import { getAllChartAnalyses } from "@/lib/data/chart-analysis";
-import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/market";
-import { buildQuotesPayload } from "@/components/live/payload";
-import type { QuotesPayload } from "@/components/live/types";
-
-async function loadQuotes(): Promise<QuotesPayload | null> {
-  "use cache";
-  cacheLife("minutes");
-  const [fx, gold, crypto, stocks, analyses] = await Promise.all([
-    getFxData().catch(() => null),
-    getGoldData().catch(() => null),
-    getCryptoData().catch(() => null),
-    getStockData().catch(() => null),
-    getAllChartAnalyses().catch(() => []),
-  ]);
-  if (!fx && !gold && !crypto && !stocks) return null;
-  return buildQuotesPayload({ fx, gold, crypto, stocks, analyses });
-}
+import { loadQuotes } from "@/lib/data/quotes";
 
 export async function GET() {
   await connection();
