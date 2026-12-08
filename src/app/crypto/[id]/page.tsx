@@ -32,6 +32,7 @@ import { SubscribeBox } from "@/components/retention/SubscribeBox";
 import { KimchiCalculator } from "@/components/tools/KimchiCalculator";
 import { ReturnCalculator } from "@/components/tools/ReturnCalculator";
 import { toKimchiCoins } from "@/components/tools/calc";
+import { CoinQtyLinks } from "@/components/market/CoinQtyLinks";
 
 export async function generateStaticParams(): Promise<Array<{ id: string }>> {
   const crypto = await getCryptoData();
@@ -291,6 +292,7 @@ export default async function CoinPage({ params }: PageProps<"/crypto/[id]">) {
             </Section>
           )}
 
+          <CoinQtyLinks coinId={coin.id} />
           <AdSlot slot="middle" />
           <Faq items={content.faq} title={`${name} 자주 묻는 질문`} />
         </div>

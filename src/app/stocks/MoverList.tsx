@@ -1,6 +1,8 @@
 import type { StockQuote } from "@/lib/types";
 import { fmtMoney } from "@/lib/format";
 import { PctText } from "@/components/market/ChangeText";
+import { stockHref } from "@/lib/data/stockPages";
+import Link from "next/link";
 
 /** Compact top-N list of US movers (name, symbol, price, daily change). Data only — no commentary. */
 export function MoverList({ title, items, limit = 5 }: { title: string; items: StockQuote[]; limit?: number }) {
@@ -17,7 +19,13 @@ export function MoverList({ title, items, limit = 5 }: { title: string; items: S
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="num w-4 shrink-0 text-xs text-muted">{i + 1}</span>
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-ink">{s.name}</span>
+                  {stockHref(s.symbol) ? (
+                    <Link href={stockHref(s.symbol) as string} className="block truncate font-medium text-ink hover:underline">
+                      {s.name}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-medium text-ink">{s.name}</span>
+                  )}
                   <span className="block truncate text-[11px] text-muted">{s.symbol}</span>
                 </span>
               </span>

@@ -27,6 +27,7 @@ import { PctText } from "@/components/market/ChangeText";
 import { AdSlot } from "@/components/monetization/AdSlot";
 import { AffiliateCard } from "@/components/monetization/AffiliateCard";
 import { AnalogsPanel } from "@/components/premium/AnalogsPanel";
+import { CoinQtyLinks } from "@/components/market/CoinQtyLinks";
 import { WatchButton } from "@/components/retention/WatchButton";
 import { SubscribeBox } from "@/components/retention/SubscribeBox";
 import { KimchiCalculator } from "@/components/tools/KimchiCalculator";
@@ -302,6 +303,7 @@ export default async function BitcoinPage() {
           </Section>
 
           <AnalogsPanel asset="btc" assetName="비트코인" />
+          <CoinQtyLinks coinId="bitcoin" />
           <AdSlot slot="middle" />
           <Faq items={content.faq} />
         </div>

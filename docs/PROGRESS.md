@@ -51,3 +51,14 @@
   - 검증: tsc·eslint 0, vitest 405 통과, 오프라인·실데이터 빌드 성공(454 페이지), sitemap 389 URL, 운영 모드 경로·브라우저(시세 띠·탭 제목) 점검.
   - 남은 제안(계정·결정 필요): 브라우저를 닫아도 오는 웹 푸시(호스팅+작은 DB+정기 실행), 텔레그램·카카오 채널 자동 게시, 차트 분석 애니메이션 쇼츠 영상, 네이버 블로그 게시. /gold/don-1 과 /gold 가 '금 1돈 가격' 키워드를 함께 노림 — 검색 성과 보고 조정.
 - [pc 2026-12-08 KST] 웹 푸시(브라우저를 닫아도 오는 조건 알림): src/lib/push(구독 주소 허용 목록·저장소(Upstash REST, 개발용 .data 파일)·확인 실행·발송), /api/push/{config,subscribe,unsubscribe,check}, sw.js push 처리, /alerts·알림 창의 '브라우저를 닫아도 받기' 토글, .github/workflows/push-check.yml(10분마다), 개인정보처리방침·README·.env.example 갱신, `npm run vapid`. 운영에서는 VAPID 키+Upstash 가 있어야 켜짐(없으면 토글 숨김). 검증: tsc·eslint 0, vitest 449 통과, 실데이터 빌드 성공(458), API 상태 코드 점검. 실제 브라우저 구독→수신은 사용자 확인 필요.
+- [pc 2026-12-08 KST] 성장 계획서(PDF) 반영 — 검색 유입·재방문 확장(STRATEGY 8.1):
+  - 투자 계산기 종합센터 /calculators + 10종(물타기·평단가·수익률·미국주식 손익·복리·적립식·배당·수수료·손실 복구·레버리지 청산가), 입력값 URL 공유.
+  - 귀금속: /precious-metals, /silver(+don-1·don-10·gram-100·kg-1), /platinum, /palladium. Yahoo PL=F·PA=F 추가.
+  - 과거 시세 /history(9개 자산, 연도별 89쪽)와 /what-if(자산×연도 89쪽, 공유용 OG 이미지), /api/history/<asset>. LONG_HISTORY 에 나스닥·이더리움·엔화·은 추가.
+  - 경제 캘린더 /calendar(FOMC·CPI·PPI·고용·미국/한국 휴장일·금통위, 한국시간, 출처 표기, .ics 내려받기). KRX 2027 휴장일은 거래소 공고 전이라 '예정' 표시.
+  - /heatmap(코인·한국·미국·세계 자산), /crypto/altseason(30일 기준 자체 계산), 코인 수량별 환산 77쪽(/crypto/<id>/qty-<수량>).
+  - 개별 종목 /stocks/<코드·티커> 80쪽(국내 44·미국 36), 히트맵 타일·주식 표에서 연결.
+  - 메뉴에 계산기·경제일정·과거시세, 홈에 다가오는 경제 일정·도구 모음, /crypto 에 코인 히트맵. 스냅샷 갱신(1.4MB, 종목 페이지 키 포함).
+  - 검증: tsc·eslint 0, vitest 604 통과, 오프라인·실데이터 빌드 성공(980 페이지), sitemap 764 URL, 운영 모드 신규 경로 점검.
+  - 출시 전 확인: 증권거래세 기본값 0.20%·고배당 분리과세 문구(계산기), 은·백금 소매 배율(추정), 캘린더 연 1회 갱신(src/lib/calendar/events.ts), 큰 페이지 HTML(/crypto 약 560KB, /heatmap 약 450KB) 경량화 검토.
+  - 보류(데이터·키 필요): 은행별 환전 비교, 기름값(오피넷 키), 청산맵, 실적·공모주 일정, 지표 예상치·실제치.

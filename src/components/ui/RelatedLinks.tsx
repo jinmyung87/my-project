@@ -20,6 +20,9 @@ const HUB_DESC: Record<string, string> = {
   "/market-cap": "세계 자산·기업·코인 시가총액 순위를 원화로",
   "/trending": "지금 많이 오르고 많이 거래되는 코인·주식",
   "/briefing": "금·환율·코인·주식의 오늘 움직임을 3줄로 정리",
+  "/calculators": "물타기·평단가·복리·배당·손실 복구 등 투자 계산기 모음",
+  "/calendar": "FOMC·CPI·고용지표 발표와 증시 휴장일을 한국시간으로",
+  "/history": "연도별·날짜별 금값·환율·비트코인·지수 과거 시세",
 };
 
 /** Popular sub pages (high search volume) linked from every page for internal linking. */
@@ -34,6 +37,9 @@ export const POPULAR_SUB_PAGES: RelatedLink[] = [
 /** Tool pages appended after the popular sub pages (return-visit features). */
 export const TOOL_PAGES: RelatedLink[] = [
   { href: "/alerts", label: "내 가격 알림", desc: "정한 가격·등락폭·김프·지지/저항 구간 도달 시 브라우저 알림" },
+  { href: "/what-if", label: "그때 투자했더라면?", desc: "과거에 넣은 돈이 지금 얼마인지 자산별로 비교" },
+  { href: "/heatmap", label: "시장 히트맵", desc: "코인·국내·미국 주식 등락을 한 화면 색으로" },
+  { href: "/precious-metals", label: "귀금속 시세", desc: "금·은·백금·팔라듐 1g·1돈 원화 환산" },
 ];
 
 const KEYWORD_LABEL: Record<string, string> = {
@@ -46,6 +52,9 @@ const KEYWORD_LABEL: Record<string, string> = {
   "/market-cap": "시가총액 순위",
   "/trending": "급등·인기 종목",
   "/briefing": "오늘의 시장 브리핑",
+  "/calculators": "투자 계산기",
+  "/calendar": "경제 일정(한국시간)",
+  "/history": "과거 시세 조회",
 };
 
 /**

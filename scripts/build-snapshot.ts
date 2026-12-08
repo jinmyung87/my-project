@@ -10,6 +10,7 @@ import * as upbit from "../src/lib/sources/upbit";
 import * as yahoo from "../src/lib/sources/yahoo";
 import * as misc from "../src/lib/sources/misc";
 import { CORE_SYMBOLS, KEYS, KR_SYMBOLS, LONG_SYMBOLS, SCREENERS } from "../src/lib/data/sourceKeys";
+import { STOCK_PAGES, US_STOCK_PAGES } from "../src/lib/data/stockPages";
 
 const FILE = join(process.cwd(), "src/lib/data/snapshot.json");
 
@@ -44,6 +45,9 @@ async function main() {
     [KEYS.sparkCore, () => yahoo.fetchSpark(CORE_SYMBOLS, "1y")],
     [KEYS.sparkKr, () => yahoo.fetchSpark(KR_SYMBOLS, "3mo")],
     [KEYS.sparkLong, () => yahoo.fetchSpark(LONG_SYMBOLS, "10y")],
+    // individual stock pages (/stocks/<ticker>) — keys must match src/lib/data/stockPagesData.ts
+    ["yahoo:spark:stockpages:1y", () => yahoo.fetchSpark(STOCK_PAGES.map((d) => d.symbol), "1y")],
+    ["yahoo:spark:stockpages:us:5d", () => yahoo.fetchSpark(US_STOCK_PAGES.map((d) => d.symbol), "5d")],
     ...SCREENERS.map((id) => [KEYS.screener(id), () => yahoo.fetchScreener(id, 25)] as [string, () => Promise<unknown>]),
   ];
 

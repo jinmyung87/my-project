@@ -30,6 +30,8 @@ import { WatchButton } from "@/components/retention/WatchButton";
 import { ReturnCalculator } from "@/components/tools/ReturnCalculator";
 import { IndexProfileCard } from "./IndexProfileCard";
 import { MoverList } from "./MoverList";
+import { StockLinkGrid } from "./StockLinkGrid";
+import { stockHref } from "@/lib/data/stockPages";
 
 const PATH = "/stocks";
 const H1 = "오늘 주식 시세";
@@ -191,6 +193,7 @@ export default async function StocksPage() {
                 ]}
                 rows={stocks.kr.map((s, i) => ({
                   key: s.key,
+                  href: stockHref(s.key),
                   cells: [
                     { text: String(i + 1), sort: i + 1 },
                     { text: s.name, sub: `${s.key} · ${s.exchange ?? "KRX"}` },
@@ -221,6 +224,7 @@ export default async function StocksPage() {
                 ]}
                 rows={stocks.us.map((s, i) => ({
                   key: s.key,
+                  href: stockHref(s.key),
                   cells: [
                     { text: String(i + 1), sort: i + 1 },
                     { text: s.name, sub: s.symbol },
@@ -257,6 +261,8 @@ export default async function StocksPage() {
               <ReturnCalculator currentPrice={topKr.price} currency="KRW" label={topKr.name} unitLabel="주" quantityDecimals={0} defaultMode="quantity" asOf={topKr.time} />
             </Section>
           )}
+
+          <StockLinkGrid />
 
           <AdSlot slot="middle" />
           <Faq items={content.faq} />

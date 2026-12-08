@@ -39,6 +39,7 @@ import { GoldCalculator } from "@/components/tools/GoldCalculator";
 import { DecompositionCard } from "../exchange/_components/DecompositionCard";
 import { TimingMeter } from "../exchange/_components/TimingMeter";
 import { GoldWeightLinks } from "./_components/GoldWeightLinks";
+import { OtherMetalsLinks } from "../precious-metals/_components/MetalLinks";
 
 const TITLE = "금시세 오늘 — 금 1돈 가격·국제 금값·살 때/팔 때 시세";
 const KEYWORDS = [
@@ -275,6 +276,7 @@ export default async function GoldPage() {
           </Section>
 
           <GoldWeightLinks />
+          <OtherMetalsLinks current="/gold" />
 
           {longPoints.length > 1 && long && (
             <Section id="long" title="국제 금값 10년 차트" subtitle="COMEX 금 선물, 달러/트로이온스">

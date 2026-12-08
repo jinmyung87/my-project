@@ -5,6 +5,13 @@ import { getCryptoData, getFxData, getGoldData, getStockData } from "@/lib/data/
 import { CURRENCIES, PRERENDER_COIN_IDS } from "@/lib/data/universe";
 import { absoluteUrl } from "@/lib/seo";
 import { convertSitemapEntries } from "@/lib/analysis/content/convert";
+import { stockPageSitemapEntries } from "@/lib/data/stockPagesData";
+import { calculatorSitemapEntries } from "@/lib/analysis/calculators";
+import { metalsSitemapEntries } from "@/lib/analysis/content/metals";
+import { calendarSitemapEntries } from "@/lib/calendar";
+import { historySitemapEntries, whatIfSitemapEntries } from "@/lib/data/history";
+import { heatmapSitemapEntries } from "@/lib/analysis/content/heatmap";
+import { coinQtySitemapEntries } from "@/lib/analysis/content/coinqty";
 import { LEGAL_UPDATED } from "./terms/_shared/legal";
 
 type Entry = MetadataRoute.Sitemap[number];
@@ -73,6 +80,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/briefing", latest, "daily", 0.8),
     entry("/analysis", analysisHubAt, "daily", 0.9),
     ...(await analysisSitemapEntries()),
+    ...(await stockPageSitemapEntries()),
+    ...(await historySitemapEntries()),
+    ...(await whatIfSitemapEntries()),
+    ...metalsSitemapEntries().map((e) => entry(e.path, goldAt, e.changeFrequency, e.priority)),
+    ...calendarSitemapEntries().map((e) => entry(e.path, e.lastModified, e.changeFrequency, e.priority)),
+    ...heatmapSitemapEntries(cryptoAt ? cryptoAt.getTime() / 1000 : undefined),
+    ...coinQtySitemapEntries(cryptoAt ? cryptoAt.getTime() / 1000 : undefined),
+    ...calculatorSitemapEntries().map((e) => entry(e.path, legalAt, e.changeFrequency, e.priority)),
     ...CURRENCIES.map((c) => entry(`/exchange/${c.slug}`, fxAt, "hourly", c.slug === "usd" || c.slug === "jpy" ? 0.8 : 0.7)),
     ...convertSitemapEntries().map((e) => entry(e.path, e.kind === "gold" ? goldAt : fxAt, e.changeFrequency, e.priority)),
     ...uniqueCoinIds.map((id, i) => entry(`/crypto/${id}`, cryptoAt, "hourly", i < 10 ? 0.7 : 0.5)),

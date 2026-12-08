@@ -272,7 +272,7 @@ export interface TrendingData {
 
 /* ───────────────────────────── Long history ───────────────────────────── */
 
-export type LongHistoryKey = "btc" | "gold" | "usdkrw" | "kospi" | "spx";
+export type LongHistoryKey = "btc" | "gold" | "usdkrw" | "kospi" | "spx" | "nasdaq" | "eth" | "jpykrw" | "silver";
 
 export interface LongHistory {
   key: LongHistoryKey;

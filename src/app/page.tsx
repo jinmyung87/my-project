@@ -30,6 +30,17 @@ import type { ChartAnalysis } from "@/lib/analysis/chart/contracts";
 import { getAllChartAnalyses } from "@/lib/data/chart-analysis";
 import { BiasChip } from "./analysis/_components/BiasPill";
 import { loadBriefing, type BriefingBundle } from "./briefing/_lib/load";
+import { UpcomingEvents } from "@/components/calendar/UpcomingEvents";
+import { CALCULATORS, calculatorPath } from "@/lib/analysis/calculators";
+
+/** Home "tools" grid: the new calculators first, then the data tools that bring people back. */
+const HOME_TOOLS: { href: string; label: string; desc?: string }[] = [
+  ...CALCULATORS.slice(0, 8).map((c) => ({ href: calculatorPath(c.slug), label: c.name, desc: c.desc })),
+  { href: "/what-if", label: "그때 투자했더라면?", desc: "과거 투자금의 지금 가치" },
+  { href: "/history", label: "과거 시세 조회", desc: "연도별·날짜별 금값·환율" },
+  { href: "/heatmap", label: "시장 히트맵", desc: "코인·주식 등락 한눈에" },
+  { href: "/calendar", label: "경제 일정", desc: "FOMC·CPI 한국시간" },
+];
 
 const HOME_TITLE = `${SITE.name} — 금시세·환율·비트코인·주식 시세와 방향 분석`;
 
@@ -585,9 +596,35 @@ export default async function Home() {
         </Section>
 
         <div className="space-y-6">
+          <UpcomingEvents limit={4} />
           <SubscribeBox source="home" />
         </div>
       </div>
+
+      <Section
+        id="tools"
+        title="자주 쓰는 계산기·도구"
+        subtitle="물타기·복리·배당부터 과거 시세 조회까지"
+        action={
+          <Link href="/calculators" className="link inline-flex min-h-11 items-center font-semibold">
+            전체 계산기
+          </Link>
+        }
+      >
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {HOME_TOOLS.map((t) => (
+            <li key={t.href}>
+              <Link
+                href={t.href}
+                className="flex h-full min-h-11 flex-col justify-center rounded-xl border border-line bg-surface px-3 py-2.5 transition-colors hover:border-brand-2/40 hover:bg-bg"
+              >
+                <span className="text-sm font-semibold text-ink">{t.label}</span>
+                {t.desc && <span className="mt-0.5 line-clamp-1 text-xs text-muted">{t.desc}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
       <AnalogsPanel asset="btc" assetName="비트코인" />
 

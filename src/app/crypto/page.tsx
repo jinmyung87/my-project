@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CoinHeatmap } from "@/components/market/CoinHeatmap";
 import Link from "next/link";
 import { getCryptoData } from "@/lib/data/market";
 import { buildCryptoMarketContent } from "@/lib/analysis/content/crypto";
@@ -393,6 +394,8 @@ export default async function CryptoPage() {
           <Section id="fear-greed" title="공포탐욕지수" subtitle="암호화폐 시장 심리 0~100">
             <FearGreedGauge fearGreed={fg} />
           </Section>
+
+          <CoinHeatmap limit={20} />
 
           <AdSlot slot="middle" />
           <Faq items={content.faq} />

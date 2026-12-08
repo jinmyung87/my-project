@@ -23,6 +23,7 @@ import {
 } from "./universe";
 import { combineAsOf, rangeOverDays, scale, withLatest } from "../analysis/series";
 import { fearGreedLabelKo } from "../sources/misc";
+import { assembleMetals, type MetalsData } from "../analysis/content/metals";
 import type { YahooScreenerQuote, YahooSeries } from "../sources/yahoo";
 import type { ErApiRates } from "../sources/misc";
 import type {
@@ -628,4 +629,38 @@ export async function getLongHistory(key: LongHistoryKey): Promise<LongHistory |
   const s = f?.data[def.symbol];
   if (!f || !s) return null;
   return { key, symbol: def.symbol, name: def.name, points: withLatest(s.points, s.time, s.price), status: statusOf([f]) };
+}
+
+/* ───────────────────────────── Precious metals (silver · platinum · palladium) ───────────────────────────── */
+
+/**
+ * 금·은·백금·팔라듐 시세 + 원화 환산(g/돈/kg) + 금은비. Silver falls back to the gold-api.com spot price
+ * (no history) when the Yahoo batch lacks SI=F. Metals that are missing (e.g. PL=F/PA=F not yet in the
+ * bundled snapshot) are listed in `missing` — pages hide those blocks with a note. Null only without USD/KRW.
+ */
+export async function getMetalsData(): Promise<MetalsData | null> {
+  "use cache";
+  cacheLife("minutes");
+  const [core, spotAg, er] = await Promise.all([safe(C.sparkCore()), safe(C.spotMetal("XAG")), safe(C.erApiUsd())]);
+  const S = core?.data ?? {};
+  let usdkrw = toQuote(S["KRW=X"], "usdkrw", "원/달러 환율", "KRW");
+  if (!usdkrw && er) {
+    usdkrw = { key: "usdkrw", symbol: "USDKRW", name: "원/달러 환율", price: er.data.rates.KRW, change: 0, changePct: 0, currency: "KRW", time: er.data.time };
+  }
+  let silver = toQuote(S["SI=F"], "silver", "국제 은", "USD");
+  const usedSpot = !silver && Boolean(spotAg);
+  if (!silver && spotAg) {
+    silver = { key: "silver", symbol: "XAG", name: "국제 은", price: spotAg.data.priceUsd, change: 0, changePct: 0, currency: "USD", time: spotAg.data.time };
+  }
+  const usedEr = !S["KRW=X"] && Boolean(er);
+  return assembleMetals({
+    usdkrw,
+    quotes: {
+      gold: toQuote(S["GC=F"], "gold", "국제 금", "USD"),
+      silver,
+      platinum: toQuote(S["PL=F"], "platinum", "국제 백금", "USD"),
+      palladium: toQuote(S["PA=F"], "palladium", "국제 팔라듐", "USD"),
+    },
+    status: statusOf([core, ...(usedSpot ? [spotAg] : []), ...(usedEr ? [er] : [])]),
+  });
 }

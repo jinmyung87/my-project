@@ -18,6 +18,14 @@ export const SILVER_ABOVE_GROUND_TONNES = 1_750_000;
  * 살 때 includes VAT 10% + dealer margin; 팔 때 reflects dealer buy-back discount/domestic premium.
  */
 export const GOLD_RETAIL = { buyLow: 1.13, buyHigh: 1.19, sellLow: 0.92, sellHigh: 0.99 } as const;
+/**
+ * Silver bar (실버바) retail multipliers vs. the international-price-converted value (estimate).
+ * 살 때 = VAT 10% × (1 + typical dealer/fabrication premium ~8~20%; small bars carry higher premiums);
+ * 팔 때 = dealer buy-back, usually below the converted price (VAT is not refunded).
+ */
+export const SILVER_RETAIL = { buyLow: 1.19, buyHigh: 1.32, sellLow: 0.8, sellHigh: 0.92 } as const;
+/** Platinum / palladium bar retail multipliers (estimate; thinner domestic market → wider spreads). */
+export const PGM_RETAIL = { buyLow: 1.18, buyHigh: 1.3, sellLow: 0.82, sellHigh: 0.94 } as const;
 
 /* ───────────────────────────── FX ───────────────────────────── */
 
@@ -70,6 +78,8 @@ export const MACRO: SymbolDef[] = [
   { key: "us10y", symbol: "^TNX", name: "미 국채 10년물 금리", currency: "%", desc: "글로벌 자산 가격의 기준 금리" },
   { key: "gold", symbol: "GC=F", name: "국제 금 (COMEX)", currency: "USD" },
   { key: "silver", symbol: "SI=F", name: "국제 은 (COMEX)", currency: "USD" },
+  { key: "platinum", symbol: "PL=F", name: "국제 백금 (NYMEX)", currency: "USD" },
+  { key: "palladium", symbol: "PA=F", name: "국제 팔라듐 (NYMEX)", currency: "USD" },
   { key: "wti", symbol: "CL=F", name: "WTI 원유", currency: "USD" },
   { key: "btcusd", symbol: "BTC-USD", name: "비트코인 (USD)", currency: "USD" },
 ];
@@ -80,6 +90,11 @@ export const LONG_HISTORY: Record<LongHistoryKey, { symbol: string; name: string
   usdkrw: { symbol: "KRW=X", name: "원/달러 환율" },
   kospi: { symbol: "^KS11", name: "코스피" },
   spx: { symbol: "^GSPC", name: "S&P 500" },
+  // Added for /history and /what-if (same batched spark request; ETH-USD starts 2017-11).
+  nasdaq: { symbol: "^IXIC", name: "나스닥" },
+  eth: { symbol: "ETH-USD", name: "이더리움" },
+  jpykrw: { symbol: "JPYKRW=X", name: "원/엔 환율" },
+  silver: { symbol: "SI=F", name: "국제 은" },
 };
 
 /* ───────────────────────────── Korean stocks ───────────────────────────── */
