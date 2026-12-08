@@ -29,18 +29,18 @@ migrations_dir = "migrations"         # 운영 DB 에는 schema.sql 이 아니�
 [[d1_databases]]
 binding = "HIST"
 database_name = "bid-hist"
-database_id = "PLACEHOLDER-bid-hist"
+database_id = "690d35bb-ecea-4725-9419-3c1f1719e2de"
 migrations_dir = "migrations/hist"
 
 [[d1_databases]]
 binding = "HISTB"
 database_name = "bid-hist-bidders"
-database_id = "PLACEHOLDER-bid-hist-bidders"
+database_id = "a2eff7ed-b0b3-4965-9e82-2e7b60fd4d5a"
 migrations_dir = "migrations/histb"
 
 [[r2_buckets]]
 binding = "FILES"
-bucket_name = "bid-files"            # PLACEHOLDER: 버킷을 만든 뒤 이 주석의 PLACEHOLDER 를 지운다
+bucket_name = "bid-files"
 
 # [limits] 는 넣지 않는다. 무료 요금제에서 배포가 실패한다. 무거운 일은 PC 에이전트가 한다.
 

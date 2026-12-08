@@ -252,7 +252,8 @@ export async function handle(req, env, c) {
   const { p, m } = c;
   if (m === "GET") {
     if (p === "/login") {
-      if (!providersFor(env, c.url).length) return notFound(env, c);
+      // 로그인 키를 아직 넣지 않았으면 404 대신 안내를 보여 준다 (로그인이 필요한 화면이 이리로 보낸다)
+      if (!providersFor(env, c.url).length) return msg(env, "로그인 준비 중", `<p>카카오·구글 로그인을 준비하고 있습니다. 곧 열립니다.</p><p>공고 검색과 아침 메일 알림 신청은 로그인 없이 쓸 수 있습니다.</p><p><a class="btn" href="/">공고 보러 가기</a> <a href="/alerts">메일 알림 신청</a></p>`, 200, PRIVATE);
       const next = session.safeNext(c.url.searchParams.get("next") || "", env);
       return html(loginPage(env, c.url, next, c.url.searchParams.get("reauth") === "1"), 200, PRIVATE);
     }

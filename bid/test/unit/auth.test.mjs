@@ -114,7 +114,9 @@ test("guest: /admin 404, /account -> /login, /login lists both providers", async
   assert.ok(l2.includes("/login/kakao") && !l2.includes("/login/google"));
   assert.equal((await only.get("/login/google")).status, 404);
   const none = setup({ GOOGLE_MOCK: "0", KAKAO_MOCK: "0" }).cl;
-  assert.equal((await none.get("/login")).status, 404);
+  const ln = await none.get("/login");
+  assert.equal(ln.status, 200);
+  assert.ok((await ln.text()).includes("로그인 준비 중"));
 });
 
 test("state mismatch / missing state cookie -> 400 and the state cookie is deleted", async () => {
