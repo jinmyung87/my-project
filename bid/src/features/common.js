@@ -76,3 +76,21 @@ export function meterEnv(env) {
   for (const n of ["DB", "HIST", "HISTB"]) if (env[n] && typeof env[n].prepare === "function") env[n] = wrapDb(env[n]);
   return { total: () => total };
 }
+
+// ---------------------------------------------------------------- 유료(이용 중) 회원 확인
+// 맞춤 알림 이용권이 살아 있는 계정 (무료 체험 기간 포함). 구독을 계정에 연결했거나, 확인된 이메일이 같은 구독이 있으면 된다.
+// 관리자는 늘 이용 중으로 본다. 요청 하나에서 한 번만 읽는다. → { on, until?, why: "login" | "sub" }
+export async function memberOf(env) {
+  const u = env.USER;
+  if (!u) return { on: false, why: "login" };
+  if (u.isAdmin) return { on: true, until: "" };
+  if (u._member) return u._member;
+  let r = null;
+  try {
+    const mail = u.email_ok && u.email ? String(u.email) : "";
+    r = await env.DB.prepare(`SELECT paid_until FROM subs WHERE confirmed=1 AND paid_until > ?2 AND (user_id=?1 OR (?3 <> '' AND email=?3 AND user_id IS NULL))
+      ORDER BY paid_until DESC LIMIT 1`).bind(u.id, new Date().toISOString(), mail).first();
+  } catch { r = null; }
+  u._member = r ? { on: true, until: r.paid_until } : { on: false, why: "sub" };
+  return u._member;
+}

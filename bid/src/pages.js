@@ -609,6 +609,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
       <li>키워드·제외어·금액·지역제한으로 걸러 <b>우리 회사 것만</b></li>
       <li><b>마감 48시간 전</b> 한 번 더 알림</li>
       <li>로그인 없이 메일 링크로 조건 변경·수신 중단</li>
+      <li>계정에 연결하면 <b>발주기관 분석</b> 전체: 상위 수주 업체, 최근 개찰 결과, <a href="/agencies">경쟁 적은 기관 찾기</a></li>
     </ul>
   </section>
   <section class="sec" id="how">
@@ -631,7 +632,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
       </div>
       <div class="price-side">
         <h3>공고 검색은 계속 무료입니다</h3>
-        <p>알림 없이도 <a href="/">공고 검색</a>과 공고 상세 페이지는 누구나 무료로 이용할 수 있습니다. 유료 이용권은 매일 아침 맞춤 메일과 마감 임박 알림에 대한 요금입니다.</p>
+        <p>알림 없이도 <a href="/">공고 검색</a>과 공고 상세 페이지는 누구나 무료로 이용할 수 있습니다. 유료 이용권은 매일 아침 맞춤 메일과 마감 임박 알림에 대한 요금이며, 이용 기간(무료 체험 포함)에는 로그인한 계정에서 발주기관 분석의 전체 내용도 볼 수 있습니다.</p>
       </div>
     </div>
   </section>

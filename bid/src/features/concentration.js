@@ -153,7 +153,7 @@ async function orgPage(env, c, code) {
   const body = `${head(esc(title), `${esc(orgName)}에서 최근 ${WINDOW_YEARS}년 동안 낙찰을 여러 번 받은 업체입니다.`, crumb(orgName))}
     <p class="warnline">${esc(DISCLAIMER)}</p>
     <ol class="conc">${(await Promise.all(rows.map((r, i) => item(env, r, i + 1, { orgLink: false })))).join("")}</ol>
-    <p class="links"><a href="/stats/o/${encodeURIComponent(code)}">이 기관 낙찰률·경쟁률</a><a href="/concentration">전체 순위</a></p>
+    <p class="links"><a href="/agency/${encodeURIComponent(code)}">이 기관 입찰 분석</a><a href="/stats/o/${encodeURIComponent(code)}">이 기관 낙찰률·경쟁률</a><a href="/concentration">전체 순위</a></p>
     <p class="disclaimer">${esc(run)} 계산 · 내용이 틀렸거나 빼기를 원하면 <a href="${esc(fixHref(env, code))}">정정 요청</a>을 보내 주세요.</p>`;
   return html(page(env, { title, desc: `${orgName}에서 낙찰이 몰린 업체와 단독 응찰·연속 수주 현황 (나라장터 개찰 결과).`, body, canonical: c.p, noindex: false, extraCss: CONC_CSS }), 200, CACHE);
 }

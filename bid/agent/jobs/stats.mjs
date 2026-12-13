@@ -18,6 +18,27 @@ export async function computeConcentration(ctx, mirror, now = new Date()) {
   return rows.length;
 }
 
+/** 발주기관 분석: 최근 3년 개찰 결과로 다시 계산하고, 지난번과 달라진 줄만 HIST.org_profile 에 보낸다 (하루 최대 ORG_DAILY_MAX 줄)
+ *  → { sent, left } (left: 한도 때문에 다음 실행으로 넘긴 줄 수) */
+export async function computeOrgProfiles(ctx, mirror, now = new Date()) {
+  const op = ctx.shared?.orgprofile;
+  if (!op?.buildOrgProfiles) { ctx.warnOnce?.("orgprofile", "공용 코드에 orgprofile.js 가 없어 발주기관 분석을 건너뜁니다. update.ps1 을 다시 실행해 주세요."); return { sent: 0, left: 0 }; }
+  const k = new Date(now.getTime() + 9 * 3600e3);
+  const today = k.toISOString().slice(0, 10);
+  const since = new Date(Date.UTC(k.getUTCFullYear() - op.WINDOW_YEARS, k.getUTCMonth(), k.getUTCDate())).toISOString().slice(0, 10);
+  const rows = op.buildOrgProfiles(mirror.orgAwardsSince(since), { since });
+  const { send, marks, left } = op.pickChanged(rows, mirror.sentMap("org_profile"), { updated: today });
+  let sent = 0;
+  // 1000줄씩 보내고 보낸 만큼만 기록한다 (중간에 끊겨도 다음 실행이 나머지를 보낸다)
+  for (let i = 0; i < send.length; i += 1000) {
+    if (ctx.signal?.aborted) break;
+    await ctx.api.rows(ctx.job.id, "org_profile", send.slice(i, i + 1000));
+    mirror.markSent("org_profile", marks.slice(i, i + 1000));
+    sent += Math.min(1000, send.length - i);
+  }
+  return { sent, left: left + (send.length - sent) };
+}
+
 export function monthsBack(years, now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600e3);
   const out = [];
@@ -58,6 +79,11 @@ export async function computeStats(ctx) {
     concRows = await computeConcentration(ctx, mirror);
     ctx.progress(`수주 집중도 ${concRows}쌍 완료`);
   }
+  let org = { sent: 0, left: 0 };
+  if (!ctx.signal?.aborted) {
+    org = await computeOrgProfiles(ctx, mirror);
+    ctx.progress(`발주기관 분석 ${org.sent}줄 보냄${org.left ? ` (남은 ${org.left}줄은 다음 실행)` : ""}`);
+  }
   if (empty.length) ctx.log.info("stats", `로컬 사본에 자료가 없는 달: ${empty.join(", ")} (백필 뒤에 다시 돌리면 채워집니다)`);
-  return { result: { months: yms.length, stats_rows: statRows, companies: compRows, concentration: concRows, empty_months: empty } };
+  return { result: { months: yms.length, stats_rows: statRows, companies: compRows, concentration: concRows, org_profile: org.sent, org_profile_left: org.left, empty_months: empty } };
 }

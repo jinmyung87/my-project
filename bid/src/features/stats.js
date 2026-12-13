@@ -109,7 +109,7 @@ export async function handle(req, env, c) {
     const body = `${head("낙찰률·경쟁률 통계", "나라장터 개찰 결과를 월별로 모았습니다. 분류나 기관을 골라 평균 낙찰률과 참가 업체 수를 보세요.")}
     <div class="grid2"><section class="card"><h2>전체</h2>${statsBody("전체", "전체", rows, kind, "/stats")}</section>
     <aside><section class="card"><h2>분류별</h2>${keys.cats.length ? `<p class="links">${keys.cats.map((k) => `<a href="/stats/c/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</p>` : '<p class="muted">최근 공고가 없습니다.</p>'}</section>
-    <section class="card"><h2>수주 집중도</h2><p>기관마다 낙찰이 한 업체에 몰렸는지 점수로 봅니다.</p><p class="links" style="margin:0"><a href="/concentration">기관-업체 수주 집중도</a></p></section>
+    <section class="card"><h2>발주기관 분석</h2><p>기관마다 평균 참가 업체·단독 응찰·주요 수주 업체를 보고, 경쟁이 적은 기관을 찾습니다.</p><p class="links" style="margin:0"><a href="/agencies">발주기관 찾기·비교</a><a href="/concentration">수주 집중도</a></p></section>
     <section class="card"><h2>기관별</h2>${keys.orgs.length ? `<p class="links">${keys.orgs.map(([k, v]) => `<a href="/stats/o/${encodeURIComponent(k)}">${esc(v)}</a>`).join("")}</p>` : '<p class="muted">기관 코드가 있는 공고가 아직 없습니다.</p>'}</section></aside></div>`;
     return html(page(env, { title: "낙찰률·경쟁률 통계", desc: "나라장터 개찰 결과로 만든 월별 평균 낙찰률과 참가 업체 수.", body, canonical: rows.length && !kind ? "/stats" : "", noindex: !rows.length || !!kind }), 200, { "cache-control": "public, max-age=600" });
   }
@@ -126,7 +126,7 @@ export async function handle(req, env, c) {
   const base = c.p;
   const body = `${head(esc(title), `${esc(label)} ${dim === "org" ? "기관" : "분류"}의 최근 24개월 개찰 결과입니다.`, crumb(label))}
   <section class="card">${statsBody(label, `${label}`, rows, kind, base)}</section>
-  <p class="links">${dim === "cat" ? `<a href="/c/${encodeURIComponent(key)}">${esc(key)} 진행 중 공고</a>` : `<a href="/concentration/o/${encodeURIComponent(key)}">이 기관 수주 집중도</a>`}<a href="/stats">다른 분류·기관 보기</a></p>`;
+  <p class="links">${dim === "cat" ? `<a href="/c/${encodeURIComponent(key)}">${esc(key)} 진행 중 공고</a>` : `<a href="/agency/${encodeURIComponent(key)}">이 기관 입찰 분석</a><a href="/concentration/o/${encodeURIComponent(key)}">이 기관 수주 집중도</a>`}<a href="/stats">다른 분류·기관 보기</a></p>`;
   return html(page(env, { title, desc: `${label}의 월별 평균 낙찰률과 참가 업체 수 (나라장터 개찰 결과).`, body, canonical: kind ? "" : c.p, noindex: !!kind }), 200, { "cache-control": "public, max-age=600" });
 }
 

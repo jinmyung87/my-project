@@ -431,7 +431,7 @@ ${env.NAVER_VERIFY ? `<meta name="naver-site-verification" content="${esc(env.NA
 <main id="main">${body}</main>
 <footer><div class="in bleed">
 <a class="logo" href="/" translate="no">${LOGO}입찰알리미</a>
-<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a></div>
+<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a> · <a href="/agencies">발주기관</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a></div>
 <div><a href="/terms">이용약관</a> · <a href="/terms#refund">환불정책</a> · <a href="/terms#privacy">개인정보처리방침</a></div>
 <div class="note"><div>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</div>
 <div class="biz">${bizHtml}</div></div></div></footer>

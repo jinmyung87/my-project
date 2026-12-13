@@ -23,6 +23,7 @@ export const FEATURES = {
   competitors: { label: "경쟁사 추적", needs: ["HIST"] },
   expiry: { label: "계약 만료·재입찰 예상", needs: ["HIST"] },
   concentration: { label: "기관-업체 수주 집중도", needs: ["HIST"] },
+  agencies: { label: "발주기관 분석·경쟁 낮은 기관 찾기", needs: ["HIST"] },
   bidders: { label: "투찰업체 수집", needs: ["HISTB", "agent"] },
   agency: { label: "다른 기관 공고", needs: ["agent", "agency_sources"] },
   bizinfo: { label: "지원사업(기업마당)", needs: ["BIZINFO_KEY", "agent"] },

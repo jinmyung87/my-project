@@ -342,7 +342,7 @@ export const ROW_SCOPE = Object.freeze({
   backfill_g2b: Object.freeze({ HIST: ["notices", "awards", "contracts"], DB: ["bids", "prespecs", "orderplans"] }),
   collect_bidders: Object.freeze({ HISTB: ["bidders", "bidder_coverage"], DB: ["bid_events"] }),
   collect_agency: Object.freeze({ DB: ["bids"] }),
-  compute_stats: Object.freeze({ HIST: ["stats_month", "companies", "concentration"] }),
+  compute_stats: Object.freeze({ HIST: ["stats_month", "companies", "concentration", "org_profile"] }),
   fetch_attachments: Object.freeze({ DB: ["attachments"] }),
   extract_text: Object.freeze({ DB: ["attachments"] }),
   ai_proposal: Object.freeze({}),

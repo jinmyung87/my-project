@@ -825,6 +825,8 @@ export default {
         // 공개 페이지에는 붙이지 않는다: no-transform 은 Cloudflare 의 Brotli/Gzip 압축까지 끈다 (공개 페이지 약 4.8배 커짐)
         const cc = res.headers.get("cache-control") || "";
         if (isPrivate(res) && !/no-transform/.test(cc)) res.headers.set("cache-control", `${cc}, no-transform`);
+        // 공개 페이지도 로그인 여부(쿠키)에 따라 내용이 달라질 수 있다: 로그아웃 때 받은 사본을 로그인 뒤에 다시 쓰지 않게
+        else if (!isPrivate(res)) res.headers.append("vary", "Cookie");
       }
       if (rowsMeter) { try { res.headers.set("x-rows-read", String(rowsMeter.total())); } catch {} }
       // 방문 집계: 응답을 기다리게 하지 않는다. 요청 한 번에 DB 쓰기 한 번 (봇은 종류별 횟수만)

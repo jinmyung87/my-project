@@ -17,6 +17,7 @@ CREATE INDEX IF NOT EXISTS idx_m_awards_open ON awards(openg_dt);
 CREATE TABLE IF NOT EXISTS bidders (no TEXT, ord TEXT, rbid TEXT, rank INTEGER, bizno TEXT, nm TEXT, amt INTEGER, rate REAL, PRIMARY KEY (no, ord, rbid, rank));
 CREATE INDEX IF NOT EXISTS idx_m_bidders_biz ON bidders(bizno);
 CREATE TABLE IF NOT EXISTS months (svc TEXT, ym TEXT, at TEXT, PRIMARY KEY (svc, ym));
+CREATE TABLE IF NOT EXISTS sent (tbl TEXT, k TEXT, h TEXT, PRIMARY KEY (tbl, k));
 `;
 
 const STATUS_RANK = { other: 0, opened: 1, rebid: 2, nobid: 3, canceled: 3, awarded: 4 };
@@ -124,6 +125,23 @@ export class Mirror {
   /** 기관-업체 집중도 계산용 낙찰 행 (since 'YYYY-MM-DD' 이후 개찰, 낙찰만) */
   awardsSince(since) {
     return this.db.prepare("SELECT org_cd, org, kind, winner_bizno, winner_nm, prtcpt_n, rate, amt, openg_dt, status FROM awards WHERE status='awarded' AND openg_dt >= ? AND org_cd <> '' AND winner_bizno <> ''").all(since);
+  }
+
+  /** 발주기관 분석용 개찰 결과 (since 이후, 낙찰·유찰 모두, 기관 코드 있는 것) */
+  orgAwardsSince(since) {
+    return this.db.prepare("SELECT org_cd, org, kind, status, winner_bizno, winner_nm, prtcpt_n, amt, openg_dt FROM awards WHERE openg_dt >= ? AND org_cd <> '' AND status IN ('awarded','nobid')").all(since);
+  }
+
+  /** 서버에 이미 보낸 줄의 해시 (바뀐 줄만 보내려고 PC 에 기억한다) → Map(key → hash) */
+  sentMap(tbl) {
+    return new Map(this.db.prepare("SELECT k, h FROM sent WHERE tbl=?").all(tbl).map((r) => [r.k, r.h]));
+  }
+
+  /** marks: [[key, hash|null]] (null 이면 기록을 지운다) */
+  markSent(tbl, marks) {
+    const up = this.db.prepare("INSERT INTO sent (tbl, k, h) VALUES (?, ?, ?) ON CONFLICT(tbl, k) DO UPDATE SET h=excluded.h");
+    const del = this.db.prepare("DELETE FROM sent WHERE tbl=? AND k=?");
+    this.tx(() => { for (const [k, h] of marks) h == null ? del.run(tbl, k) : up.run(tbl, k, h); });
   }
 
   biznosForMonth(ym) {

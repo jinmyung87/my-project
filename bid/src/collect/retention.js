@@ -50,6 +50,8 @@ export async function runRetention(env, now = new Date(), { limit = 5000, daily 
     await step("awards", () => run(H, "DELETE FROM awards WHERE id IN (SELECT id FROM awards WHERE openg_dt <> '' AND openg_dt < ?1 ORDER BY openg_dt LIMIT ?2)", kst(y5), limit));
     // 기관-업체 집중도: 가장 최근 계산(run)보다 오래된 행 (PC 가 새로 계산하면 예전 쌍이 남는다)
     await step("concentration", () => run(H, "DELETE FROM concentration WHERE (org_cd, bizno, kind) IN (SELECT org_cd, bizno, kind FROM concentration WHERE run < (SELECT MAX(run) FROM concentration) LIMIT ?1)", limit));
+    // 발주기관 분석: 에이전트가 빠진 기관을 awards=0 으로 보낸 줄
+    await step("org_profile", () => run(H, "DELETE FROM org_profile WHERE (org_cd, kind) IN (SELECT org_cd, kind FROM org_profile WHERE awards <= 0 LIMIT ?1)", limit));
     await step("contracts", () => run(H, "DELETE FROM contracts WHERE id IN (SELECT id FROM contracts WHERE cncls_dt <> '' AND cncls_dt < ?1 ORDER BY cncls_dt LIMIT ?2)", kst(y5).slice(0, 10), limit));
   }
   const B = env.HISTB && typeof env.HISTB.prepare === "function" ? env.HISTB : null;

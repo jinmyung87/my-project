@@ -105,7 +105,7 @@ ok(h.includes('content="noindex') && h.includes('<a href="/c">분류별</a> › 
   ok(res.status === 200 && h.includes("<h1>분류별 입찰공고</h1>") && h.includes(`href="/c/${E("도장공사")}"`) && h.includes('rel="canonical"') && wellFormed(h), "category hub lists categories with links");
 }
 h = await page("/");
-ok(h.includes('<a href="/c">분류별 공고 전체 보기</a>') && h.includes(`<a href="/region/${E("서울")}">서울 입찰공고</a>`) && h.includes('<a href="/c">분류별</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a>'), "home links to the category hub; region anchors are descriptive; footer has section links");
+ok(h.includes('<a href="/c">분류별 공고 전체 보기</a>') && h.includes(`<a href="/region/${E("서울")}">서울 입찰공고</a>`) && h.includes('<a href="/c">분류별</a> · <a href="/agencies">발주기관</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a>'), "home links to the category hub; region anchors are descriptive; footer has section links");
 const g = ld(h)[0]["@graph"];
 ok(g.length === 2 && g[0]["@type"] === "Organization" && g[1]["@type"] === "WebSite" && g[1].publisher["@id"] === g[0]["@id"] && g[0].logo.endsWith("/favicon.svg"), "home structured data: Organization + WebSite graph");
 const fav = await get("/favicon.svg");

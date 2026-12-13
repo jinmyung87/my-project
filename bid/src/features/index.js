@@ -23,8 +23,9 @@ import * as stats from "./stats.js";
 import * as proposals from "./proposals.js";
 import * as landing from "./landing.js";
 import * as concentration from "./concentration.js";
+import * as agencies from "./agencies.js";
 
-const MODULES = [me, competitors, expiry, stats, concentration, proposals, landing];
+const MODULES = [me, competitors, expiry, stats, concentration, agencies, proposals, landing];
 
 export async function handle(req, env, c) {
   if (c.p === "/me.js" && c.m === "GET") return text(ME_JS, 200, "text/javascript", { "cache-control": "public, max-age=3600" });
@@ -106,6 +107,7 @@ export async function bidDecor(env, b, { open = true } = {}) {
       if (list.length) out.attach = `<section class="card" id="attach"><h2>첨부 파일</h2><ul class="feed">${list.map((a) => `<li><a href="${esc(a.u)}" target="_blank" rel="noopener nofollow">${esc(a.n || "첨부 파일")}<span class="sr"> (새 창)</span></a>${a.k === "spec" ? ' <span class="muted">규격서</span>' : ""}</li>`).join("")}</ul><p class="disclaimer">원문 사이트의 파일입니다. 받기 전에 파일 이름을 확인하세요.</p></section>`;
     }
     if (f.on("stats")) out.stats = await statsBox(env, b.category);
+    if (f.on("agencies") && b.org_cd) out.stats += await agencies.agencyBox(env, b.org_cd);
     if (f.on("concentration") && b.org_cd) out.stats += await concentration.concentrationBox(env, b.org_cd);
     if (env.USER && open && f.on("proposals") && f.s.ai_enabled === "1") out.ai = `<a class="btn ghost" href="/proposal/new?bid=${encodeURIComponent(b.id)}" id="ai-proposal-btn">AI 제안서 초안 요청</a>`;
   } catch (e) {
@@ -117,5 +119,5 @@ export { EVENT_LABEL };
 
 /** 사이트맵에 넣을 WS4 공개 경로 (색인 가능한 것만) */
 export async function sitemapPaths(env) {
-  return ["/ai-proposal", ...(SAMPLE ? ["/ai-proposal/sample"] : []), ...((await statsIndexable(env)) ? ["/stats"] : []), ...((await concentration.concentrationIndexable(env)) ? ["/concentration"] : [])];
+  return ["/ai-proposal", ...(SAMPLE ? ["/ai-proposal/sample"] : []), ...((await statsIndexable(env)) ? ["/stats"] : []), ...((await concentration.concentrationIndexable(env)) ? ["/concentration"] : []), ...((await agencies.agenciesIndexable(env)) ? ["/agencies"] : [])];
 }

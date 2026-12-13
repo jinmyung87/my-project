@@ -170,3 +170,32 @@ test("compute_stats: 기관-업체 수주 집중도 행을 함께 만든다 (최
     assert.ok(row.score >= 50, String(row.score));
   } finally { await h.close(); }
 });
+
+test("compute_stats: 발주기관 분석은 바뀐 줄만 보내고, 빠진 기관은 awards=0 으로 지운다", { skip: !(await sqliteAvailable()) }, async () => {
+  const h = await setup({ shared });
+  try {
+    const m = await h.agent.mirror();
+    const y = new Date().getUTCFullYear();
+    const award = (i, o = {}) => ({ id: `O-${i}`, no: `O${i}`, ord: "000", kind: "용역", org_cd: "555", org: "마바시청", category: "SW", openg_dt: `${y}-02-0${(i % 8) + 1} 10:00:00`,
+      prtcpt_n: 2, winner_bizno: "1234567890", winner_nm: "(주)가나다", amt: 1000, rate: 88, status: "awarded", ...o });
+    m.putAwards([award(1), award(2), award(3), award(4, { status: "nobid", winner_bizno: "", winner_nm: "" })]);
+    h.fw.addJob("compute_stats", { yms: ["2026-11"] });
+    await runOne(h.agent);
+    const first = h.fw.rows.filter((x) => x.table === "org_profile").flatMap((x) => x.rows);
+    assert.deepEqual(first.map((r) => r.kind).sort(), ["용역", "전체"]);
+    const all = first.find((r) => r.kind === "전체");
+    assert.equal(all.awards, 3); assert.equal(all.nobids, 1); assert.match(all.updated, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(h.fw.completed[0].body.result.org_profile, 2);
+    // 같은 자료로 한 번 더: 보낼 줄이 없다
+    h.fw.rows.length = 0;
+    h.fw.addJob("compute_stats", { yms: ["2026-11"] });
+    await runOne(h.agent);
+    assert.equal(h.fw.rows.filter((x) => x.table === "org_profile").length, 0);
+    // 낙찰 하나가 빠지면 3건 미만 → 두 줄 모두 awards=0
+    m.db.prepare("DELETE FROM awards WHERE id='O-3'").run();
+    h.fw.addJob("compute_stats", { yms: ["2026-11"] });
+    await runOne(h.agent);
+    const gone = h.fw.rows.filter((x) => x.table === "org_profile").flatMap((x) => x.rows);
+    assert.deepEqual(gone.map((r) => [r.kind, r.awards]).sort(), [["용역", 0], ["전체", 0]]);
+  } finally { await h.close(); }
+});

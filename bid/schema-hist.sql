@@ -73,3 +73,15 @@ CREATE INDEX IF NOT EXISTS idx_conc_rank ON concentration(run, score DESC, wins 
 CREATE INDEX IF NOT EXISTS idx_conc_kind ON concentration(run, kind, score DESC, wins DESC);
 CREATE INDEX IF NOT EXISTS idx_conc_biz ON concentration(bizno);
 -- [WS5] end -----------------------------------------------------------------
+
+-- [WS6] begin (migrations/hist/0004_org_profile.sql 와 같게) -------------------
+CREATE TABLE IF NOT EXISTS org_profile (
+  org_cd TEXT NOT NULL, kind TEXT NOT NULL, org TEXT DEFAULT '',
+  awards INTEGER DEFAULT 0, nobids INTEGER DEFAULT 0, amt INTEGER DEFAULT 0, sole INTEGER DEFAULT 0, known INTEGER DEFAULT 0,
+  sole_pct REAL, avg_prtcpt REAL, firms INTEGER DEFAULT 0, top_pct REAL, top_nm TEXT DEFAULT '',
+  years TEXT DEFAULT '', kinds TEXT DEFAULT '', tops TEXT DEFAULT '', last_dt TEXT DEFAULT '', updated TEXT DEFAULT '',
+  PRIMARY KEY (org_cd, kind)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_orgp_awards ON org_profile(kind, awards DESC);
+CREATE INDEX IF NOT EXISTS idx_orgp_prtcpt ON org_profile(kind, avg_prtcpt);
+CREATE INDEX IF NOT EXISTS idx_orgp_sole ON org_profile(kind, sole_pct DESC);
+-- [WS6] end -----------------------------------------------------------------
