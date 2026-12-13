@@ -59,3 +59,17 @@ CREATE INDEX IF NOT EXISTS idx_contracts_cncls ON contracts(cncls_dt);
 
 -- [WS4] begin (migrations/hist/ 에도) ---------------------------------------
 -- [WS4] end -----------------------------------------------------------------
+
+-- [WS5] begin (migrations/hist/0003_concentration.sql 와 같게) -----------------
+CREATE TABLE IF NOT EXISTS concentration (
+  org_cd TEXT NOT NULL, bizno TEXT NOT NULL, kind TEXT NOT NULL,
+  org TEXT DEFAULT '', nm TEXT DEFAULT '',
+  wins INTEGER DEFAULT 0, sole INTEGER DEFAULT 0, known INTEGER DEFAULT 0, org_awards INTEGER DEFAULT 0,
+  hi INTEGER DEFAULT 0, rated INTEGER DEFAULT 0, amt INTEGER DEFAULT 0,
+  years TEXT DEFAULT '', streak INTEGER DEFAULT 0, first_dt TEXT DEFAULT '', last_dt TEXT DEFAULT '',
+  score INTEGER DEFAULT 0, run TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (org_cd, bizno, kind)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_conc_rank ON concentration(run, score DESC, wins DESC);
+CREATE INDEX IF NOT EXISTS idx_conc_kind ON concentration(run, kind, score DESC, wins DESC);
+CREATE INDEX IF NOT EXISTS idx_conc_biz ON concentration(bizno);
+-- [WS5] end -----------------------------------------------------------------

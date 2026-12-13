@@ -11,7 +11,7 @@ const ROWS_PER_CALL = 200;
 
 /** 테이블 → DB 이름 (Worker ROW_SCOPE 와 같은 이름) */
 export const TABLE_DB = Object.freeze({
-  notices: "HIST", awards: "HIST", contracts: "HIST", stats_month: "HIST", companies: "HIST", indstryty: "HIST",
+  notices: "HIST", awards: "HIST", contracts: "HIST", stats_month: "HIST", companies: "HIST", concentration: "HIST", indstryty: "HIST",
   bidders: "HISTB", bidder_coverage: "HISTB",
   bids: "DB", prespecs: "DB", orderplans: "DB", bid_events: "DB", attachments: "DB",
 });

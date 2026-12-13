@@ -381,6 +381,8 @@ footer .biz span{display:inline-block;margin-right:12px}
   .env-label{left:5cqw;bottom:5cqw}.env-post{right:5cqw;bottom:5cqw}
 }
 @media(max-width:400px){.logo{font-size:18px}header.top .in{gap:8px}header.top nav a{padding:8px}header.top nav a.pill{margin-left:4px;padding:9px 12px}}
+/* 좁은 화면에서 로그인 링크까지 있으면 '공고 검색'은 숨긴다 (로고가 같은 곳으로 간다) */
+@media(max-width:420px){header.top nav a.home-l{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}`;
 
 // 같은 출처 스크립트만 싣는다 ("/x.js" 꼴, "//" 로 시작하는 다른 사이트 주소는 버린다)
@@ -425,11 +427,11 @@ ${env.NAVER_VERIFY ? `<meta name="naver-site-verification" content="${esc(env.NA
 <style>${CSS}${extraCss}</style><script src="/app.js" defer></script>${scriptTags(scripts)}${adsTag}${jsonld ? ldJson(jsonld) : ""}</head><body${user?.csrf ? ` data-csrf="${esc(user.csrf)}"` : ""}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="top"><div class="in"><a class="logo" href="/" translate="no">${LOGO}입찰알리미</a>
-<nav aria-label="주 메뉴"><a href="/">공고 검색</a><a class="opt" href="/alerts#how">이용 방법</a><a class="opt" href="/alerts#price">요금</a>${navUser(env, user)}</nav></div></header>
+<nav aria-label="주 메뉴"><a class="home-l" href="/">공고 검색</a><a class="opt" href="/alerts#how">이용 방법</a><a class="opt" href="/alerts#price">요금</a>${navUser(env, user)}</nav></div></header>
 <main id="main">${body}</main>
 <footer><div class="in bleed">
 <a class="logo" href="/" translate="no">${LOGO}입찰알리미</a>
-<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a> · <a href="/alerts">맞춤 알림</a></div>
+<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a></div>
 <div><a href="/terms">이용약관</a> · <a href="/terms#refund">환불정책</a> · <a href="/terms#privacy">개인정보처리방침</a></div>
 <div class="note"><div>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</div>
 <div class="biz">${bizHtml}</div></div></div></footer>

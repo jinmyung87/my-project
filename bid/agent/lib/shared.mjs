@@ -30,13 +30,13 @@ export function codeHash(dir = sharedDir()) {
 }
 
 let cache = null;
-/** → { dir, specs, client, normalize, agency, urls } | null (공용 코드가 없거나 읽기 실패) */
+/** → { dir, specs, client, normalize, agency, urls, concentration } | null (공용 코드가 없거나 읽기 실패) */
 export async function loadShared(dir = sharedDir()) {
   if (cache && cache.dir === dir) return cache;
   if (!dir) return null;
   const imp = async (f) => { try { return await import(pathToFileURL(join(dir, f)).href); } catch { return null; } };
-  const [specs, client, normalize, agency, urls] = await Promise.all(["specs.js", "g2b-client.js", "normalize.js", "agency.js", "urls.js"].map(imp));
+  const [specs, client, normalize, agency, urls, concentration] = await Promise.all(["specs.js", "g2b-client.js", "normalize.js", "agency.js", "urls.js", "concentration.js"].map(imp));
   if (!specs || !client || !normalize) return null;
-  cache = { dir, specs, client, normalize, agency, urls };
+  cache = { dir, specs, client, normalize, agency, urls, concentration };
   return cache;
 }

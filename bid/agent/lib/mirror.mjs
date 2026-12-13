@@ -121,6 +121,11 @@ export class Mirror {
     return out;
   }
 
+  /** 기관-업체 집중도 계산용 낙찰 행 (since 'YYYY-MM-DD' 이후 개찰, 낙찰만) */
+  awardsSince(since) {
+    return this.db.prepare("SELECT org_cd, org, kind, winner_bizno, winner_nm, prtcpt_n, rate, amt, openg_dt, status FROM awards WHERE status='awarded' AND openg_dt >= ? AND org_cd <> '' AND winner_bizno <> ''").all(since);
+  }
+
   biznosForMonth(ym) {
     const like = `${ym}%`;
     const a = this.db.prepare("SELECT DISTINCT winner_bizno AS b FROM awards WHERE openg_dt LIKE ? AND winner_bizno<>''").all(like).map((r) => r.b);

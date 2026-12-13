@@ -151,3 +151,22 @@ test("compute_stats: 로컬 사본으로 월 통계를 만든다", { skip: !(awa
     assert.equal(comp.bizno, "1234567890");
   } finally { await h.close(); }
 });
+
+test("compute_stats: 기관-업체 수주 집중도 행을 함께 만든다 (최근 3년, 낙찰 3건 이상)", { skip: !(await sqliteAvailable()) }, async () => {
+  const h = await setup({ shared });
+  try {
+    const m = await h.agent.mirror();
+    const y = new Date().getUTCFullYear();
+    const award = (i, o = {}) => ({ id: `C-${i}`, no: `C${i}`, ord: "000", kind: "용역", org_cd: "222", org: "다라시청", category: "SW", openg_dt: `${y - (i % 3)}-03-0${i % 9 + 1} 10:00:00`,
+      prtcpt_n: 1, winner_bizno: "1234567890", winner_nm: "(주)가나다", amt: 50000000, rate: 99.5, status: "awarded", ...o });
+    m.putAwards([award(1), award(2), award(3), award(4, { winner_bizno: "9999999999", winner_nm: "(주)한번", prtcpt_n: 3 }), award(5, { openg_dt: `${y - 6}-01-01 10:00:00` })]);
+    h.fw.addJob("compute_stats", { yms: ["2026-11"] });
+    await runOne(h.agent);
+    const r = h.fw.completed[0].body.result;
+    assert.equal(r.concentration, 1);
+    const row = h.fw.rows.find((x) => x.table === "concentration").rows[0];
+    assert.equal(row.bizno, "1234567890"); assert.equal(row.wins, 3); assert.equal(row.org_awards, 4); assert.equal(row.sole, 3);
+    assert.match(row.run, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(row.score >= 50, String(row.score));
+  } finally { await h.close(); }
+});

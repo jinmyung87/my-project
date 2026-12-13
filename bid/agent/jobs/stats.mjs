@@ -3,6 +3,21 @@
 // 사본에 그 달 자료가 없으면 건너뛰고 결과에 적는다 (먼저 backfill_g2b 가 돌아야 한다).
 import { JobError, kstNow } from "./common.mjs";
 
+/** 기관-업체 집중도: 최근 3년 낙찰로 다시 계산해 HIST.concentration 에 쓴다 (run = 오늘. 화면은 가장 최근 run 만 본다) → 쓴 행 수
+ *  계산식은 공용 코드(shared/concentration.js = bid/src/collect/concentration.js)를 쓴다. 없으면 건너뛰고 한 번 알린다 */
+export async function computeConcentration(ctx, mirror, now = new Date()) {
+  const cc = ctx.shared?.concentration;
+  if (!cc?.buildPairs) { ctx.warnOnce?.("concentration", "공용 코드에 concentration.js 가 없어 수주 집중도를 건너뜁니다. update.ps1 을 다시 실행해 주세요."); return 0; }
+  const { buildPairs, WINDOW_YEARS } = cc;
+  const k = new Date(now.getTime() + 9 * 3600e3);
+  const run = k.toISOString().slice(0, 10);
+  const since = new Date(Date.UTC(k.getUTCFullYear() - WINDOW_YEARS, k.getUTCMonth(), k.getUTCDate())).toISOString().slice(0, 10);
+  const rows = buildPairs(mirror.awardsSince(since), { since, run });
+  if (!rows.length) return 0;
+  await ctx.api.rows(ctx.job.id, "concentration", rows);
+  return rows.length;
+}
+
 export function monthsBack(years, now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600e3);
   const out = [];
@@ -38,6 +53,11 @@ export async function computeStats(ctx) {
     if (comps.length) { await api.rows(job.id, "companies", comps); compRows += comps.length; }
     ctx.progress(`통계 ${ym} 완료`);
   }
+  let concRows = 0;
+  if (!ctx.signal?.aborted) {
+    concRows = await computeConcentration(ctx, mirror);
+    ctx.progress(`수주 집중도 ${concRows}쌍 완료`);
+  }
   if (empty.length) ctx.log.info("stats", `로컬 사본에 자료가 없는 달: ${empty.join(", ")} (백필 뒤에 다시 돌리면 채워집니다)`);
-  return { result: { months: yms.length, stats_rows: statRows, companies: compRows, empty_months: empty } };
+  return { result: { months: yms.length, stats_rows: statRows, companies: compRows, concentration: concRows, empty_months: empty } };
 }
