@@ -126,6 +126,8 @@ export function isAdmin(env, user) {
   if (!id) return false;
   if (user.provider === "kakao") return idList(env.ADMIN_KAKAO_IDS).includes(id);
   if (user.provider === "google") return idList(env.ADMIN_GOOGLE_SUBS).includes(id);
+  // 관리자 비밀번호 로그인(admin-login.js)으로만 만들어지는 운영자 계정
+  if (user.provider === "local") return id === "owner";
   return false;
 }
 // 로그인 수단이 하나라도 준비됐는지 (키가 없으면 머리말에 로그인 링크를 내지 않는다)

@@ -22,6 +22,9 @@ import { logEvent } from "./monitor.js";
 import * as pages from "./admin-pages.js";
 import { ADMIN_JS } from "./client/admin-js.js";
 import { audit, auditAndNotify } from "./notify-admin.js";
+import { keyStates, billingData, saveKeys, deleteKey, bizValue } from "./admin-billing.js";
+import { KEY_GROUPS, KEY_DEFS, invalidateRuntime } from "./runtime-keys.js";
+import { changePassword, hasAdminPassword } from "./admin-login.js";
 
 const back = (path, params = {}) => new Response(null, { status: 303, headers: { location: `${path}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ""}`, ...SEC, ...PRIVATE } });
 const page = (h) => html(h, 200, PRIVATE);
@@ -42,6 +45,10 @@ async function formOf(req) {
 // 재인증이 오래됐으면 다시 로그인하게 보낸다 (돌아올 곳: next)
 function reauthGate(env, c, next) {
   if (reauthFresh(env.USER)) return null;
+  if (env.USER.provider === "local") {
+    const to = `/admin/login?reauth=1&next=${encodeURIComponent(next)}`;
+    return c.p.startsWith("/admin/api/") && c.url.searchParams.get("format") === "json" ? json({ error: "reauth", login: to }, 401) : new Response(null, { status: 303, headers: { location: to, ...SEC, ...PRIVATE } });
+  }
   if (c.p.startsWith("/admin/api/") && (c.url.searchParams.get("format") === "json")) return json({ error: "reauth", login: loginUrl(env.USER.provider, next, true) }, 401);
   return back(loginUrl(env.USER.provider, next, true).split("?")[0], { next, reauth: "1" });
 }
@@ -271,12 +278,95 @@ async function optoutAction(env, req) {
   return back("/admin/optout", { ok: op === "add" ? "saved" : "deleted" });
 }
 
+// 운영 키 (/admin/keys 의 묶음 칸)
+const BACKS = ["/admin/keys", "/admin/billing"];
+async function keysAction(env, c, req) {
+  const f = await formOf(req);
+  const to = BACKS.includes(f.get("back")) ? f.get("back") : "/admin/keys";
+  const g = reauthGate(env, c, to); if (g) return g;
+  if (!hasEncKey(env)) return back(to, { err: "nokey" });
+  if (f.get("op") === "delete") {
+    const name = String(f.get("name") || "");
+    if (!KEY_DEFS[name]) return back(to, { err: "invalid", f: "name" });
+    if (!(await deleteKey(env, name))) return back(to, { err: "notfound" });
+    await auditAndNotify(env, req, env.USER, "secret_delete", name);
+    return back(to, { ok: "deleted" });
+  }
+  const grp = KEY_GROUPS.find((x) => x.id === f.get("group"));
+  if (f.get("op") !== "save" || !grp) return back(to, { err: "invalid", f: "group" });
+  const r = await saveKeys(env, f, grp.keys.map((k) => k.name));
+  if (!r.ok) return back(to, { err: "invalid", f: r.field });
+  if (!r.saved.length) return back(to, { ok: "same" });
+  await auditAndNotify(env, req, env.USER, "secret_set", r.saved.join(","));
+  return back(`${to}`, { ok: "saved" });
+}
+
+// 결제 관리 (/admin/billing)
+const SUB_ID = /^[A-Za-z0-9_-]{16,64}$/;
+async function billingAction(env, c, req) {
+  const f = await formOf(req), op = f.get("op");
+  const g = reauthGate(env, c, "/admin/billing"); if (g) return g;
+  if (op === "keys") {
+    const set = { payapp: ["PAYAPP_USERID", "PAYAPP_LINKKEY", "PAYAPP_LINKVAL"], price: ["PRICE", "PAY_DAYS", "TRIAL_DAYS"] }[f.get("set")];
+    if (!set) return back("/admin/billing", { err: "invalid", f: "set" });
+    if (!hasEncKey(env)) return back("/admin/billing", { err: "nokey" });
+    const r = await saveKeys(env, f, set);
+    if (!r.ok) return back("/admin/billing", { err: "invalid", f: r.field });
+    if (!r.saved.length) return back("/admin/billing", { ok: "same" });
+    await auditAndNotify(env, req, env.USER, "billing_set", r.saved.join(","));
+    return back("/admin/billing", { ok: "saved" });
+  }
+  if (op === "biz") {
+    if (!hasEncKey(env)) return back("/admin/billing", { err: "nokey" });
+    const v = bizValue(f);
+    if (!v.ok) return back("/admin/billing", { err: "invalid", f: v.field });
+    await putSecret(env, "BIZ_INFO", v.value, { userId: env.USER.id });
+    invalidateRuntime();
+    await auditAndNotify(env, req, env.USER, "billing_set", "BIZ_INFO");
+    return back("/admin/billing", { ok: "saved" });
+  }
+  if (op === "extend" || op === "end") {
+    const id = String(f.get("id") || "");
+    if (!SUB_ID.test(id)) return back("/admin/billing", { err: "invalid", f: "id" });
+    const nowIso = new Date().toISOString();
+    let r;
+    if (op === "extend") {
+      const days = Number(f.get("days"));
+      if (!Number.isInteger(days) || days < 1 || days > 365) return back("/admin/billing", { err: "invalid", f: "일수 (1~365)" });
+      r = await env.DB.prepare(`UPDATE subs SET paid_until = strftime('%Y-%m-%dT%H:%M:%fZ', max(julianday(coalesce(paid_until, ?1)), julianday(?1)) + ?2) WHERE id=?3 AND confirmed=1`).bind(nowIso, days, id).run();
+      if (r.meta.changes) await audit(env, req, env.USER.id, "sub_extend", `${days}일`);
+    } else {
+      r = await env.DB.prepare("UPDATE subs SET paid_until=? WHERE id=? AND paid_until > ?").bind(nowIso, id, nowIso).run();
+      if (r.meta.changes) await audit(env, req, env.USER.id, "sub_end", "");
+    }
+    return back("/admin/billing", r.meta.changes ? { ok: "done" } : { err: "notfound" });
+  }
+  return back("/admin/billing", { err: "invalid", f: "op" });
+}
+
+async function passwordAction(env, c, req) {
+  if (env.USER.provider !== "local") return back("/admin/keys", { err: "invalid", f: "비밀번호 로그인 계정이 아닙니다" });
+  const g = reauthGate(env, c, "/admin/keys"); if (g) return g;
+  const first = !(await hasAdminPassword(env));
+  const err = await changePassword(env, req, await formOf(req));
+  if (first) return err ? back("/admin", { err: "pw", f: err }) : back("/admin", { ok: "pw" });
+  return err ? back("/admin/keys", { err: "pw", f: err }) : back("/admin/keys", { ok: "pw" });
+}
+
 // ---------------------------------------------------------------- 처리기
 export async function handle(req, env, c) {
   const { p, m, url } = c;
   if (p !== "/admin" && p !== "/admin.js" && !p.startsWith("/admin/")) return null;
+  // 로그인하지 않았으면 관리자 비밀번호 로그인으로 (화면 요청만. API 는 404)
+  if (!env.USER && m === "GET" && p !== "/admin.js") return new Response(null, { status: 303, headers: { location: `/admin/login?next=${encodeURIComponent(p)}`, ...SEC, ...PRIVATE } });
   const deny = requireUser(env, c, { admin: true });
   if (deny) return deny;
+  // 처음 비밀번호(1234)로 들어온 상태: 새 비밀번호를 정하기 전에는 팝업만 보이고, 비밀번호 정하기 말고는 아무것도 못 한다
+  if (env.USER.provider === "local" && p !== "/admin.js" && !(await hasAdminPassword(env))) {
+    if (m === "POST" && p === "/admin/api/password") return passwordAction(env, c, req);
+    if (m === "GET") return page(pages.firstPasswordPage(env, url));
+    return back("/admin");
+  }
   if (env.ADMIN_ACCESS_REQUIRED === "1") {
     const a = await verifyAccess(env, req);
     if (!a.ok) { await logEvent(env, "warn", "admin", `Access 확인 실패: ${a.error}`); return notFound(env, c); }
@@ -287,8 +377,10 @@ export async function handle(req, env, c) {
     if (p === "/admin/settings") return page(pages.settingsPage(env, url, await settingsData(env)));
     if (p === "/admin/keys") {
       const fetches = await safe(env.DB.prepare("SELECT at, ip, country, target FROM audit WHERE action='secret_fetch' ORDER BY id DESC LIMIT 30").all().then((r) => r.results), []);
-      return page(pages.keysPage(env, url, { secrets: await listSecrets(env), hasKey: hasEncKey(env), kv: keyVersion(env), fetches, tokensSame: await agentTokensSame(env) }));
+      const secrets = await listSecrets(env);
+      return page(pages.keysPage(env, url, { secrets, states: keyStates(env, secrets), hasKey: hasEncKey(env), kv: keyVersion(env), fetches, tokensSame: await agentTokensSame(env) }));
     }
+    if (p === "/admin/billing") return page(pages.billingPage(env, url, await billingData(env, url), keyStates(env, await listSecrets(env))));
     if (p === "/admin/prompts") return page(pages.promptsPage(env, url, { defaults: await prompts.getDefaults(env), overrides: await prompts.getOverrides(env), version: await prompts.promptsVersion(env) }));
     const pm = /^\/admin\/prompts\/([^/]+)$/.exec(p);
     if (pm) {
@@ -332,6 +424,9 @@ export async function handle(req, env, c) {
   if (m === "POST") {
     if (p === "/admin/api/settings") return saveSettings(env, c, req);
     if (p === "/admin/api/secrets") return saveSecret(env, c, req);
+    if (p === "/admin/api/keys") return keysAction(env, c, req);
+    if (p === "/admin/api/billing") return billingAction(env, c, req);
+    if (p === "/admin/api/password") return passwordAction(env, c, req);
     if (p === "/admin/api/prompts") return savePrompt(env, c, req);
     if (p === "/admin/api/jobs") return jobAction(env, req);
     if (p === "/admin/api/backfill") return backfill(env, req);

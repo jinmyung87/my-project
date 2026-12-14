@@ -6,6 +6,7 @@ import { csrfField, siteIsLocal } from "./http.js";
 import { esc, kstNowStr } from "./util.js";
 import { AI_MODELS, AI_ENGINES, CLI_AUTHS, AGENCY_SOURCES, FEATURES, QUOTA_SERVICES, QUOTA_HINT, featureKey } from "./admin-settings.js";
 import { KNOWN_SECRETS } from "./crypto.js";
+import { KEY_CSS, runtimeKeySections, passwordSection, billingBody } from "./admin-billing.js";
 import { PROMPT_FILES, PROMPT_LABEL } from "./prompts.js";
 import { TYPES, STATUSES } from "./jobs.js";
 
@@ -37,14 +38,18 @@ textarea.short{min-height:200px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px}
 #sub-note.strong{border-color:var(--seal);background:var(--seal-wash)}
 [hidden]{display:none!important}
+.fp-back{position:fixed;inset:0;background:rgba(20,24,32,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.fp{background:var(--paper,#fff);max-width:440px;width:100%;border-radius:10px;padding:22px 22px 8px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.fp h2{margin:0 0 8px;font-size:21px}.fp p{margin:0 0 10px}.fp label{display:block;font-weight:600;margin-top:10px}.fp input{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px}
+.fp input[readonly]{background:var(--desk,#f3f1ea)}
 blockquote.legal{margin:8px 0;padding:8px 12px;border-left:3px solid var(--rule-2);color:var(--ink-2);font-size:15px}
 `;
 
-const NAV = [["/admin", "자료 상태"], ["/admin/settings", "설정"], ["/admin/keys", "키"], ["/admin/prompts", "프롬프트"], ["/admin/data", "자료 쌓기"], ["/admin/jobs", "작업"], ["/admin/users", "사용자"], ["/admin/proposals", "제안서"], ["/admin/optout", "공개 제외"]];
+const NAV = [["/admin", "자료 상태"], ["/admin/billing", "결제"], ["/admin/keys", "키"], ["/admin/settings", "설정"], ["/admin/prompts", "프롬프트"], ["/admin/data", "자료 쌓기"], ["/admin/jobs", "작업"], ["/admin/users", "사용자"], ["/admin/proposals", "제안서"], ["/admin/optout", "공개 제외"]];
 const nav = (cur) => `<nav class="adm-nav" aria-label="관리 메뉴">${NAV.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 
-const OK_MSG = { saved: "저장했습니다.", deleted: "지웠습니다.", same: "바뀐 것이 없습니다.", reverted: "기본 파일로 되돌렸습니다.", queued: "작업을 넣었습니다.", done: "처리했습니다.", reenc: "다시 암호화했습니다." };
-const ERR_MSG = { invalid: "입력값을 확인해 주세요.", notfound: "대상을 찾을 수 없습니다.", nokey: "APP_ENC_KEY 가 없어 비밀값을 저장할 수 없습니다.", failed: "처리하지 못했습니다.", confirm: "확인 칸을 채워 주세요." };
+const OK_MSG = { saved: "저장했습니다. 1분 안에 사이트에 적용됩니다.", pw: "비밀번호를 바꿨습니다.", deleted: "지웠습니다.", same: "바뀐 것이 없습니다.", reverted: "기본 파일로 되돌렸습니다.", queued: "작업을 넣었습니다.", done: "처리했습니다.", reenc: "다시 암호화했습니다." };
+const ERR_MSG = { pw: "비밀번호를 바꾸지 못했습니다.", invalid: "입력값을 확인해 주세요.", notfound: "대상을 찾을 수 없습니다.", nokey: "APP_ENC_KEY 가 없어 비밀값을 저장할 수 없습니다.", failed: "처리하지 못했습니다.", confirm: "확인 칸을 채워 주세요." };
 function flash(url) {
   const ok = url.searchParams.get("ok"), err = url.searchParams.get("err"), f = (url.searchParams.get("f") || "").slice(0, 60);
   if (ok && OK_MSG[ok]) return `<div class="notice ok" role="status">${OK_MSG[ok]}${url.searchParams.get("n") ? ` (${esc(String(Number(url.searchParams.get("n")) || 0))}건)` : ""}</div>`;
@@ -55,14 +60,14 @@ function flash(url) {
 export function reauthBanner(env, next) {
   const u = env.USER, at = u?.reauth_at ? Date.parse(u.reauth_at) : 0;
   const left = at ? Math.ceil((at + 10 * 60e3 - Date.now()) / 60e3) : 0;
-  const href = esc(`/login/${encodeURIComponent(u.provider)}?reauth=1&next=${encodeURIComponent(next)}`);
+  const href = esc(u.provider === "local" ? `/admin/login?reauth=1&next=${encodeURIComponent(next)}` : `/login/${encodeURIComponent(u.provider)}?reauth=1&next=${encodeURIComponent(next)}`);
   return left > 0
     ? `<div class="notice ok" role="status">다시 로그인 확인됨. ${left}분 동안 저장할 수 있습니다.</div>`
-    : `<div class="notice warnbox" role="status">키·설정·프롬프트를 저장하려면 한 번 더 로그인해야 합니다 (10분 유지). <a class="btn sm" href="${href}" id="reauth">다시 로그인</a></div>`;
+    : `<div class="notice warnbox" role="status">키·결제·설정을 저장하려면 한 번 더 ${u.provider === "local" ? "비밀번호를 넣어야" : "로그인해야"} 합니다 (10분 유지). <a class="btn sm" href="${href}" id="reauth">다시 확인</a></div>`;
 }
 
 export function adminLayout(env, url, cur, title, body) {
-  return layout(env, { title: `${title} | 관리 | 입찰알리미`, body: `<div class="adm">${nav(cur)}<h1>${esc(title)}</h1>${flash(url)}${body}</div>`, noindex: true, ads: false, extraCss: ADMIN_CSS, scripts: ["/admin.js"] });
+  return layout(env, { title: `${title} | 관리 | 입찰알리미`, body: `<div class="adm">${nav(cur)}<h1>${esc(title)}</h1>${flash(url)}${body}</div>`, noindex: true, ads: false, extraCss: ADMIN_CSS + KEY_CSS, scripts: ["/admin.js"] });
 }
 const dt = (iso) => (iso ? esc(kstNowStr(new Date(iso)).slice(0, 16)) : "-");
 const yes = (b) => (b ? '<span class="st ok">예</span>' : '<span class="st">아니오</span>');
@@ -153,12 +158,13 @@ export function keysPage(env, url, d) {
     : `<tr><td colspan="6" class="muted">저장한 키가 없습니다.</td></tr>`;
   const fetches = d.fetches.length ? d.fetches.map((f) => `<tr><td>${dt(f.at)}</td><td class="code">${esc(f.ip)}</td><td>${esc(f.country)}</td><td>${esc(f.target)}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">기록이 없습니다.</td></tr>`;
   const body = `${reauthBanner(env, "/admin/keys")}
+  ${runtimeKeySections(env, d.states || {})}
   ${d.tokensSame ? '<div class="notice err" id="tokens-same">AGENT_TOKEN 과 AGENT_SECRETS_TOKEN 이 같은 값입니다. 작업 토큰만 새어도 키가 새므로 에이전트 API 를 막았습니다. 아래 "토큰 바꾸기" 대로 서로 다른 값을 넣어 주세요.</div>' : ""}
   ${d.hasKey ? "" : '<div class="notice err">APP_ENC_KEY 비밀값이 없어 키를 저장할 수 없습니다. <span class="code">npx wrangler secret put APP_ENC_KEY</span> 로 넣어 주세요.</div>'}
-  <section class="card"><h2>저장한 키</h2><p class="muted">값은 암호화해 저장하고 끝 4자리만 보여 줍니다. 전체 값은 어디에도 다시 나오지 않습니다.</p>
+  <section class="card"><h2>저장한 키 전체</h2><p class="muted">값은 암호화해 저장하고 끝 4자리만 보여 줍니다. 전체 값은 어디에도 다시 나오지 않습니다.</p>
     <div class="scroll"><table class="grid"><tr><th>이름</th><th>끝자리</th><th>에이전트</th><th>키 판</th><th>바꾼 때</th><th></th></tr>${rows}</table></div>
     ${d.secrets.some((s) => s.kv !== d.kv) ? post(env, "/admin/api/secrets", { op: "reencrypt" }, "모두 다시 암호화", { cls: "btn sm" }) : ""}</section>
-  <section class="card"><h2>키 넣기·바꾸기</h2>
+  <section class="card"><h2>다른 키 직접 넣기</h2>
     <form method="post" action="/admin/api/secrets" autocomplete="off">${csrfField(env)}<input type="hidden" name="op" value="set">
       <label for="sec-name">이름</label><select id="sec-name" name="name">${Object.entries(KNOWN_SECRETS).map(([k, v]) => opt(k, "", `${k} · ${v.label}`)).join("")}<option value="_custom">직접 입력</option></select>
       <label for="sec-custom">직접 입력한 이름 <span class="hint">영문 대문자·숫자·밑줄</span></label><input id="sec-custom" name="custom" class="code" spellcheck="false">
@@ -171,8 +177,27 @@ export function keysPage(env, url, d) {
     <li>새 임의값 두 개를 만듭니다 (서로 다르게).</li>
     <li><span class="code">npx wrangler secret put AGENT_TOKEN</span>, <span class="code">npx wrangler secret put AGENT_SECRETS_TOKEN</span></li>
     <li>PC 의 <span class="code">C:\\bidagent\\.env</span> 에 같은 값을 넣고 BidAgent 작업을 다시 시작합니다.</li>
-    <li>키가 샜다고 의심되면 Anthropic 콘솔에서 API 키도 새로 만들어 위에서 바꿉니다.</li></ol></section>`;
+    <li>키가 샜다고 의심되면 Anthropic 콘솔에서 API 키도 새로 만들어 위에서 바꿉니다.</li></ol></section>
+  ${passwordSection(env)}`;
   return adminLayout(env, url, "/admin/keys", "키", body);
+}
+
+// ---------------------------------------------------------------- 처음 접속: 비밀번호 정하기 팝업 (닫을 수 없음)
+export function firstPasswordPage(env, url) {
+  const modal = `<div class="fp-back" role="presentation"><div class="fp" role="dialog" aria-modal="true" aria-labelledby="fp-h">
+    <h2 id="fp-h">처음 접속: 비밀번호를 새로 정해 주세요</h2>
+    <p>지금은 처음 비밀번호(1234)로 들어와 있습니다. 새 비밀번호를 정해야 관리 화면을 쓸 수 있고, 정하고 나면 1234 로는 들어올 수 없습니다.</p>
+    <form method="post" action="/admin/api/password" autocomplete="off">${csrfField(env)}
+      <label for="fp-id">아이디</label><input id="fp-id" value="admin" readonly autocomplete="username">
+      <label for="fp-pw">새 비밀번호 <span class="hint">8자 이상</span></label><input id="fp-pw" name="pw" type="password" autocomplete="new-password" required minlength="8" autofocus>
+      <label for="fp-pw2">새 비밀번호 확인</label><input id="fp-pw2" name="pw2" type="password" autocomplete="new-password" required minlength="8">
+      <p><button class="btn big" id="fp-save">비밀번호 정하기</button></p></form></div></div>`;
+  return adminLayout(env, url, "/admin", "관리", `<p class="muted">비밀번호를 정하면 이 화면이 열립니다.</p>${modal}`);
+}
+
+// ---------------------------------------------------------------- 결제 관리
+export function billingPage(env, url, d, states) {
+  return adminLayout(env, url, "/admin/billing", "결제 관리", `${reauthBanner(env, "/admin/billing")}${billingBody(env, url, d, states)}`);
 }
 
 // ---------------------------------------------------------------- 프롬프트

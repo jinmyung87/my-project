@@ -23,7 +23,7 @@ const guest = browser();
 const lp = await guest.get("/login?next=/admin");
 const lpt = await lp.text();
 ok(lp.status === 200 && lpt.includes('id="login-kakao"') && lpt.includes('id="login-google"') && lpt.includes("next=%2Fadmin") && strictCsp(lp) && inlineJs(lpt) === 0, "/login lists Kakao and Google; strict CSP; no inline script");
-ok((await guest.get("/admin")).status === 404 && (await guest.get("/admin/keys")).status === 404 && (await guest.get("/admin.js")).status === 404, "guest: /admin* is 404");
+ok((await guest.get("/admin")).status === 303 && (await guest.get("/admin/keys")).headers.get("location") === "/admin/login?next=%2Fadmin%2Fkeys" && (await guest.get("/admin.js")).status === 404, "guest: /admin pages -> /admin/login, /admin.js 404");
 const ga = await guest.get("/account");
 ok(ga.status === 303 && ga.headers.get("location") === "/login?next=%2Faccount", "guest: /account -> /login?next=");
 

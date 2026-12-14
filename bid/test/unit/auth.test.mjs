@@ -101,9 +101,12 @@ test("removing the id from ADMIN_KAKAO_IDS -> /admin 404 on the next request", a
   assert.equal((await cl.get("/admin")).status, 200);
 });
 
-test("guest: /admin 404, /account -> /login, /login lists both providers", async () => {
+test("guest: /admin -> 관리자 비밀번호 로그인, /admin/api 404, /account -> /login, /login lists both providers", async () => {
   const { cl } = setup();
-  assert.equal((await cl.get("/admin")).status, 404);
+  const g = await cl.get("/admin/keys");
+  assert.equal(g.status, 303); assert.equal(g.headers.get("location"), "/admin/login?next=%2Fadmin%2Fkeys");
+  assert.equal((await cl.get("/admin.js")).status, 404);
+  assert.equal((await cl.form("/admin/api/settings", { ai_enabled: "1" })).status, 404);
   const a = await cl.get("/account");
   assert.equal(a.status, 303);
   assert.equal(a.headers.get("location"), "/login?next=%2Faccount");

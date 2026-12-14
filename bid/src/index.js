@@ -1,4 +1,6 @@
 // 입찰알리미: 나라장터 공고 수집(매시간) → 검색·상세 페이지(무료, 광고) → 맞춤 이메일 알림(7일 무료 → PayApp 30일 이용권)
+import { applyRuntime } from "./runtime-keys.js";
+import * as adminLogin from "./admin-login.js";
 import { sync, refreshStats } from "./g2b.js";
 import { matches, sendDigests, sendEmail, delivered, bidRowHtml, emailShell, emailButton, subFooter, pendFooter, LATEST } from "./alerts.js";
 import { homePage, bidPage, hubPage, alertsPage, managePage, messagePage, termsPage, SEED_KEYWORDS, FAVICON_SVG, APP_JS } from "./pages.js";
@@ -660,7 +662,7 @@ async function cleanup(env, now = new Date()) {
 // ---------------------------------------------------------------- 라우터
 // [WS0] 처리기 사슬: 앞에서부터 차례로 부르고, Response 를 돌려준 첫 처리기의 응답을 쓴다. 모두 null 이면 기존 경로(legacy)로 간다.
 // 규약: handle(req, env, c) → Response | null,  c = { url, p, m, head, ctx }
-const HANDLERS = [mock.handle, mockKakao.handle, mockGoogle.handle, agentApi.handle, auth.handle, admin.handle, features.handle].filter((f) => typeof f === "function");
+const HANDLERS = [mock.handle, mockKakao.handle, mockGoogle.handle, agentApi.handle, auth.handle, adminLogin.handle, admin.handle, features.handle].filter((f) => typeof f === "function");
 const deny = (env, p, status, msg) => p.startsWith("/api/") || p.startsWith("/admin/api/")
   ? json({ error: msg }, status)
   : html(messagePage(env, "요청을 처리할 수 없습니다", `<p>${esc(msg)} <a href="/">처음으로</a></p>`), status);
@@ -808,13 +810,15 @@ export default {
     if (moved) return Response.redirect(moved, 301);
     // 페이지 안의 대표 주소(canonical)·공유 주소를 만들 때 쓰는 사이트 주소
     const env = { ...rawEnv, ORIGIN: originOf(req, rawEnv) };
+    // 관리 페이지(/admin/keys, /admin/billing)에서 넣은 키·설정값을 덮어쓴다 (없으면 Cloudflare 값 그대로)
+    await applyRuntime(env);
     // [WS4] 내 PC 시험에서만: 요청 하나가 읽은 행 수를 x-rows-read 헤더로 (DEBUG_ROWS_READ=1)
     const rowsMeter = rawEnv.DEBUG_ROWS_READ === "1" && siteIsLocal(rawEnv) ? meterEnv(env) : null;
     const head = req.method === "HEAD";
     try {
       env.USER = await currentUser(req, env);
       // 로그인한 사람에게는 광고를 싣지 않는다 (페이지 안의 광고 칸도 ADSENSE_CLIENT 를 보므로 여기서 끈다)
-      if (env.USER) env.ADSENSE_CLIENT = "";
+      if (env.USER) { env.__ADSENSE_CLIENT = env.ADSENSE_CLIENT || ""; env.ADSENSE_CLIENT = ""; }
       const res = await route(req, env, url, head ? "GET" : req.method, head, ctx);
       const isHtml = (res.headers.get("content-type") || "").startsWith("text/html");
       // 로그인한 사람의 페이지는 캐시하지 않는다
@@ -847,8 +851,9 @@ export default {
 
   // 매시 7분: 공고 수집(+ WS1 수집기) / 매일 22:00 UTC(= 07:00 KST): 수집 후 이메일 발송, 오래된 데이터 정리
   // 무료 요금제에서도 돌아가도록 크론은 가볍게 둔다. 무거운 일(과거 자료 쌓기, 첨부, AI)은 PC 에이전트가 맡는다
-  async scheduled(event, env, ctx) {
-    if (await unsafe(env)) return;
+  async scheduled(event, rawEnv, ctx) {
+    if (await unsafe(rawEnv)) return;
+    const env = await applyRuntime({ ...rawEnv });
     const origin = (env.SITE_URL || "").replace(/\/$/, "");
     const safe = (area, p) => Promise.resolve(p).catch((e) => logEvent(env, "error", area, e));
     const run = (fn) => { try { return fn(); } catch (e) { return Promise.reject(e); } };
