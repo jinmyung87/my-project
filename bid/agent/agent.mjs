@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { loadConfig, AGENT_DIR, VERSION } from "./lib/config.mjs";
 import { initLog, log, addSecret } from "./lib/log.mjs";
 import { acquireLock } from "./lib/lock.mjs";
+import { startAlive } from "./lib/alive.mjs";
 import { WorkerApi } from "./lib/api.mjs";
 import { Agent, UpdateRequired } from "./lib/runner.mjs";
 import { loadShared, codeHash, sharedDir } from "./lib/shared.mjs";
@@ -21,6 +22,8 @@ async function main() {
   // 잠금 파일은 bidagent 가 쓸 수 있는 data\ 에 둔다 (코드 폴더는 읽기 전용)
   const lock = acquireLock(join(cfg.DATA_DIR, "agent.lock"));
   if (!lock.ok) { log.info("agent", `다른 에이전트가 이미 돌고 있습니다 (pid ${lock.pid}). 끝냅니다.`); return 0; }
+  // 1분마다 data\alive 에 시각을 쓴다. 30분 넘게 안 쓰이면 scripts/watch.mjs 가 이 프로세스를 끝내고 run.cmd 가 다시 켠다
+  startAlive(cfg.DATA_DIR);
 
   if (!cfg.AGENT_TOKEN) { log.error("agent", ".env 에 AGENT_TOKEN 이 없습니다. README-agent.md 를 보고 넣어 주세요."); lock.release(); return 1; }
 

@@ -3,9 +3,13 @@
 # 작업 스케줄러 등록을 지우고, 물어본 뒤 계정과 폴더를 지웁니다.
 param([string]$Target = "C:\bidagent", [switch]$KeepFiles)
 $ErrorActionPreference = "Continue"
-Stop-ScheduledTask -TaskName "BidAgent" -ErrorAction SilentlyContinue
+# 먼저 등록을 지운다 (5분마다 다시 켜는 장치가 있어서, 프로세스만 끄면 다시 켜짐)
+foreach ($t in "BidAgent", "BidAgentWatch") {
+  Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue
+}
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*$Target*" } | ForEach-Object { & taskkill /PID $_.ProcessId /T /F | Out-Null }
-Unregister-ScheduledTask -TaskName "BidAgent" -Confirm:$false -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -like "*$Target*run.cmd*" } | ForEach-Object { & taskkill /PID $_.ProcessId /T /F | Out-Null }
 Write-Host "작업 스케줄러 등록을 지웠습니다."
 
 $a = Read-Host "계정 bidagent 를 지울까요? (y/n)"

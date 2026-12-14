@@ -6,7 +6,8 @@
 #   3. 폴더 권한: .env 는 bidagent 와 관리자만 읽기, work\ logs\ data\ 는 bidagent 만 쓰기, 코드 폴더는 읽기 전용
 #   4. (묻고 나서) Claude Code CLI 고정 버전 설치: npm install --prefix C:\bidagent\cli
 #   5. (묻고 나서) Python 가상환경 + pypdf, olefile
-#   6. 작업 스케줄러 BidAgent 등록 (시작 1분 뒤, 로그온 여부와 관계없이, 가장 높은 권한 끔, 중복 실행 안 함)
+#   6. 작업 스케줄러 BidAgent 등록 (시작 1분 뒤 + 5분마다 꺼져 있으면 다시 시작, 로그온 여부와 관계없이, 가장 높은 권한 끔, 중복 실행 안 함)
+#      BidAgentWatch 등록 (5분마다, 30분 넘게 멈춘 에이전트를 끝내서 다시 켜지게 함). 자세한 것은 scripts\task.ps1
 #   7. 전원 설정 안내만 출력 (바꾸지 않음)
 param(
   [string]$Target = "C:\bidagent",
@@ -86,16 +87,12 @@ elseif (Ask "Python 가상환경을 만들고 pypdf, olefile 을 내려받아 �
 }
 
 # 6) 작업 스케줄러
-Write-Host "`n[6/7] 작업 스케줄러 BidAgent"
-$action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/c `"$Target\scripts\run.cmd`"" -WorkingDirectory $Target
-$trigger = New-ScheduledTaskTrigger -AtStartup
-$trigger.Delay = "PT1M"
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RunOnlyIfNetworkAvailable -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-$settings.RestartCount = 0
-Unregister-ScheduledTask -TaskName "BidAgent" -Confirm:$false -ErrorAction SilentlyContinue
-Register-ScheduledTask -TaskName "BidAgent" -Action $action -Trigger $trigger -Settings $settings -User "$env:COMPUTERNAME\$User" -Password $Plain -RunLevel Limited -Description "입찰알리미 PC 에이전트" | Out-Null
+Write-Host "`n[6/7] 작업 스케줄러 BidAgent, BidAgentWatch"
+. "$PSScriptRoot\task.ps1"
+Register-BidAgentTasks -Target $Target -User $User
 $Plain = $null; $Secure = $null
 Say "등록함: 컴퓨터를 켜고 1분 뒤 $User 계정으로 시작합니다 (로그온하지 않아도)."
+Say "꺼지면 다시 켭니다: 프로그램이 죽으면 10초 뒤, 창째 꺼지면 5분 안에, 30분 넘게 멈춰 있으면 끝내고 다시 켭니다."
 
 # 7) 안내
 Write-Host "`n[7/7] 직접 하실 일"

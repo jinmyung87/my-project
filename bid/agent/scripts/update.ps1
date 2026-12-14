@@ -8,6 +8,8 @@ $Repo = Split-Path -Parent $Src
 if (-not (Test-Path $Target)) { Write-Error "$Target 가 없습니다. install.ps1 을 먼저 실행해 주세요."; exit 1 }
 
 Write-Host "작업 멈추는 중..."
+# 복사하는 동안 5분마다 다시 켜는 장치가 끼어들지 않게 잠시 끈다 (아래에서 다시 등록하면 켜짐)
+foreach ($t in "BidAgent", "BidAgentWatch") { Disable-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue | Out-Null }
 Stop-ScheduledTask -TaskName "BidAgent" -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 3
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*$Target*agent.mjs*" } | ForEach-Object { & taskkill /PID $_.ProcessId /T /F | Out-Null }
@@ -24,5 +26,9 @@ Push-Location $Target
 Pop-Location
 Write-Host "공용 코드 해시가 바뀌었으면 위의 값을 /admin/settings 의 '공용 코드 해시' 칸에 넣어 주세요."
 
+# 예전 설치는 컴퓨터를 켤 때만 시작했다. 꺼지면 다시 켜는 설정으로 다시 등록한다 (비밀번호도 새로 만듦, 저장 안 함)
+Write-Host "`n작업 스케줄러 다시 등록 중 (꺼지면 자동으로 다시 켜짐)..."
+. "$PSScriptRoot\task.ps1"
+Register-BidAgentTasks -Target $Target -User "bidagent"
 Start-ScheduledTask -TaskName "BidAgent"
-Write-Host "다시 시작했습니다."
+Write-Host "다시 시작했습니다. 이제 꺼지면 5분 안에, 30분 넘게 멈추면 끝내고 다시 켭니다."

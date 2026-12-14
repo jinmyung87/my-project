@@ -80,6 +80,11 @@ PC 가 꺼져 있으면 일이 쌓여 있다가 켜지면 이어서 합니다.
    - 폴더 권한을 정합니다. `.env` 는 `bidagent` 와 관리자만 읽습니다.
    - 내려받기가 필요하면 먼저 물어봅니다 (Claude CLI, Python 패키지).
    - 작업 스케줄러에 `BidAgent` 를 등록합니다. 컴퓨터를 켜고 1분 뒤 자동으로 시작합니다. 로그인하지 않아도 됩니다.
+   - 꺼지면 스스로 다시 켭니다.
+     - 프로그램이 오류로 끝나면 10초 뒤 다시 켭니다.
+     - 창째 꺼지거나 작업이 끝나 버리면 5분 안에 다시 켭니다 (`BidAgent` 가 5분마다 확인).
+     - 켜져 있는데 30분 넘게 아무 일도 못 하고 멈춰 있으면 끄고 다시 켭니다 (`BidAgentWatch`, 기록은 `logs\watch.log`).
+     - 절전 모드에 들어가면 이 장치도 함께 멈춥니다. 전원 설정에서 절전을 '안 함'으로 두세요.
 
 ---
 
@@ -187,6 +192,7 @@ powershell -ExecutionPolicy Bypass -File .\agent\scripts\update.ps1
 ```
 
 `.env` 와 쌓인 자료는 그대로 둡니다.
+작업 스케줄러도 새 설정(꺼지면 다시 켜기)으로 다시 등록합니다. 예전에 설치했다면 한 번 실행해 두세요.
 점검 표의 공용 코드 해시가 바뀌었으면 `/admin/settings` 에 새 값을 넣습니다.
 
 ---
@@ -195,8 +201,10 @@ powershell -ExecutionPolicy Bypass -File .\agent\scripts\update.ps1
 
 - 로그: `C:\bidagent\logs\agent-날짜.log`
   - 키와 토큰은 `***` 로 가려집니다.
-- 상태 보기: `Get-ScheduledTask -TaskName BidAgent`
-- 멈추기: `Stop-ScheduledTask -TaskName BidAgent`
+- 상태 보기: `Get-ScheduledTask -TaskName BidAgent*`
+- 멈추기: 5분 안에 다시 켜지므로 먼저 끄고 멈춥니다.
+  `Disable-ScheduledTask -TaskName BidAgent; Disable-ScheduledTask -TaskName BidAgentWatch; Stop-ScheduledTask -TaskName BidAgent`
+- 다시 켜기: `Enable-ScheduledTask -TaskName BidAgent; Enable-ScheduledTask -TaskName BidAgentWatch; Start-ScheduledTask -TaskName BidAgent`
 - 다시 점검: `node C:\bidagent\selftest.mjs`
 - 토큰이 새었다고 생각되면 새 값을 만들어 `npx wrangler secret put AGENT_TOKEN` / `npx wrangler secret put AGENT_SECRETS_TOKEN` 으로 바꾸고 `.env` 도 같은 값으로 바꿉니다 (`/admin/keys` 의 '토큰 바꾸기' 안내 참고). 두 토큰은 서로 다른 값이어야 합니다. 같으면 Worker 가 에이전트 API 를 막습니다.
 
