@@ -12,7 +12,7 @@ const parse = (s, def) => { if (s == null || s === "") return def; try { return 
 
 // 출처 이름 (bids.src). g2b 는 나라장터
 export const SRC_LABEL = Object.freeze({ g2b: "나라장터", ...AGENCY_LABEL });
-export const EVENT_LABEL = Object.freeze({ nobid: "유찰", rebid: "재입찰", renotice: "재공고", cancel: "취소" });
+export const EVENT_LABEL = Object.freeze({ nobid: "유찰", rebid: "재입찰", renotice: "재공고", cancel: "취소", change: "정정" });
 
 /** 공고 한 건의 수집 부가 정보: 면허(그룹별)·참가지역·사건·첨부·참가자격 → { licenses, regions, events, attach, qual } */
 export async function bidExtras(env, id) {

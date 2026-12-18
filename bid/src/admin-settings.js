@@ -71,6 +71,7 @@ export const SETTINGS = {
   agency_sources: csvOf(Object.keys(AGENCY_SOURCES)),
   attach_hosts_extra: hosts,
   agent_code_hash: hex64,
+  retain_days: num(30, 365, true),
   ...Object.fromEntries(Object.keys(FEATURES).map((f) => [featureKey(f), bool])),
 };
 export const DEFAULTS = { ...SETTING_DEFAULTS, agent_code_hash: "", ...Object.fromEntries(Object.keys(FEATURES).map((f) => [featureKey(f), "1"])) };

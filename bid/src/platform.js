@@ -34,6 +34,7 @@ export const SETTING_DEFAULTS = {
   backfill_years: "3",
   agency_sources: "",
   attach_hosts_extra: "",
+  retain_days: "180",          // 마감된 공고를 지우기까지의 날수 (30~365). src/collect/retention.js
 };
 export async function getSettings(env, keys = Object.keys(SETTING_DEFAULTS)) {
   const out = {};

@@ -78,6 +78,13 @@ test("daily cron still sends digests and cleans up without errors", async () => 
   await ctx.done();
   assert.ok(env.DB.q("SELECT COUNT(*) AS n FROM daily")[0].n >= 1);
   assert.deepEqual(errors(env), []);
+  // D1 호출 수 아끼기: 아침 크론은 'has' 를 다시 계산하지 않는다 (매시 크론 몫). 면허 이름 목록은 맨 뒤에서 적는다
+  assert.equal(env.DB.q("SELECT COUNT(*) AS n FROM meta WHERE k='has'")[0].n, 0);
+  assert.equal(env.DB.q("SELECT COUNT(*) AS n FROM meta WHERE k='top_licenses'")[0].n, 1);
+  const ctx2 = makeCtx();
+  await worker.scheduled({ cron: "7 * * * *", scheduledTime: Date.now() }, env, ctx2);
+  await ctx2.done();
+  assert.equal(env.DB.q("SELECT COUNT(*) AS n FROM meta WHERE k='has'")[0].n, 1, "the hourly cron refreshes it");
 });
 
 test("unknown methods and paths -> 404 page", async () => {

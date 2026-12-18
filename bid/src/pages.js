@@ -1,8 +1,11 @@
 // 서버 렌더링 HTML (검색엔진에 잘 잡히도록 공고·분류·지역마다 정적 URL)
-import { esc, won, dday, kstNowStr, KIND_LIST, REGIONS, shortRegion, bizInfo, iga } from "./util.js";
+import { esc, won, dday, kstNowStr, KIND_LIST, REGIONS, shortRegion, bizInfo, iga, AWARD_LABEL, AWARD_KEYS, AWARD_SLUG, cleanMethods, LIC_MAX } from "./util.js";
 import { bidRowHtml } from "./alerts.js";
 import { layout } from "./layout.js";
 import { SRC_LABEL, EVENT_LABEL } from "./collect/read.js";
+import { hasOf } from "./has.js";
+import { CALC_CSS } from "./features/bidcalc.js";
+import { CHECK_CSS } from "./features/checklist.js";
 
 // layout() 은 src/layout.js 로 옮겼다 (WS0). 예전 import 경로를 위해 다시 내보낸다
 export { layout };
@@ -132,11 +135,13 @@ function heroStage(rows) {
     </figure>`;
 }
 
-export function homePage(env, { q, kind, region, category, sort, page, rows, total, lastSync, stats, price, perPage, maxPage, landing, ltype = "", agg = null, topCats = [], deco = null, src = "", ev = "" }) {
-  const filtered = !!(q || kind || region || category || src || ev);
+export function homePage(env, { q, kind, region, category, sort, page, rows, total, lastSync, stats, price, perPage, maxPage, landing, ltype = "", agg = null, topCats = [], deco = null, src = "", ev = "", method = "" }) {
+  const filtered = !!(q || kind || region || category || src || ev || method);
+  // method: 낙찰방법 묶음 (?method=quote, 고정 주소 /m/소액수의). 공고에 적힌 낙찰방법 이름으로 나눈 것이다
+  const methodName = method ? AWARD_LABEL[method] || "" : "";
   // src: 다른 기관 공고만 (?src=lh), ev: 최근 30일 유찰·재입찰·재공고 (?ev=nobid)
   const srcName = src ? SRC_LABEL[src] || src : "", evName = ev ? EVENT_LABEL[ev] || ev : "";
-  const subject = [srcName, evName, region, category || q, kind].filter(Boolean).join(" ");
+  const subject = [srcName, evName, region, category || q, kind, methodName].filter(Boolean).join(" ");
   // 지역 고정 주소는 '그 지역 업체가 참가할 수 있는 공고'(지역 제한 없는 공고 포함)이므로 제목도 그렇게 쓴다
   const isRegion = ltype === "region";
   const h1 = ev ? `최근 30일 ${esc(subject)} 공고` : isRegion ? `${esc(region)} 업체가 참가할 수 있는 입찰공고` : filtered ? `${esc(subject)} 입찰공고` : "나라장터 입찰공고, 우리 회사 것만 골라 보세요";
@@ -146,7 +151,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
     ? `진행 중인 ${esc(subject)} 관련 나라장터 공고 ${n(total)}건입니다. 조건을 저장하면 새 공고를 매일 아침 메일로 받아볼 수 있습니다.`
     : "물품·용역·공사 공고를 매시간 모읍니다. 키워드·지역·금액만 정해 두면, 조건에 맞는 새 공고만 매일 아침 7시 메일로 보내드립니다.";
   // 고정 주소의 현재 위치: 화면 표시와 구조화 데이터(BreadcrumbList)가 같은 단계를 쓴다
-  const here = ltype === "kind" ? kind : isRegion ? region : ltype === "k" ? q : category;
+  const here = ltype === "kind" ? kind : isRegion ? region : ltype === "k" ? q : ltype === "m" ? methodName : category;
   const trail = !ltype ? [] : [["공고 검색", "/"], ...(ltype === "c" ? [["분류별", "/c"]] : []), [here, ""]];
   const crumb = trail.length ? `<nav class="crumb" aria-label="현재 위치">${trail.map(([t, href]) => href ? `<a href="${href}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join(" › ")}</nav>` : "";
   // 고정 주소 1쪽에만 보이는 현황: 이 사이트가 직접 집계한 수치
@@ -160,6 +165,8 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
         : "모두 지역 제한이 없는 공고입니다."} ${amtLine}`
     : ltype === "k"
     ? `공고명·분류·수요기관에 '${esc(q)}' 단어가 들어간 진행 중 공고는 ${n(total)}건입니다. ${amtLine}`
+    : ltype === "m"
+    ? `공고에 적힌 낙찰방법이 '${esc(methodName)}'에 해당하는 진행 중 공고는 ${n(total)}건입니다. ${amtLine} 낙찰방법 이름으로 묶은 목록이므로, 실제 계약 방식과 참가 조건은 공고문에서 확인하세요.`
     : `조달 분류가 '${esc(category)}'인 진행 중 공고는 ${n(total)}건입니다. ${amtLine}`;
   const statBlock = A && landing && page === 1 && total > 0 ? `<section class="card" id="status">
     <h2>${esc(here)} 공고 현황${lastSync ? ` <span class="muted">${esc(lastSync)} 기준</span>` : ""}</h2>
@@ -169,7 +176,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
   </section>` : "";
   // 페이지 주소: 고정 주소(landing)는 그 주소를, 아니면 "/" 에 조건을 붙인다
   const qs = (over = {}) => {
-    const v = { q: landing ? "" : q, kind: landing ? "" : kind, region: landing ? "" : region, src: landing ? "" : src, ev: landing ? "" : ev, sort: sort === "new" ? "" : sort, page: "", ...over };
+    const v = { q: landing ? "" : q, kind: landing ? "" : kind, region: landing ? "" : region, src: landing ? "" : src, ev: landing ? "" : ev, method: landing ? "" : method, sort: sort === "new" ? "" : sort, page: "", ...over };
     const s = Object.entries(v).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join("&");
     return `${landing || "/"}${s ? `?${s}` : ""}`;
   };
@@ -178,6 +185,25 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
   if (q || category) aq.set("q", q || category);
   if (region) aq.set("region", region);
   if (kind) aq.set("kind", kind);
+  if (method) aq.set("method", method);
+  // 낙찰방법 고르기: 고정 주소가 있는 묶음은 그 주소로(다른 조건이 없을 때), 조건이 있으면 지금 조건에 덧붙인다
+  const plainList = !q && !kind && !region && !category && !src && !ev;
+  const mHref = (k) => {
+    if (k === method) return ltype === "m" ? "/" : qs({ method: "" });
+    if (ltype === "m" || (!landing && plainList)) return AWARD_SLUG[k] ? `/m/${encodeURIComponent(AWARD_SLUG[k])}` : `/?method=${k}`;
+    if (!landing) return qs({ method: k });
+    const u = new URLSearchParams();
+    if (q || category) u.set("q", q || category);
+    if (kind) u.set("kind", kind);
+    if (region) u.set("region", region);
+    u.set("method", k);
+    return `/?${u}`;
+  };
+  const methodChips = `<div class="chips" style="margin-top:12px"><span class="lbl">낙찰방법 <span style="font-weight:400">(공고에 적힌 이름 기준)</span></span>${AWARD_KEYS.map((k) => {
+    const on = k === method;
+    const href = mHref(k);
+    return `<a class="chip${on ? " on" : ""}" href="${esc(href)}"${href.includes("?") ? ' rel="nofollow"' : ""}${on ? ' aria-current="true"' : ""}>${esc(AWARD_LABEL[k])}</a>`;
+  }).join("")}</div>`;
   const alertsHref = `/alerts${aq.toString() ? `?${aq}` : ""}`;
   const from = (page - 1) * perPage + 1, to = Math.min(page * perPage, total);
   const hasNext = page * perPage < total && page < maxPage;
@@ -205,7 +231,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
       <div class="q"><label for="q">키워드</label><input id="q" name="q" value="${esc(q || category)}" placeholder="예: 청소, CCTV, 홈페이지, 도장공사" autocomplete="off"></div>
       <div><label for="kind">구분</label><select id="kind" name="kind">${["", ...KIND_LIST].map((k) => `<option value="${k}" ${k === kind ? "selected" : ""}>${k || "전체"}</option>`).join("")}</select></div>
       <div><label for="region">참가 가능 지역</label><select id="region" name="region">${["", ...REGIONS].map((r) => `<option value="${r}" ${r === region ? "selected" : ""}>${r || "전국"}</option>`).join("")}</select></div>
-      ${sort !== "new" ? `<input type="hidden" name="sort" value="${esc(sort)}">` : ""}${src ? `<input type="hidden" name="src" value="${esc(src)}">` : ""}${ev ? `<input type="hidden" name="ev" value="${esc(ev)}">` : ""}
+      ${sort !== "new" ? `<input type="hidden" name="sort" value="${esc(sort)}">` : ""}${src ? `<input type="hidden" name="src" value="${esc(src)}">` : ""}${ev ? `<input type="hidden" name="ev" value="${esc(ev)}">` : ""}${method ? `<input type="hidden" name="method" value="${esc(method)}">` : ""}
       <div class="go"><button type="submit" class="btn">검색</button></div>
     </form>
     <p class="hero-alt"><a href="${esc(alertsHref)}" rel="nofollow">매일 아침 메일로 받기</a>${trial}일 무료, 카드 등록 없음</p>
@@ -217,6 +243,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
       ? `<span><em>오늘 새 공고</em> <b>${n(stats.today)}</b>건</span><a href="/?sort=clse" rel="nofollow"><em>48시간 안에 마감</em> <b class="hot">${n(stats.closing)}</b>건</a><span class="src">조달청 나라장터 데이터 · ${esc(lastSync.slice(5))} 수집</span>`
       : `<span>나라장터 공고 수집을 준비하고 있습니다. 곧 진행 중인 공고가 여기에 표시됩니다.</span>`}</p>
     <div class="chips"><span class="lbl">많이 찾는 업종</span>${SEED_KEYWORDS.map((k) => `<a class="chip${k === q ? " on" : ""}" href="/k/${encodeURIComponent(k)}">${esc(k)}</a>`).join("")}</div>
+    ${lastSync ? methodChips : ""}
   </section>
   ${statBlock ? `<div class="sec">${statBlock}</div>` : ""}
   ${adSlot(env)}
@@ -243,8 +270,9 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
     <h2>구분·지역별 공고</h2>
     <div class="links">${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k} 입찰공고</a>`).join("")}</div>
     <div class="links" style="margin-top:8px">${REGIONS.map((r) => `<a href="/region/${encodeURIComponent(r)}">${r} 입찰공고</a>`).join("")}</div>
+    <div class="links" style="margin-top:8px">${Object.entries(AWARD_SLUG).map(([k, slug]) => `<a href="/m/${encodeURIComponent(slug)}">${esc(AWARD_LABEL[k])} 공고</a>`).join("")}</div>
     <p style="margin:12px 0 0"><a href="/c">분류별 공고 전체 보기</a></p>
-    <div class="links" style="margin-top:12px"><a href="/?ev=nobid" rel="nofollow">최근 유찰 공고</a><a href="/?ev=renotice" rel="nofollow">재공고</a>${["lh", "d2b", "kogas", "bizinfo"].map((s) => `<a href="/?src=${s}" rel="nofollow">${esc(SRC_LABEL[s])} 공고</a>`).join("")}<a href="/stats">낙찰률·경쟁률 통계</a><a href="/ai-proposal">AI 제안서 초안</a></div>
+    <div class="links" style="margin-top:12px">${quickLinks(env)}</div>
     </div>
   </section>`;
   const pg = page > 1 ? ` (${page}쪽)` : "";
@@ -252,6 +280,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
     : ltype === "k" ? `${q} 입찰공고 - 나라장터 진행 중 공고 모음${pg} | 입찰알리미`
     : ltype === "kind" ? `${kind} 입찰공고 - 나라장터 진행 중 ${kind} 공고${pg} | 입찰알리미`
     : ltype === "c" ? `${category} 입찰공고 - 나라장터 조달 분류별 공고${pg} | 입찰알리미`
+    : ltype === "m" ? `${methodName} 입찰공고 - 나라장터 낙찰방법별 진행 중 공고${pg} | 입찰알리미`
     : filtered ? `${subject} 입찰공고 - 나라장터 진행 중 공고${pg} | 입찰알리미` : "나라장터 입찰공고 검색·맞춤 이메일 알림 | 입찰알리미";
   const desc = isRegion
     ? `${region} 소재 업체가 참가할 수 있는 나라장터 입찰공고 ${n(total)}건${A ? `(지역제한 ${n(A.restricted)}건 포함)` : ""}. 추정가격·마감일을 한눈에 보고 새 공고를 매일 아침 메일로 받아보세요.`
@@ -300,12 +329,11 @@ export function hubPage(env, cats) {
 }
 
 export function bidPage(env, b, related, { state, latestId, relatedOrg = [], extra = {} }) {
-  // extra: features.bidDecor 의 부품 { banner, elig, attach, stats, ai, src:{label,url} } (이스케이프 끝난 HTML)
-  const X = { banner: "", elig: "", attach: "", stats: "", ai: "", src: null, ...extra };
+  // extra: features.bidDecor 의 부품 { banner, elig, attach, stats, ai, calc, src:{label,url} } (이스케이프 끝난 HTML)
+  const X = { banner: "", elig: "", attach: "", stats: "", ai: "", calc: "", sched: "", check: "", src: null, ...extra };
   let raw = {};
   try { raw = JSON.parse(b.raw || "{}"); } catch {}
   const row = (k, v) => (v ? `<tr><th scope="row">${k}</th><td>${v}</td></tr>` : "");
-  const lowBid = b.presmpt && b.lwlt_rate ? Math.ceil((b.presmpt * b.lwlt_rate) / 100) : null;
   const open = state === "open";
   const regionLinks = b.regions
     ? b.regions.split(",").map((r) => { const s = shortRegion(r); return REGIONS.includes(s) ? `<a href="/region/${encodeURIComponent(s)}">${esc(r.trim())}</a>` : esc(r.trim()); }).join(", ")
@@ -343,6 +371,7 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
       : `<a class="btn navy" href="https://www.g2b.go.kr" target="_blank" rel="noopener nofollow">나라장터에서 공고번호 ${esc(b.no)} 검색<span class="sr"> (새 창)</span> <span aria-hidden="true">↗</span></a>`}${open ? ` <a class="btn ghost" href="${esc(alertsHref)}" rel="nofollow">비슷한 공고 알림 받기</a>` : ""}${X.ai ? ` ${X.ai}` : ""} <button type="button" class="btn ghost" id="share" data-done="주소를 복사했습니다">공유</button></p>
   </section>
   ${X.elig}
+  ${X.sched}
   ${open ? "" : relatedHtml}
   <section class="card">
     <h2>공고 상세</h2>
@@ -364,9 +393,9 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
       ${row("개찰일시", esc(b.openg_dt))}
       ${row("담당 부서 전화", esc(raw.ntceInsttOfclTelNo))}
     </table>
-    ${lowBid ? `<p class="muted">참고: 추정가격 × 낙찰하한율 = 약 <b>${n(lowBid)}원</b>. 실제 하한은 개찰 때 정해지는 예정가격 기준이므로 원문을 확인하세요.</p>` : ""}
   </section>
-  ${X.attach}${X.stats}
+  ${X.calc}
+  ${X.attach}${X.check}${X.stats}
   ${adSlot(env)}
   ${cta}
   ${open ? relatedHtml : ""}`;
@@ -378,6 +407,8 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
     title: `${b.name} - ${org} ${b.kind} 입찰공고 | 입찰알리미`,
     desc: [`${org} ${b.kind} 입찰공고`, b.presmpt ? `추정가격 ${won(b.presmpt)}` : "", b.clse_dt ? `입찰마감 ${b.clse_dt.slice(0, 16)}` : "", b.contract_method, b.regions ? `참가 지역 ${b.regions}` : ""].filter(Boolean).join(" · "),
     body, jsonld: crumbs,
+    // [출시 4] 하한가 범위 계산 카드가 있으면 그 화면 스크립트와 CSS 만 더 싣는다
+    ...(X.calc ? { scripts: ["/calc.js"] } : {}), extraCss: (X.calc ? CALC_CSS : "") + (X.check ? CHECK_CSS : ""),
     // 정정 전 차수는 최신 차수를 대표 주소로, 취소 공고와 마감 후 30일이 지난 공고는 색인 제외
     canonical: state === "canceled" || stale ? "" : `/bid/${encodeURIComponent(latestId)}`, noindex: state === "canceled" || stale,
   });
@@ -474,7 +505,8 @@ export const APP_JS = String.raw`(() => {
         if (a) { say("err", "이용약관과 개인정보 수집·이용에 동의해 주세요."); a.focus(); return; }
       }
       const data = { email: f.get("email"), keywords: f.get("keywords"), excludes: f.get("excludes"), kinds: f.getAll("kinds").join(","),
-        region: f.get("region"), min_amt: min * 1e4, max_amt: max * 1e4 };
+        region: f.get("region"), min_amt: min * 1e4, max_amt: max * 1e4,
+        detail: 1, methods: f.getAll("methods").join(","), sigungu: f.get("sigungu") || "", lic: f.get("lic") || "", lic_complete: f.get("lic_complete") ? 1 : 0, elig: f.get("elig") ? 1 : 0 };
       btn.disabled = true; btn.textContent = "처리 중…";
       const r = await fetch(form.dataset.action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).then((r) => r.json()).catch(() => ({}));
       let out = r.message || r.error || "연결에 문제가 있습니다. 잠시 후 다시 시도해 주세요.";
@@ -483,6 +515,9 @@ export const APP_JS = String.raw`(() => {
       btn.textContent = label;
       if (r.ok && isNew) { btn.className = "btn ghost"; btn.textContent = "메일이 안 왔나요? 다시 보내기"; setTimeout(() => { btn.disabled = false; }, 30000); } else btn.disabled = false;
     };
+    // 면허 이름 찾아 넣기: 목록에서 고른 이름을 '보유 면허' 칸 끝에 덧붙인다 (이미 있으면 넣지 않는다)
+    const la = $("lic_add"), lic = $("lic");
+    if (la && lic) la.addEventListener("change", () => { const v = la.value.trim(); if (!v) return; const cur = lic.value.split(",").map((x) => x.trim()).filter(Boolean); if (!cur.includes(v)) cur.push(v); lic.value = cur.join(", "); la.value = ""; });
     if (isNew && form.email) {
       const TYPO = {"gmial.com":"gmail.com","gmai.com":"gmail.com","gmail.con":"gmail.com","gmail.co":"gmail.com","naver.con":"naver.com","naver.co":"naver.com","naber.com":"naver.com","hanmail.com":"hanmail.net","daum.com":"daum.net","nate.net":"nate.com"};
       const M = $("msg");
@@ -518,9 +553,25 @@ export const APP_JS = String.raw`(() => {
 })();
 `;
 
-export function subForm(s = {}, action = "subscribe", trial = 7) {
+export function subForm(s = {}, action = "subscribe", trial = 7, { lics = [] } = {}) {
   const kinds = (s.kinds || "물품,용역,공사").split(",");
   const sub = action === "subscribe";
+  // [출시 2] 상세 조건: 낙찰방법 묶음, 시·군·구, 보유 면허. 값이 있으면 펼쳐서 보여 준다
+  const methods = cleanMethods(s.methods);
+  const detailed = !!(methods.length || s.lic || s.sigungu || s.elig);
+  const detail = `<details class="more" id="detail"${detailed ? " open" : ""}><summary>낼 수 있는 공고만 받기: 낙찰방법 · 시·군·구 · 보유 면허 (선택)</summary>
+    <fieldset class="chk"><legend>받을 낙찰방법</legend>${AWARD_KEYS.map((k) => `<label class="ck"><input type="checkbox" name="methods" value="${k}" ${methods.includes(k) ? "checked" : ""}> ${esc(AWARD_LABEL[k])}</label>`).join("")}
+      <span class="hint">하나도 고르지 않으면 모든 공고를 받습니다. 공고에 적힌 낙찰방법 이름으로 나눈 것이며, 이름이 비어 있는 공고는 '그 밖의 방법'에 들어갑니다.</span></fieldset>
+    <label for="sigungu">회사 소재지 시·군·구 <span class="hint">위에서 시·도를 고른 경우에만 씁니다. 예: 수원시, 해운대구</span></label>
+    <input id="sigungu" name="sigungu" maxlength="20" autocomplete="off" spellcheck="false" value="${esc(s.sigungu || "")}" placeholder="예: 수원시">
+    <label for="lic">보유 면허·업종 <span class="hint">쉼표로 여러 개, 최대 ${LIC_MAX}개. 공고의 면허 제한과 이름으로 비교합니다</span></label>
+    <input id="lic" name="lic" maxlength="900" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(s.lic || "")}" placeholder="예: 건물위생관리업, 소독업">
+    ${lics.length ? `<label for="lic_add">자주 나오는 면허 이름에서 찾아 넣기 <span class="hint">고르면 위 칸에 덧붙습니다</span></label>
+    <input id="lic_add" list="liclist" autocomplete="off" spellcheck="false" placeholder="면허 이름 일부를 입력"><datalist id="liclist">${lics.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>` : ""}
+    <p style="margin:10px 0 0"><label class="ck"><input type="checkbox" name="lic_complete" value="1" ${s.lic_complete ? "checked" : ""}> <span>보유 면허를 전부 적었습니다</span></label><br>
+    <label class="ck"><input type="checkbox" name="elig" value="1" ${s.elig ? "checked" : ""}> <span>'참가 어려움'으로 판별된 공고는 메일에서 빼기</span></label></p>
+    <p class="muted" style="margin:4px 0 0">시·군·구나 면허를 적으면 메일의 공고마다 '참가 가능해 보임 · 확인 필요 · 참가 어려움'과 이유를 붙입니다. 면허가 맞지 않는 공고는 '전부 적었습니다'에 체크한 경우에만 '참가 어려움'으로 보고, 아니면 '확인 필요'로 표시합니다. 실적·신용등급·직접생산·시공능력은 판별하지 않습니다. 공고에 등록된 정보로 만든 참고용이므로 입찰 전에 공고문 원문을 꼭 확인하세요.</p>
+  </details>`;
   // 신청 폼에서는 선택 항목(제외 키워드·구분·금액)을 접어 두고, 값이 미리 채워져 있으면 펼쳐서 보여 준다
   const narrowed = !!(s.excludes || s.min_amt || s.max_amt || (s.kinds && s.kinds !== "물품,용역,공사"));
   const extra = `    <label for="excludes">제외 키워드 <span class="hint">이 단어가 들어간 공고는 빼고 보냅니다 (선택)</span></label>
@@ -543,6 +594,7 @@ export function subForm(s = {}, action = "subscribe", trial = 7) {
     <select id="region" name="region">${["", ...REGIONS].map((r) => `<option value="${r}" ${r === (s.region || "") ? "selected" : ""}>${r || "선택 안 함 (전체 공고 받기)"}</option>`).join("")}</select>
     ${sub ? `<label for="email">받을 이메일 <span class="req" aria-hidden="true">*</span></label><input id="email" name="email" type="email" required autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" placeholder="you@company.com">` : ""}
     ${sub ? `<details class="more"${narrowed ? " open" : ""}><summary>더 좁히기: 제외 키워드 · 구분 · 금액 (선택)</summary>${extra}</details>` : ""}
+    ${detail}
     ${sub ? `<p style="margin:12px 0 0"><label class="ck"><input type="checkbox" id="agree" required> <span><a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의합니다 (필수)</span></label><br>
     <label class="ck"><input type="checkbox" id="agree2" required> <span><a href="/terms#privacy" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다 (필수)</span></label></p>
     <p class="muted" style="margin:0 0 4px">수집 항목: 이메일 주소 · 목적: 맞춤 공고 알림 발송 · 보유: 수신 중단 시 즉시 삭제</p>` : ""}
@@ -552,10 +604,32 @@ export function subForm(s = {}, action = "subscribe", trial = 7) {
   </form>`;
 }
 
-export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "", kwCount = 0 }) {
+// 홈의 바로가기: 자료가 한 건이라도 있는 것만 보인다 (src/has.js 가 매시 확인). 빈 목록으로 보내지 않는다
+export function quickLinks(env) {
+  const h = hasOf(env);
+  return `${h.ev.nobid ? '<a href="/?ev=nobid" rel="nofollow">최근 유찰 공고</a>' : ""}${h.ev.renotice ? '<a href="/?ev=renotice" rel="nofollow">재공고</a>' : ""}${h.ev.change ? '<a href="/?ev=change" rel="nofollow">최근 정정된 공고</a>' : ""}${["lh", "d2b", "kogas", "bizinfo"].filter((s) => h.src[s]).map((s) => `<a href="/?src=${s}" rel="nofollow">${esc(SRC_LABEL[s])} 공고</a>`).join("")}${h.stats ? '<a href="/stats">낙찰률·경쟁률 통계</a>' : ""}<a href="/ai-proposal">AI 제안서 초안</a>`;
+}
+
+// /alerts '받는 것'. 지금 되는 것만 적는다. 항목을 빼거나 바꿀 때는 이 표만 고친다 (HTML 그대로 들어가므로 고정 문구만)
+//   need: 이 값이 있으면 hasOf(env)[need] 가 참일 때만 보인다 (자료가 비어 있는 동안에는 약속하지 않는다)
+export const ALERT_GETS = [
+  { html: "물품·용역·공사 나라장터 공고를 <b>매시간 수집</b>" },
+  { html: "키워드·제외어·금액·지역제한으로 걸러 <b>우리 회사 것만</b>" },
+  { html: "<b>마감 48시간 전</b> 한 번 더 알림" },
+  { html: "<b>낙찰방법·보유 면허·시·군·구</b> 조건으로 낼 수 있는 공고만 받기. 공고마다 참가자격 판별 결과와 이유를 함께 표시 (참고용, 공고문 우선)" },
+  { html: "<b>정정·취소 알림</b>: 받은 공고가 정정되면 마감·금액·첨부처럼 바뀐 항목을 전후로 비교해 알리고, 취소된 공고도 알림" },
+  { html: "<b>관심공고 서류함</b>: 담아 둔 공고의 입찰 일정, 달력 구독, 마감 3일·1일 전 다시 알림" },
+  { html: "<b>준비서류·확인사항 목록</b>: 첨부 파일 이름과 공고에 등록된 자격 항목으로 만든 목록 (참고용, 공고문 우선)" },
+  { html: "공고 상세의 <b>투찰 하한가 범위 계산기</b>: 기초금액을 넣으면 공고에 적힌 하한율로 계산 (누구나 무료, 참고용)" },
+  { html: '로그인 없이 메일 링크로 조건 변경·수신 중단. 관리 주소를 잃어버리면 <a href="/recover">이메일로 다시 받기</a>' },
+  { html: '계정에 연결하면 <b>발주기관 분석</b> 전체: 상위 수주 업체, 최근 개찰 결과, <a href="/agencies">경쟁 적은 기관 찾기</a>', need: "agencies" },
+];
+export const alertGets = (env) => ALERT_GETS.filter((g) => !g.need || hasOf(env)[g.need] === true).map((g) => `<li>${g.html}</li>`).join("\n      ");
+
+export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "", kwCount = 0, lics = [] }) {
   // 키워드를 달고 들어온 경우(/alerts?q=청소): 그 키워드의 진행 중 공고가 있을 때만 제목·안내·예시를 키워드에 맞춘다
   const byKw = !!(kw && kwCount > 0);
-  const carried = [pre.region, pre.kinds, pre.keywords].filter(Boolean);
+  const carried = [pre.region, pre.kinds, pre.keywords, ...cleanMethods(pre.methods).map((k) => AWARD_LABEL[k])].filter(Boolean);
   const perDay = Math.round(price / payDays);
   const sampleRows = sample.length ? sample : [];
   const subj = `[입찰알리미] ${sampleRows[0] ? esc(sampleRows[0].name.slice(0, 22)) : "청사 시설물 청소용역"}${sampleRows.length > 1 ? ` 외 ${sampleRows.length - 1}건` : ""}`;
@@ -579,8 +653,9 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
     ["지역 조건은 어떻게 쓰이나요?", "우리 회사 소재지를 고르면, 다른 지역 업체만 참가할 수 있는 지역제한 공고를 빼고 보냅니다. 지역 제한이 없는 공고는 그대로 받습니다."],
     ["메일은 언제 오나요?", "조건에 맞는 새 공고나 마감이 가까운 공고가 있는 날 아침 7시에 한 번 옵니다. 둘 다 없는 날은 보내지 않습니다. 이미 보내드린 공고는 마감 48시간 안에 들어온 날 아침에 한 번 더 알려드립니다."],
     ["조건을 바꾸거나 그만 받으려면요?", "메일 하단의 관리 페이지 링크에서 언제든 조건을 바꾸거나 [알림 수신 중단]을 누르면 됩니다. 로그인·비밀번호가 없습니다."],
+    ["관리 페이지 주소를 잃어버렸어요.", '<a href="/recover">관리 주소 다시 받기</a>에 신청할 때 쓴 이메일 주소를 넣으면, 그 주소로 관리 주소를 다시 보내드립니다.'],
     ["환불이 되나요?", `결제 후 7일 이내에 요청하시면 남은 기간을 일할 계산해 환불합니다. 자세한 내용은 환불정책을 확인하세요.`],
-    ["나라장터에서 직접 보면 되지 않나요?", "매일 직접 검색하면 됩니다. 입찰알리미는 그 반복 작업을 대신해, 저장한 조건(키워드·소재지·금액)에 맞는 공고만 추려서 아침마다 보내드리는 서비스입니다. 업종(면허)·실적 같은 참가 자격은 걸러 주지 않으므로 공고 원문에서 확인해야 하고, 입찰 참가 자체는 나라장터에서 하셔야 합니다."],
+    ["나라장터에서 직접 보면 되지 않나요?", "매일 직접 검색하면 됩니다. 입찰알리미는 그 반복 작업을 대신해, 저장한 조건(키워드·소재지·금액)에 맞는 공고만 추려서 아침마다 보내드리는 서비스입니다. 업종(면허)·실적 같은 참가 자격은 등록된 정보로 미리 가려 볼 뿐 확정이 아니므로 공고 원문에서 확인해야 하고, 입찰 참가 자체는 나라장터에서 하셔야 합니다."],
   ];
   const body = `
   <section class="hero split a-hero">
@@ -599,17 +674,13 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
         <p>필수는 키워드와 이메일 두 가지입니다. 나머지는 나중에 바꿀 수 있습니다.</p>
         ${carried.length ? `<p class="notice ok">검색하신 조건(${carried.map(esc).join(" · ")})을 미리 채워 두었습니다. 이메일만 넣으면 됩니다.</p>` : ""}
       </div>
-      <div>${subForm(pre, "subscribe", trialDays)}</div>
+      <div>${subForm(pre, "subscribe", trialDays, { lics })}</div>
     </div>
   </section>
   <section class="sec">
     <h2>받는 것</h2>
     <ul class="gets">
-      <li>물품·용역·공사 나라장터 공고를 <b>매시간 수집</b></li>
-      <li>키워드·제외어·금액·지역제한으로 걸러 <b>우리 회사 것만</b></li>
-      <li><b>마감 48시간 전</b> 한 번 더 알림</li>
-      <li>로그인 없이 메일 링크로 조건 변경·수신 중단</li>
-      <li>계정에 연결하면 <b>발주기관 분석</b> 전체: 상위 수주 업체, 최근 개찰 결과, <a href="/agencies">경쟁 적은 기관 찾기</a></li>
+      ${alertGets(env)}
     </ul>
   </section>
   <section class="sec" id="how">
@@ -632,7 +703,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
       </div>
       <div class="price-side">
         <h3>공고 검색은 계속 무료입니다</h3>
-        <p>알림 없이도 <a href="/">공고 검색</a>과 공고 상세 페이지는 누구나 무료로 이용할 수 있습니다. 유료 이용권은 매일 아침 맞춤 메일과 마감 임박 알림에 대한 요금이며, 이용 기간(무료 체험 포함)에는 로그인한 계정에서 발주기관 분석의 전체 내용도 볼 수 있습니다.</p>
+        <p>알림 없이도 <a href="/">공고 검색</a>과 공고 상세 페이지는 누구나 무료로 이용할 수 있습니다. 유료 이용권은 매일 아침 맞춤 메일과 마감 임박 알림에 대한 요금입니다.${hasOf(env).agencies ? " 이용 기간(무료 체험 포함)에는 로그인한 계정에서 발주기관 분석의 전체 내용도 볼 수 있습니다." : ""}</p>
       </div>
     </div>
   </section>
@@ -649,7 +720,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
   });
 }
 
-export function managePage(env, s, matched, { price, payDays, paid, welcome, lastOrder, hasPaid }) {
+export function managePage(env, s, matched, { price, payDays, paid, welcome, lastOrder, hasPaid, lics = [], savedCount = 0, boundOther = "" }) {
   const nowMs = Date.now();
   const active = !!(s.paid_until && Date.parse(s.paid_until) > nowMs);
   const daysLeft = active ? Math.ceil((Date.parse(s.paid_until) - nowMs) / 864e5) : 0;
@@ -676,10 +747,15 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
   const pauseEnd = paused ? kstNowStr(new Date(Math.min(Date.parse(s.paused_until), Date.parse(s.paid_until)))).slice(0, 10) : "";
   const pausedBanner = paused ? `<div class="notice warnbox"><b>아침 메일을 잠시 멈춘 상태입니다</b> (${esc(pauseEnd)}까지). 멈춘 동안에도 이용 기간은 그대로 지나가며 늘어나지 않습니다.
     <form method="post" action="/resume/${esc(s.id)}" style="margin:8px 0 0"><button class="btn ghost" id="resume">지금 다시 받기</button></form></div>` : "";
-  const formCard = `<section class="card"><h2>알림 조건</h2>${subForm(s, "update")}</section>`;
+  const formCard = `<section class="card"><h2>알림 조건</h2>${subForm(s, "update", 7, { lics })}</section>`;
   const listCard = `<section class="card" id="now"><h2>지금 조건에 맞는 진행 중 공고 <span class="muted">${matched.length}건${matched.length > 30 ? " 중 마감 임박 30건" : ""}</span></h2>
     ${bidList(matched.slice(0, 30)) || '<p class="muted">지금은 조건에 맞는 진행 중 공고가 없습니다. 키워드를 넓히거나 제외 키워드를 줄여 보세요.</p>'}</section>`;
   const listFirst = !!welcomeBanner && matched.length > 0;
+  // [출시 5] 관심공고 서류함으로 가는 카드 (이메일 확인을 마친 구독만)
+  const savedCard = s.confirmed ? `<section class="card" id="saved-card"><h2>내 서류함 <span class="muted">${n(savedCount)}건</span></h2>
+    <p>관심 있는 공고를 담아 두면 투찰 마감 3일 전과 1일 전에 아침 메일 맨 위에서 다시 알려 드리고, 달력 앱에서 일정을 받아 볼 수 있습니다. 공고 화면이나 아침 메일의 [서류함에 담기]로 담습니다.</p>
+    ${boundOther ? `<p class="notice warnbox" id="bound-other">이 브라우저의 공고 화면 [서류함에 담기] 버튼은 지금 다른 알림(${esc(boundOther)})의 서류함에 연결되어 있습니다. 이 알림의 서류함으로 바꾸려면 서류함을 열어 [이 브라우저에서 이 서류함 쓰기]를 누르세요.</p>` : ""}
+    <p class="links" style="margin:0"><a href="/manage/${esc(s.id)}/saved">서류함 열기</a></p></section>` : "";
   const payCard = `<section class="card" id="pay-card">
     <h2>${s.paid_until ? "이용 기간 연장" : "알림 시작하기"}</h2>
     <div class="price"><b style="font-size:1.5rem">${n(price)}원</b><span>/ ${payDays}일 · 1회 결제 · 자동결제 없음</span></div>
@@ -694,10 +770,11 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
     <h1>내 입찰 알림</h1>
     <p class="muted" style="margin:0 0 12px">${esc(s.email)}</p>
     ${paidBanner}${welcomeBanner}${pausedBanner}${status}
-    <p class="muted">이 페이지 주소가 로그인 대신입니다. 즐겨찾기에 추가하거나, 받은 메일의 관리 링크를 보관해 두세요. 주소를 다른 사람에게 공유하지 마세요.</p>
+    <p class="muted">이 페이지 주소가 로그인 대신입니다. 즐겨찾기에 추가하거나, 받은 메일의 관리 링크를 보관해 두세요. 주소를 다른 사람에게 공유하지 마세요. 주소를 잃어버리면 <a href="/recover">관리 주소 다시 받기</a>에서 이메일로 다시 받을 수 있습니다.</p>
   </section>
   ${urgent ? payCard : ""}
   ${listFirst ? listCard + formCard : formCard + listCard}
+  ${savedCard}
   ${urgent ? "" : payCard}
   <section class="card"><details><summary class="muted" style="cursor:pointer">알림 수신 중단</summary>
     <p class="muted">중단하면 저장한 조건과 이메일 주소${active ? `, 남은 이용 기간 ${daysLeft}일이` : "가"} 삭제되며 되돌릴 수 없습니다.</p>
@@ -709,6 +786,29 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
 
 export function messagePage(env, title, html) {
   return layout(env, { title: `${title} | 입찰알리미`, body: `<section class="card msg"><h1>${esc(title)}</h1>${html}</section>`, noindex: true, ads: false });
+}
+
+// [출시 6] 관리 주소 다시 받기. 화면 문구는 그 주소가 등록되어 있는지와 무관하게 같다 (가입 여부를 알려 주지 않는다)
+export const RECOVER_DAILY = 3;
+export const RECOVER_SENT = `입력하신 주소로 확인을 마친 알림이 있으면, 그 주소로 관리 주소를 보냈습니다. 몇 분 안에 오지 않으면 스팸함을 확인해 주세요. 같은 주소로는 하루 ${RECOVER_DAILY}번까지만 보냅니다.`;
+export function recoverPage(env, { notice = "", err = "" } = {}) {
+  const csrf = env.USER?.csrf ? `<input type="hidden" name="_csrf" value="${esc(env.USER.csrf)}">` : "";
+  return layout(env, { title: "관리 주소 다시 받기 | 입찰알리미", noindex: true, ads: false, body: `
+  <section class="card msg"><h1>관리 주소 다시 받기</h1>
+    ${notice ? `<p class="notice ok" role="status">${esc(notice)}</p>` : ""}${err ? `<p class="notice err" role="alert">${esc(err)}</p>` : ""}
+    <p>알림을 신청할 때 쓴 이메일 주소를 넣으면, 그 주소로 내 알림 관리 주소(조건 변경·연장·수신 중단)를 다시 보내드립니다.</p>
+    <form method="post" action="/api/recover">${csrf}
+      <label for="rc-email">이메일 주소</label>
+      <input id="rc-email" name="email" type="email" required maxlength="120" autocomplete="email" placeholder="name@company.co.kr">
+      <p style="margin:14px 0 0"><button class="btn">관리 주소 메일로 받기</button></p>
+    </form>
+    <ul class="muted" style="margin-top:16px">
+      <li>관리 주소는 입력한 이메일 주소로만 보냅니다. 이 화면에는 표시하지 않습니다.</li>
+      <li>그 주소가 등록되어 있는지는 화면에서 알려 드리지 않습니다. 다른 사람이 가입 여부를 알아내지 못하게 하기 위해서입니다.</li>
+      <li>이메일 확인을 마치지 않은 신청은 보내지 않습니다. <a href="/alerts">알림 신청</a>을 다시 하면 확인 메일이 새로 갑니다.</li>
+      <li>같은 주소로는 하루 ${RECOVER_DAILY}번까지만 보냅니다.</li>
+    </ul>
+  </section>` });
 }
 
 export function termsPage(env, price) {
@@ -739,10 +839,12 @@ export function termsPage(env, price) {
   <section class="card legal" id="privacy"><h2>개인정보처리방침</h2>
     <h3>1. 수집하는 항목과 목적</h3>
     <ul><li>이메일 주소: 맞춤 공고 알림과 서비스 안내 메일 발송</li><li>휴대폰 번호(결제할 때만): 결제 요청·확인, 환불 처리</li><li>알림 조건(키워드·지역·금액): 맞춤 공고 선별</li>
+      <li>서류함(담아 둔 공고번호·상태·메모·준비서류 체크 표시): 마감 전 다시 알림과 달력 구독. 메모에는 개인정보를 적지 마세요.</li>
+      <li>관리 주소 쿠키: 알림 관리 페이지를 연 브라우저에 30일 동안 두는 쿠키 하나로, 공고 화면에서 서류함에 담을 때 내 알림을 알아보는 데만 씁니다. 광고·통계에는 쓰지 않습니다.</li>
       <li>방문 통계: 쿠키를 쓰지 않습니다. 접속 IP와 브라우저 정보를 매일 바뀌는 값과 섞어 되돌릴 수 없게 바꾼 뒤 하루 단위 방문 수를 세는 데만 쓰며, IP 주소 자체는 저장하지 않습니다. 이 통계는 90일 뒤 삭제합니다.</li>
       <li>유입 경로(검색·링크 출처)와 선택 문항 응답(알게 된 경로): 서비스 개선을 위한 통계. 알림 신청 기록과 함께 보관하고 수신 중단 시 함께 삭제합니다. 수신 중단 사유는 이메일 주소 없이 사유 항목만 남깁니다.</li></ul>
     <h3>2. 보유 기간과 파기</h3>
-    <ul><li>이메일 주소·알림 조건: 수신 중단 시 즉시 삭제합니다. 확인되지 않은 신청은 7일 뒤 삭제합니다.</li>
+    <ul><li>이메일 주소·알림 조건·서류함: 수신 중단 시 즉시 삭제합니다. 확인되지 않은 신청은 7일 뒤 삭제합니다.</li>
       <li>메일 발송 기록(수신 주소·제목·결과): 30일 뒤 삭제합니다.</li>
       <li>결제 기록(휴대폰 번호 포함): 전자상거래법에 따라 5년간 보관합니다. 결제가 완료되지 않은 주문의 휴대폰 번호는 30일 뒤 삭제합니다.</li>
       <li>무료 체험 중복 방지를 위해, 이메일 주소를 복원할 수 없도록 변환한 식별값을 1년간 보관합니다.</li>

@@ -6,7 +6,7 @@
 //
 //   GET  /admin  /admin/settings  /admin/keys  /admin/prompts[/<파일>]  /admin/data  /admin/jobs  /admin/users  /admin/proposals  /admin/optout
 //   GET  /admin.js
-//   POST /admin/api/settings | secrets | prompts | jobs | backfill | stats | users | proposals | optout   (폼, _csrf 필수 → 303 으로 돌아감)
+//   POST /admin/api/settings | secrets | prompts | jobs | backfill | stats | refetch | changes | users | proposals | optout   (폼, _csrf 필수 → 303 으로 돌아감)
 import { html, json, text, SEC, PRIVATE, isAdmin } from "./http.js";
 import { kstNowStr } from "./util.js";
 import { requireUser, notFound, loginUrl } from "./auth.js";
@@ -19,6 +19,8 @@ import * as jobs from "./jobs.js";
 import { agentTokensSame } from "./agent-api.js";
 import { verifyAccess } from "./access.js";
 import { logEvent } from "./monitor.js";
+import { refetchOpen, refetchStateOf, REFETCH_KEY, REFETCH_SIZES } from "./g2b.js";
+import { backfillChanges, backfillStateOf, BACKFILL_KEY } from "./collect/diff.js";
 import * as pages from "./admin-pages.js";
 import { ADMIN_JS } from "./client/admin-js.js";
 import { audit, auditAndNotify } from "./notify-admin.js";
@@ -90,6 +92,8 @@ async function healthData(env) {
       "HIST.awards": await cnt(H, "SELECT COUNT(*) n FROM awards WHERE updated_at >= ?", since),
       users: await cnt(env.DB, "SELECT COUNT(*) n FROM users WHERE created_at >= ?", since),
     },
+    refetch: refetchStateOf(await metaGet(env, REFETCH_KEY, "")),
+    changes: backfillStateOf(await metaGet(env, BACKFILL_KEY, "")),
     meta: { attach_rejected: await metaGet(env, "attach_rejected", "0"), status_values_seen: await metaGet(env, "status_values_seen", ""), bidder_coverage: await metaGet(env, "bidder_coverage", "") },
   };
 }
@@ -234,6 +238,31 @@ async function stats(env, req) {
   if (!r.ok) return back("/admin/data", { err: "failed" });
   await audit(env, req, env.USER.id, "stats_start", `${years}년`);
   return back("/admin/data", { ok: r.created ? "queued" : "same" });
+}
+
+// 열린 공고 다시 받기 (/admin 의 버튼). 한 번에 몇 쪽만 처리하고 이어서 한다 (src/g2b.js refetchOpen)
+async function refetchAction(env, req) {
+  const f = await formOf(req), op = f.get("op");
+  if (op !== "run" && op !== "restart") return back("/admin", { err: "invalid", f: "op" });
+  let r;
+  const rows = f.get("rows") || "";
+  if (rows && !Object.hasOwn(REFETCH_SIZES, rows)) return back("/admin", { err: "invalid", f: "rows" });
+  try { r = await refetchOpen(env, { restart: op === "restart", rows: rows || undefined }); }
+  catch (e) { await logEvent(env, "warn", "admin", `열린 공고 다시 받기 실패: ${String(e?.message || e).slice(0, 200)}`); return back("/admin", { err: "failed" }); }
+  await audit(env, req, env.USER.id, "refetch_open", `${op} 확인 ${r.runSeen} 채움 ${r.runFilled}${r.done ? " 끝" : ""}${r.ok ? "" : " 오류"}`.slice(0, 190));
+  if (!r.ok) { await logEvent(env, "warn", "admin", `열린 공고 다시 받기 중단: ${r.error}`); return back("/admin", { err: "failed", f: String(r.error || "").slice(0, 60) }); }
+  return back("/admin", { ok: r.done ? "refetched" : "refetch", n: String(r.runFilled) });
+}
+
+// [출시 3] 정정 이력 채우기 (/admin 의 버튼): 예전에 들어온 정정공고를 200건씩 직전 차수와 비교해 change 사건으로 남긴다.
+// 사건 시각은 그 공고가 처음 들어온 때로 적으므로 오래된 정정이 '최근 정정'으로 보이거나 메일에 다시 나가지 않는다
+async function changesAction(env, req) {
+  await formOf(req);
+  let r;
+  try { r = await backfillChanges(env, { limit: 200 }); }
+  catch (e) { await logEvent(env, "warn", "admin", `정정 이력 채우기 실패: ${String(e?.message || e).slice(0, 200)}`); return back("/admin", { err: "failed" }); }
+  await audit(env, req, env.USER.id, "change_backfill", `채움 ${r.written} 남음 ${r.left}`);
+  return back("/admin", { ok: r.done ? "changesdone" : "changes", n: String(r.written) });
 }
 
 async function userAction(env, req) {
@@ -431,6 +460,8 @@ export async function handle(req, env, c) {
     if (p === "/admin/api/jobs") return jobAction(env, req);
     if (p === "/admin/api/backfill") return backfill(env, req);
     if (p === "/admin/api/stats") return stats(env, req);
+    if (p === "/admin/api/refetch") return refetchAction(env, req);
+    if (p === "/admin/api/changes") return changesAction(env, req);
     if (p === "/admin/api/users") return userAction(env, req);
     if (p === "/admin/api/proposals") return proposalAction(env, req);
     if (p === "/admin/api/optout") return optoutAction(env, req);

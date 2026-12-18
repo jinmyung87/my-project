@@ -13,7 +13,7 @@ const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` :
 const TOKEN = process.env.AGENT_TOKEN || "test-agent-token";
 const SECRET = process.env.SESSION_SECRET || "dev-session-secret";
 let passed = 0;
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } passed++; console.log("ok -", m); };
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/\s*\n\s*/g, " ").replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q, db) => { for (let i = 0; ; i++) { try { return sqlOnce(q, db); } catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 const browser = () => client((u, i) => fetch(u, i), BASE);
@@ -22,7 +22,7 @@ const XSS = `"><script>alert(1)</script><img src=x onerror=alert(1)>`;
 // 명령줄로 넘기는 SQL 에는 큰따옴표를 넣지 않는다 (cmd.exe 가 < > 를 리다이렉트로 읽는다)
 const XQ = "<script>alert(1)</script><img src=x onerror=alert(1)>";
 // 인라인 스크립트·이벤트 속성 세기 (따옴표 안 속성 값은 이스케이프된 데이터라 뺀다)
-const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin|me)\.js"/.test(m[1])).length
+const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin|me|calc)\.js"/.test(m[1])).length
   + [...t.matchAll(/<[a-zA-Z][^>]*>/g)].filter((m) => /\son[a-z]+\s*=/i.test(m[0].replace(/"[^"]*"|'[^']*'/g, '""'))).length;
 const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && /script-src 'self'( https:\/\/static\.cloudflareinsights\.com)?;/.test(c) && c.includes("frame-ancestors 'none'"); };
 const inert = (t) => !t.includes("<script>alert(1)") && !t.includes("<img src=x onerror");

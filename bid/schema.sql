@@ -73,8 +73,31 @@ CREATE TABLE IF NOT EXISTS subs (
   -- [WS0] 확장
   user_id INTEGER,                -- 로그인 계정과 연결된 경우 users.id
   sections TEXT DEFAULT 'bids,prespec,plan,rebid,expiry',
-  elig INTEGER DEFAULT 0          -- 1 이면 참가자격이 맞지 않는 공고를 뺀다
+  elig INTEGER DEFAULT 0,         -- 1 이면 참가자격이 맞지 않는 공고를 뺀다
+  -- [출시 2] 상세 조건 (migrations/0007_launch.sql)
+  methods TEXT DEFAULT '',        -- 받을 낙찰방법 묶음 (쉼표: quote,sidam,qual,nego,low,etc). 빈 값 = 전체
+  lic TEXT DEFAULT '',            -- 보유 면허 이름 (쉼표, 최대 20개)
+  sigungu TEXT DEFAULT '',        -- 회사 소재지 시·군·구 (region 이 시·도)
+  lic_complete INTEGER DEFAULT 0, -- 1 = 보유 면허를 전부 적었다
+  -- [출시 5] 달력 구독 주소(/cal/<값>.ics)에만 쓰는 난수. 관리 주소를 달력 앱에 넘기지 않기 위해 따로 둔다
+  cal_token TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_subs_cal ON subs(cal_token) WHERE cal_token IS NOT NULL;
+
+-- [출시 5] 관심공고 서류함 (migrations/0007_launch.sql). 구독(관리 주소)마다 담아 둔 공고.
+-- 공고번호(no) 기준이라 정정으로 차수가 바뀌어도 유지된다. 구독당 200건(코드에서 제한)
+CREATE TABLE IF NOT EXISTS saved_bids (
+  sub_id TEXT NOT NULL,
+  bid_no TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'review',  -- review(검토 중) | join(참가 예정) | done(투찰 완료) | drop(포기)
+  memo TEXT NOT NULL DEFAULT '',          -- 200자 이내
+  remind INTEGER NOT NULL DEFAULT 0,      -- 다시 알림을 보낸 표시(비트): 1 = 마감 3일 전, 2 = 마감 1일 전, 4 = 참가자격 등록마감 전날
+  created_at TEXT NOT NULL,
+  checks TEXT NOT NULL DEFAULT '[]',      -- [출시 7] 체크한 준비서류·확인사항 항목 키(JSON 배열). 키는 src/features/checklist.js 의 고정 목록
+  remind_for TEXT NOT NULL DEFAULT '',    -- remind 비트를 찍은 일정("투찰 마감|등록마감"). 최신 차수의 일정과 다르면 remind 를 0 으로 본다
+  PRIMARY KEY (sub_id, bid_no)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_saved_bid ON saved_bids(bid_no);
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -129,6 +152,7 @@ CREATE INDEX IF NOT EXISTS idx_bids_src ON bids(src, ntce_dt);
 CREATE INDEX IF NOT EXISTS idx_bids_bef ON bids(bef_no) WHERE bef_no <> '';
 
 -- 공고 사건: renotice (ref = bef_no) | nobid (detail = 유찰 사유) | rebid (detail = 재입찰 사유) | cancel
+--          | change ([출시 3] 정정공고: ref = 직전 차수 id, detail = 전후 비교 JSON 1000자 이내. src/collect/diff.js. 표 구조는 그대로)
 CREATE TABLE IF NOT EXISTS bid_events (bid_id TEXT NOT NULL, type TEXT NOT NULL, at TEXT NOT NULL, ref TEXT DEFAULT '', detail TEXT DEFAULT '', PRIMARY KEY (bid_id, type)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_bid_events_at ON bid_events(at);
 

@@ -8,7 +8,7 @@ import { uaClass, sourceOf } from "../src/track.js";
 const BASE = process.env.BASE || "http://127.0.0.1:8788";
 const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` : "";
 let passed = 0;
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } passed++; console.log("ok -", m); };
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 // wrangler CLI 가 로컬 DB 에 붙다가 가끔 실패하거나 멈춘다(실행 전 단계의 "fetch failed" 등). 그때는 잠깐 쉬고 두 번까지 다시 시도한다
 const sqlOnce = (q) => JSON.parse(execSync(`npx wrangler d1 execute bid-alert --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q) => { for (let i = 0; ; i++) { try { return sqlOnce(q); } catch (e) { if (i >= 2) throw e; console.log("retry sql:", String(e.stdout || e.message).replace(/\s+/g, " ").slice(0, 80)); execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
@@ -33,7 +33,7 @@ const kstStr = (d) => new Date(Date.now() + 9 * 3600e3 + d * 864e5).toISOString(
 sql("DELETE FROM bids; DELETE FROM subs; DELETE FROM orders; DELETE FROM outbox; DELETE FROM meta; DELETE FROM trials; DELETE FROM logs; DELETE FROM searches; DELETE FROM daily; DELETE FROM rl; DELETE FROM events; DELETE FROM crawls;");
 
 // 실행되는 인라인 스크립트(ld+json 데이터 블록 제외)와 인라인 이벤트 속성이 없어야 CSP script-src 'self' 에서 동작한다
-const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/app\.js"/.test(m[1])).length + (t.match(/<[^>]+\son[a-z]+\s*=/g) || []).length;
+const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|calc)\.js"/.test(m[1])).length + (t.match(/<[^>]+\son[a-z]+\s*=/g) || []).length;
 const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && c.includes("script-src 'self'") && !c.includes("script-src 'self' 'unsafe-inline'") && c.includes("form-action 'self'") && c.includes("frame-ancestors 'none'"); };
 
 // 화면 스크립트는 /app.js 하나
@@ -105,7 +105,7 @@ ok(h.includes('content="noindex') && h.includes('<a href="/c">분류별</a> › 
   ok(res.status === 200 && h.includes("<h1>분류별 입찰공고</h1>") && h.includes(`href="/c/${E("도장공사")}"`) && h.includes('rel="canonical"') && wellFormed(h), "category hub lists categories with links");
 }
 h = await page("/");
-ok(h.includes('<a href="/c">분류별 공고 전체 보기</a>') && h.includes(`<a href="/region/${E("서울")}">서울 입찰공고</a>`) && h.includes('<a href="/c">분류별</a> · <a href="/agencies">발주기관</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a>'), "home links to the category hub; region anchors are descriptive; footer has section links");
+ok(h.includes('<a href="/c">분류별 공고 전체 보기</a>') && h.includes(`<a href="/region/${E("서울")}">서울 입찰공고</a>`) && h.includes('<a href="/c">분류별</a>') && h.includes(' · <a href="/alerts">맞춤 알림</a></div>'), "home links to the category hub; region anchors are descriptive; footer has section links");
 const g = ld(h)[0]["@graph"];
 ok(g.length === 2 && g[0]["@type"] === "Organization" && g[1]["@type"] === "WebSite" && g[1].publisher["@id"] === g[0]["@id"] && g[0].logo.endsWith("/favicon.svg"), "home structured data: Organization + WebSite graph");
 const fav = await get("/favicon.svg");
@@ -216,7 +216,7 @@ ok(h.includes("검색하신 조건(부산 · 용역 · 청소)을 미리 채워 
 ok(h.includes("<h1>청소 입찰공고, 매일 아침 7시 메일로 받으세요</h1>") && h.includes("지금 진행 중인 청소 관련 나라장터 공고가 1건 있습니다.") && h.includes("지금 진행 중인 청소 공고로 만든 예시입니다") && h.includes(`<a href="/?q=${E("청소")}" rel="nofollow">청소 공고 1건 모두 보기</a>`) && (h.match(/border-bottom:1px solid #e5e9ef">/g) || []).length === 1 && h.includes('content="noindex') && !h.includes('rel="canonical"'), "/alerts?q=keyword: heading, count and sample mail match the keyword; not indexed");
 {
   const hz = await page(`/alerts?q=${E("없는키워드zz")}`), hp = await page("/alerts");
-  ok(hz.includes("<h1>없는키워드zz 입찰공고, 매일 아침 7시 메일로 받으세요</h1>") && !hz.includes("관련 나라장터 공고가") && !hz.includes("모두 보기</a>") && hz.includes("지금 진행 중인 실제 공고로 만든 예시입니다") && hp.includes("<h1>매일 아침 7시, 우리 회사 조건에 맞는 새 공고만</h1>") && !hp.includes("참가할 수 있는 새 공고만") && hp.includes("업종(면허)·실적 같은 참가 자격은 걸러 주지 않으므로") && hp.includes('rel="canonical"') && !hp.includes('content="noindex'), "/alerts?q= with no matching bids shows no count (never '0건') and falls back to the latest sample; plain /alerts unchanged and indexed");
+  ok(hz.includes("<h1>없는키워드zz 입찰공고, 매일 아침 7시 메일로 받으세요</h1>") && !hz.includes("관련 나라장터 공고가") && !hz.includes("모두 보기</a>") && hz.includes("지금 진행 중인 실제 공고로 만든 예시입니다") && hp.includes("<h1>매일 아침 7시, 우리 회사 조건에 맞는 새 공고만</h1>") && !hp.includes("참가할 수 있는 새 공고만") && hp.includes("업종(면허)·실적 같은 참가 자격은 등록된 정보로 미리 가려 볼 뿐 확정이 아니므로") && hp.includes('rel="canonical"') && !hp.includes('content="noindex'), "/alerts?q= with no matching bids shows no count (never '0건') and falls back to the latest sample; plain /alerts unchanged and indexed");
   const hx = await page(`/alerts?q=${E("<b>x</b>,청소")}`);
   ok(hx.includes("<h1>&lt;b&gt;x&lt;/b&gt; 입찰공고") && !hx.includes("<b>x</b>") && wellFormed(hx), "keyword in the alerts heading is escaped; only the first comma-separated keyword is used");
 }

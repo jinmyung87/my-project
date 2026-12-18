@@ -5,7 +5,7 @@ import { getSettings } from "../platform.js";
 import { FEATURES, featureKey } from "../admin-settings.js";
 import { allowedHosts } from "../collect/urls.js";
 import { enabledSources } from "../collect/agency.js";
-import { SEC, PRIVATE, json } from "../http.js";
+import { SEC, PRIVATE, json, parseCookies, serializeCookie } from "../http.js";
 
 export const kstNow = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
 export const kstDay = (d = new Date()) => kstNow(d).slice(0, 10);
@@ -47,6 +47,42 @@ export async function optedOut(env, biznos) {
     const { results } = await env.DB.prepare(`SELECT bizno FROM company_optout WHERE bizno IN (${list.map(() => "?").join(",")})`).bind(...list).all();
     return new Set(results.map((r) => r.bizno));
   } catch { return new Set(); }
+}
+
+// ---------------------------------------------------------------- [출시 5] 관리 주소 쿠키
+// 로그인 없이 쓰는 구독자를 공고 화면에서 알아보는 쿠키. 관리 페이지(/manage/<id>)를 열 때 심는다 (30일).
+// 이미 다른 알림에 묶인 브라우저에서는 GET 으로 바꾸지 않는다 (subBinding).
+// 값은 관리 주소의 id 이므로 HttpOnly·Secure·SameSite=Lax 로 두고, 화면(HTML)에는 이 값을 적지 않는다.
+// 이 쿠키로 받는 POST 는 Origin 이 같은 출처일 때만 처리한다 (src/features/saved.js).
+export const SUB_COOKIE = "__Host-m";
+const SUB_COOKIE_DAYS = 30;
+const isSubId = (s) => /^[0-9a-f]{32}$/.test(s || "");
+export const subCookie = (id) => serializeCookie(SUB_COOKIE, id, { maxAge: SUB_COOKIE_DAYS * 86400 });
+export const clearSubCookie = () => serializeCookie(SUB_COOKIE, "", { maxAge: 0 });
+export const subIdFromCookie = (req) => { const v = parseCookies(req)[SUB_COOKIE]; return isSubId(v) ? v : ""; };
+/** 화면에 적는 가린 이메일 (ab***@example.com). 쿠키가 어느 알림에 묶여 있는지 알아볼 수 있게 하되 주소 전체는 적지 않는다 */
+export function maskEmail(email) {
+  const s = String(email || ""), at = s.lastIndexOf("@");
+  if (at < 1) return "";
+  return `${s.slice(0, Math.min(2, at > 2 ? 2 : 1))}***${s.slice(at)}`;
+}
+/** 관리 주소를 GET 으로 열었을 때 쿠키를 심어도 되는지 정한다 (id = 지금 연, 확인을 마친 구독).
+ *  링크를 여는 것만으로 이 브라우저의 서류함이 다른 사람의 알림으로 바뀌면 안 되므로(쿠키 바꿔치기),
+ *  쿠키가 없거나 같은 구독일 때(기간 연장), 또는 쿠키의 구독이 이미 없어졌을 때만 심는다.
+ *  다른 살아 있는 구독에 묶여 있으면 그대로 두고 그 구독의 가린 이메일을 돌려준다. 바꾸는 것은 서류함의 버튼(POST /api/sub/<id>/bind)으로만 한다.
+ *  → { cookie: set-cookie 값 또는 "", other: 지금 묶여 있는 다른 알림의 가린 이메일 또는 "" } (쿠키가 다를 때만 DB 를 한 번 읽는다) */
+export async function subBinding(req, env, id) {
+  const cur = req ? subIdFromCookie(req) : "";
+  if (!cur || cur === id) return { cookie: subCookie(id), other: "" };
+  let row = null;
+  try { row = await env.DB.prepare("SELECT email FROM subs WHERE id=? AND confirmed=1").bind(cur).first(); } catch { return { cookie: "", other: "" }; }
+  return row ? { cookie: "", other: maskEmail(row.email) || "다른 알림" } : { cookie: subCookie(id), other: "" };
+}
+/** 쿠키의 관리 주소로 구독을 찾는다. 이메일 확인을 마친 구독만. 없으면 null (쿠키가 없으면 DB 를 읽지 않는다) */
+export async function subFromCookie(req, env) {
+  const id = subIdFromCookie(req);
+  if (!id) return null;
+  try { return await env.DB.prepare("SELECT id, email, confirmed, paid_until, cal_token FROM subs WHERE id=? AND confirmed=1").bind(id).first(); } catch { return null; }
 }
 
 export async function formOf(req) {

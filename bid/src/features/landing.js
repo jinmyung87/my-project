@@ -51,8 +51,8 @@ const CSS = `
 const NOT_READY = `<p class="empty-note">예시 준비 중입니다. 가상 회사로 만든 예시 제안서를 곧 올립니다.</p>`;
 
 async function landing(env) {
-  let limit = 3;
-  try { limit = (await aiConfig(env)).userMonthlyLimit; } catch {}
+  let limit = 3, open = false;
+  try { const c = await aiConfig(env); limit = c.userMonthlyLimit; open = c.enabled; } catch {}
   const limitText = limit > 0 ? `한 사람이 한 달에 ${limit}건까지 (운영자가 정합니다).` : "운영자가 정한 건수까지.";
   const title = sampleTitle() || "OO시 정보시스템 통합유지관리 용역";
   const org = sampleOrg();
@@ -61,7 +61,7 @@ async function landing(env) {
     <div>
       <h1>제안요청서를 넣으면 제안서 초안이 나옵니다</h1>
       <p class="lead">공고의 제안요청서와 우리 회사 실적을 읽고, 평가 항목에 맞춘 목차와 본문을 씁니다. 사람이 고쳐서 내는 초안입니다.</p>
-      <p class="btns"><a class="btn" href="/ai-proposal/sample">예시 제안서 보기</a><a class="btn ghost" href="/">공고에서 요청하기</a></p>
+      <p class="btns"><a class="btn" href="/ai-proposal/sample">예시 제안서 보기</a>${open ? '<a class="btn ghost" href="/">공고에서 요청하기</a>' : '<span class="muted" id="ap-soon">베타 준비 중입니다. 지금은 요청을 받지 않습니다.</span>'}</p>
     </div>
     <div class="cover" role="img" aria-label="AI 초안 제안서 표지 예시. 검토 전 제출 금지 표시가 찍혀 있습니다.">
       <p class="c-kind">기술제안서</p>
@@ -97,7 +97,7 @@ async function landing(env) {
     </ul></section>
   <section class="ap-sec"><h2>이용 조건</h2>
     <dl class="terms-ap">
-      <dt>누가</dt><dd>로그인한 베타 사용자. 운영자가 요청을 확인하고 시작합니다.</dd>
+      <dt>누가</dt><dd>${open ? "" : "지금은 베타 준비 중이라 요청을 받지 않습니다. 열리면 "}로그인한 베타 사용자. 운영자가 요청을 확인하고 시작합니다.</dd>
       <dt>얼마나</dt><dd id="ap-limit">${esc(limitText)}</dd>
       <dt>걸리는 시간</dt><dd>미리보기까지 보통 수십 분, 본문은 그 뒤 한두 시간입니다.</dd>
       <dt>준비할 것</dt><dd><a href="/me">내 정보</a>의 회사 정보(면허·실적·인력)와 제안요청서 파일.</dd>

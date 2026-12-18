@@ -15,7 +15,7 @@ const VARS = {
 };
 const XSS = `"><script>alert(1)</script><img src=x onerror=alert(1)>`;
 // 인라인 스크립트·이벤트 속성 세기. 따옴표 안의 속성 값(이스케이프된 데이터)은 빼고 본다
-const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin|me)\.js"/.test(m[1])).length
+const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|admin|me|calc)\.js"/.test(m[1])).length
   + [...t.matchAll(/<[a-zA-Z][^>]*>/g)].filter((m) => /\son[a-z]+\s*=/i.test(m[0].replace(/"[^"]*"|'[^']*'/g, '""'))).length;
 const kst = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
 

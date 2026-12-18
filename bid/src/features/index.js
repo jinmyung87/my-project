@@ -8,9 +8,14 @@ import { esc } from "../util.js";
 import { text } from "../http.js";
 import { bidExtras, childrenFor, SRC_LABEL, EVENT_LABEL } from "../collect/read.js";
 import { isAllowedAttachUrl, SOURCE_HOSTS } from "../collect/urls.js";
+import { unpackChange, CHANGE_NOTE, CHANGE_NONE, CHANGE_NOPREV } from "../collect/diff.js";
 import { hasBinding } from "../platform.js";
 import { logEvent } from "../monitor.js";
 import { ME_JS } from "../client/me-js.js";
+import { CALC_JS } from "../client/calc-js.js";
+import * as bidcalc from "./bidcalc.js";
+import * as saved from "./saved.js";
+import { checklistBox, classifyAttach } from "./checklist.js";
 import { eligBadge } from "../feature-pages.js";
 import { judge, VERDICT_LABEL, DISCLAIMER } from "./eligibility.js";
 import { loadProfile, flags } from "./common.js";
@@ -25,10 +30,13 @@ import * as landing from "./landing.js";
 import * as concentration from "./concentration.js";
 import * as agencies from "./agencies.js";
 
-const MODULES = [me, competitors, expiry, stats, concentration, agencies, proposals, landing];
+const MODULES = [me, competitors, expiry, stats, concentration, agencies, proposals, landing, bidcalc, saved];
+// [출시 5] 서류함: 공고 화면·관리 화면·수신 중단이 쓰는 부품
+export const savedState = saved.savedState, savedCount = saved.savedCount, purgeSaved = saved.purgeSaved;
 
 export async function handle(req, env, c) {
   if (c.p === "/me.js" && c.m === "GET") return text(ME_JS, 200, "text/javascript", { "cache-control": "public, max-age=3600" });
+  if (c.p === "/calc.js" && c.m === "GET") return text(CALC_JS, 200, "text/javascript", { "cache-control": "public, max-age=3600" });
   for (const mod of MODULES) {
     const r = await mod.handle(req, env, c);
     if (r) return r;
@@ -65,23 +73,48 @@ async function inclusions(env, profile) {
   } catch { return {}; }
 }
 
+// [출시 7] 첨부 파일 이름으로 알아본 종류 꼬리표 (알 수 없으면 붙이지 않는다)
+const tagOf = (a) => { const c = a.k === "std" ? { label: "공고문" } : classifyAttach(a.n); return c ? ` <span class="muted att-kind">${esc(c.label)}</span>` : ""; };
+
 const EV_TEXT = {
   nobid: (e) => `<b>유찰된 공고입니다.</b>${e.detail ? ` 사유: ${esc(String(e.detail).slice(0, 120))}.` : ""} 재공고가 나오면 이 화면과 아침 메일에서 알려 드립니다.`,
   rebid: (e) => `<b>재입찰 공고입니다.</b>${e.detail ? ` 사유: ${esc(String(e.detail).slice(0, 120))}.` : ""}`,
   renotice: (e) => `<b>재공고입니다.</b>${e.ref ? ` 이전 공고번호 ${esc(e.ref)}.` : ""} 앞선 공고가 유찰되어 다시 나온 공고일 수 있습니다.`,
 };
 
-/** 공고 상세에 붙일 부품 → { banner, elig, attach, stats, ai, src } (모두 HTML 문자열, 이스케이프 끝난 상태) */
-export async function bidDecor(env, b, { open = true } = {}) {
-  const out = { banner: "", elig: "", attach: "", stats: "", ai: "", src: null };
+/** [출시 3] 정정공고의 '이번 정정에서 바뀐 것' 표 (change 사건의 detail). 값은 모두 esc() 를 거친다.
+ *  기능 스위치와 상관없이 보인다: 정정 사실은 공고 자체의 정보다 */
+export function changeBox(e) {
+  const c = unpackChange(e?.detail);
+  if (!c) return "";
+  const fromOk = /^[A-Za-z0-9가-힣_.-]{1,60}$/.test(c.from);
+  const rows = c.items.map((i) => `<tr><th scope="row">${esc(i.label)}</th><td>${esc(i.before)}</td><td>${esc(i.after)}</td></tr>`).join("");
+  return `<section class="card" id="changes" data-ev="change"><h2>이번 정정에서 바뀐 것</h2>
+    <p><b>정정된 공고입니다.</b> ${fromOk ? `<a href="/bid/${encodeURIComponent(c.from)}" rel="nofollow">이전 차수</a>와 비교했습니다.` : ""}${c.rsn ? ` 공고에 적힌 정정 사유: ${esc(c.rsn)}` : ""}</p>
+    ${rows ? `<table class="kv"><thead><tr><th scope="col">항목</th><th scope="col">정정 전</th><th scope="col">정정 후</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>${esc(c.noPrev ? CHANGE_NOPREV : CHANGE_NONE)}</p>`}
+    <p class="disclaimer">${esc(CHANGE_NOTE)}</p></section>`;
+}
+
+/** 공고 상세에 붙일 부품 → { banner, elig, attach, check, stats, ai, src, calc, sched } (모두 HTML 문자열, 이스케이프 끝난 상태)
+ *  save: 관리 주소 쿠키로 알아본 구독의 서류함 상태 (saved.savedState 의 결과, 없으면 null) */
+export async function bidDecor(env, b, { open = true, canceled = false, save = null } = {}) {
+  const out = { banner: "", elig: "", attach: "", stats: "", ai: "", src: null, calc: "", sched: "", check: "" };
+  // [출시 5] 입찰 일정 카드: DB 를 읽지 않는다. 기능 스위치와 상관없이 보인다 (일정은 공고 자체의 정보다)
+  try { out.sched = saved.scheduleBox(b, { open, canceled, save }); } catch {}
+  // [출시 4] 하한가 범위 계산 카드: DB 를 읽지 않으므로 아래가 실패해도 남는다. 기능 스위치와 상관없이 보인다
+  try { out.calc = bidcalc.calcBox(b, { open }); } catch {}
+  // [출시 7] '이 공고에서 챙길 것': 공고 행의 첨부 이름·등록 항목·낙찰방법만 본다 (DB 를 더 읽지 않는다)
+  try { out.check = checklistBox(b, { open, canceled, save }); } catch {}
   try {
     const f = await flags(env);
     const ex = await bidExtras(env, b.id);
     // 출처: 다른 기관 공고면 출처 표시와 '기관 원문 보기' (허용 목록을 통과한 주소만)
     if (b.src && b.src !== "g2b") out.src = { label: SRC_LABEL[b.src] || b.src, url: isAllowedAttachUrl(b.url, [...f.hosts, ...(SOURCE_HOSTS[b.src] || [])]) ? b.url : "" };
+    const chg = (ex.events || []).find((e) => e.type === "change");
+    if (chg) out.banner = changeBox(chg);
     if (f.on("rebid")) {
       const evs = (ex.events || []).filter((e) => EV_TEXT[e.type]);
-      if (evs.length) out.banner = evs.map((e) => `<div class="notice warnbox ev-banner" data-ev="${esc(e.type)}">${EV_TEXT[e.type](e)}</div>`).join("");
+      if (evs.length) out.banner += evs.map((e) => `<div class="notice warnbox ev-banner" data-ev="${esc(e.type)}">${EV_TEXT[e.type](e)}</div>`).join("");
     }
     if (f.on("eligibility")) {
       if (!env.USER) {
@@ -104,7 +137,7 @@ export async function bidDecor(env, b, { open = true } = {}) {
     }
     if (f.on("attachments")) {
       const list = (Array.isArray(ex.attach) ? ex.attach : []).filter((a) => a && isAllowedAttachUrl(a.u, f.hosts)).slice(0, 30);
-      if (list.length) out.attach = `<section class="card" id="attach"><h2>첨부 파일</h2><ul class="feed">${list.map((a) => `<li><a href="${esc(a.u)}" target="_blank" rel="noopener nofollow">${esc(a.n || "첨부 파일")}<span class="sr"> (새 창)</span></a>${a.k === "spec" ? ' <span class="muted">규격서</span>' : ""}</li>`).join("")}</ul><p class="disclaimer">원문 사이트의 파일입니다. 받기 전에 파일 이름을 확인하세요.</p></section>`;
+      if (list.length) out.attach = `<section class="card" id="attach"><h2>첨부 파일</h2><ul class="feed">${list.map((a) => `<li><a href="${esc(a.u)}" target="_blank" rel="noopener nofollow">${esc(a.n || "첨부 파일")}<span class="sr"> (새 창)</span></a>${tagOf(a)}</li>`).join("")}</ul><p class="disclaimer">원문 사이트의 파일입니다. 받기 전에 파일 이름을 확인하세요. 이름 옆의 종류는 파일 이름으로 알아본 것입니다.</p></section>`;
     }
     if (f.on("stats")) out.stats = await statsBox(env, b.category);
     if (f.on("agencies") && b.org_cd) out.stats += await agencies.agencyBox(env, b.org_cd);
@@ -119,5 +152,5 @@ export { EVENT_LABEL };
 
 /** 사이트맵에 넣을 WS4 공개 경로 (색인 가능한 것만) */
 export async function sitemapPaths(env) {
-  return ["/ai-proposal", ...(SAMPLE ? ["/ai-proposal/sample"] : []), ...((await statsIndexable(env)) ? ["/stats"] : []), ...((await concentration.concentrationIndexable(env)) ? ["/concentration"] : []), ...((await agencies.agenciesIndexable(env)) ? ["/agencies"] : [])];
+  return ["/ai-proposal", "/tools/bid-calc", ...(SAMPLE ? ["/ai-proposal/sample"] : []), ...((await statsIndexable(env)) ? ["/stats"] : []), ...((await concentration.concentrationIndexable(env)) ? ["/concentration"] : []), ...((await agencies.agenciesIndexable(env)) ? ["/agencies"] : [])];
 }

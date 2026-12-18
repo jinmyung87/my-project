@@ -17,7 +17,7 @@ export const originOf = (req, env) => (env.SITE_URL || new URL(req.url).origin).
 const LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 export const isLocal = (url) => LOCAL_HOSTS.includes(url.hostname);
 
-// CSP: 실행 스크립트는 같은 출처 파일(/app.js, /me.js, /admin.js)뿐이다. style 속성과 <style> 을 쓰므로 style-src 만 'unsafe-inline'.
+// CSP: 실행 스크립트는 같은 출처 파일(/app.js, /me.js, /calc.js, /admin.js)뿐이다. style 속성과 <style> 을 쓰므로 style-src 만 'unsafe-inline'.
 // 애드센스는 여러 도메인의 스크립트·프레임을 불러 script-src 를 좁힐 수 없으므로, 광고를 켠 뒤에는 광고가 없는 페이지(캐시 금지 페이지)에만 엄격한 정책을 건다.
 // form-action 에는 SITE_URL 도 넣는다: 확인·멈추기 폼의 303 이동이 SITE_URL 로 가므로, 접속한 주소와 다를 때 브라우저가 막지 않게 한다.
 // 공개 페이지에는 Cloudflare 웹 분석(방문 통계) 스크립트 하나만 더 허락한다. Cloudflare 가 응답에 자동으로 끼워 넣으므로

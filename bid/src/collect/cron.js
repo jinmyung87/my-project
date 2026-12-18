@@ -44,6 +44,16 @@ export const COLLECTORS = [
 // 다른 기관 API 를 받는 시각 (UTC 1·7·13·19시 = KST 10·16·22·04시). 다른 무거운 시각(3의 배수, 21시)과 겹치지 않게
 export const AGENCY_HOURS = [1, 7, 13, 19];
 export const RETENTION_DAILY_HOUR = 20;
+// 활용신청 전(not_enabled)으로 기록된 서비스는 이 시간이 지나야 다시 불러 본다 (매시 헛호출을 하루 한 번으로)
+export const NOT_ENABLED_RECHECK_MS = 23 * 3600e3;
+/** meta 'svc:<서비스>' 값과 지금 시각 → 이번 실행에서 건너뛸지. 값이 없거나 읽을 수 없으면 건너뛰지 않는다 */
+export function skipNotEnabled(raw, now) {
+  let s = null;
+  try { s = raw ? JSON.parse(raw) : null; } catch {}
+  if (!s || s.state !== "not_enabled") return false;
+  const at = Date.parse(s.at);
+  return Number.isFinite(at) && now.getTime() - at >= 0 && now.getTime() - at < NOT_ENABLED_RECHECK_MS;
+}
 
 const has = (env, name) => !!(env?.[name] && typeof env[name].prepare === "function");
 
@@ -227,8 +237,8 @@ async function loadDeps() {
   };
 }
 
-const META_KEYS = ["mock_force", "mock_now", "status_values_seen", "rows_written_month", "rows_written_ym", ...COLLECTORS.map((c) => c.cursor), ...Object.keys(AGENCY_SPECS).map((s) => `agency_fields:${s}`)];
-const SETTING_KEYS = ["agency_sources", "attach_hosts_extra", "quota_scsbid_OpengCompt", ...["bidders", "agency", "bizinfo", "stats", "attachments", "prespec", "orderplan"].map((f) => `feat_${f}`), ...Object.keys(AGENCY_SPECS).map((s) => `agency_url_${s}`)];
+const META_KEYS = ["mock_force", "mock_now", "status_values_seen", "rows_written_month", "rows_written_ym", ...COLLECTORS.map((c) => c.cursor), ...[...new Set(COLLECTORS.map((c) => `svc:${c.service}`))], ...Object.keys(AGENCY_SPECS).map((s) => `agency_fields:${s}`)];
+const SETTING_KEYS = ["agency_sources", "attach_hosts_extra", "quota_scsbid_OpengCompt", "retain_days", ...["bidders", "agency", "bizinfo", "stats", "attachments", "prespec", "orderplan"].map((f) => `feat_${f}`), ...Object.keys(AGENCY_SPECS).map((s) => `agency_url_${s}`)];
 
 async function readKv(env, table, keys) {
   const out = {};
@@ -270,9 +280,11 @@ export async function hourly(env, opts = {}) {
     if (!prev || STATE_RANK[r.state] > STATE_RANK[prev.state]) svc[service] = { state: r.state, detail: r.detail || (r.n != null ? `${r.n}건` : "") };
   };
 
-  // 1) 조달청 수집기
+  // 1) 조달청 수집기. 활용신청 전으로 기록된 서비스는 하루 한 번만 다시 확인한다 (상태·확인 시각은 그대로 둔다)
+  const waiting = new Set([...new Set(COLLECTORS.map((c) => c.service))].filter((s) => skipNotEnabled(meta[`svc:${s}`], now)));
   for (const c of COLLECTORS) {
     if (!c.when(hour)) continue;
+    if (waiting.has(c.service)) { results[c.name] = { state: "not_enabled", skipped: true, detail: "활용신청 전: 하루 한 번만 다시 확인" }; continue; }
     ran.push(c.name);
     let r;
     try { r = await runCollector(ctx, c); }
@@ -334,7 +346,7 @@ export async function hourly(env, opts = {}) {
   for (const [s, v] of Object.entries(svc)) if (v.state === "not_enabled") await ctx.warnOnce(`svc:${s}`, "collect", `${s}: 활용신청 전이라 수집하지 않았습니다 (${String(v.detail).slice(0, 80)})`);
 
   // 5) 정리·작업 큐·에이전트 상태 (각각 따로)
-  try { results.retention = await runRetention(env, now, { daily: hour === RETENTION_DAILY_HOUR }); } catch (e) { results.retention = { error: short(e) }; }
+  try { results.retention = await runRetention(env, now, { daily: hour === RETENTION_DAILY_HOUR, retainDays: settings.retain_days }); } catch (e) { results.retention = { error: short(e) }; }
   try { results.requeue = await d.jobs.requeueStale(env, now); } catch (e) { results.requeue = { error: short(e) }; }
   try { const h = await d.jobs.checkAgentHealth(env, now); results.agent = { state: h.state, queued: h.queued }; } catch (e) { results.agent = { error: short(e) }; }
   return { ran, results, budget_left: ctx.budget.left };

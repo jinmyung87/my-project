@@ -71,12 +71,24 @@ export const RAW_KEEP = [
   "jntcontrctDutyRgnNm1", "jntcontrctDutyRgnNm2", "jntcontrctDutyRgnNm3", "cnstrtsiteRgnNm", "mainCnsttyNm",
   "techAbltEvlRt", "bidPrceEvlRt", "rbidPermsnYn", "rbidOpengDt", "reNtceYn", "befBidBbancNo", "bfSpecRgstNo", "orderPlanUntyNo",
   "pubPrcrmntLrgClsfcNm", "pubPrcrmntMidClsfcNm", "pubPrcrmntClsfcNo", "srvceDivNm", "bidMethdNm", "opengPlce", "sucsfbidMthdNm",
+  // [출시 정비] 입찰 일정·예정가격 결정 방법·세부품명·변경일시 (일정표·정정 비교용). 행당 크기를 지키려고 이 10개만 더 남긴다
+  "dcmtgOprtnDt", "dcmtgOprtnPlce", "pqApplDocRcptDt", "tpEvalApplClseDt", "arsltApplDocRcptDt", "cmmnSpldmdAgrmntClseDt",
+  "bidWgrnteeRcptClseDt", "prearngPrceDcsnMthdNm", "dtilPrdctClsfcNoNm", "chgDt",
 ];
+/** 배정예산: 물품·용역은 asignBdgtAmt, 공사는 bdgtAmt 로 온다 */
+export const budgetOf = (it) => int(it?.asignBdgtAmt) ?? int(it?.bdgtAmt);
+/** 분류 이름: 용역은 공공조달분류, 물품은 세부품명, 공사는 주공종. 앞에서부터 처음 있는 값 */
+export const categoryOf = (it) => str(it?.pubPrcrmntClsfcNm || it?.pubPrcrmntMidclsfcNm || it?.pubPrcrmntMidClsfcNm || it?.dtilPrdctClsfcNoNm || it?.mainCnsttyNm, 120);
 export function slimRaw(it) {
   const o = {};
   for (const k of RAW_KEEP) {
     const v = it?.[k];
     if (v !== undefined && v !== null && String(v).trim() !== "") o[k] = str(v, 200);
+  }
+  // bids.raw 열 한도(8000자)를 넘으면 JSON 이 잘려 읽지 못한다. 넘을 때만 긴 값부터 줄인다 (실제 값은 대부분 날짜·예/아니오라 드문 경우)
+  for (const cap of [100, 40, 12]) {
+    if (JSON.stringify(o).length <= 7900) break;
+    for (const k of Object.keys(o)) if (o[k].length > cap) o[k] = o[k].slice(0, cap);
   }
   return o;
 }
@@ -116,8 +128,8 @@ export function bid(it, kind, { hosts = [] } = {}) {
     name: str(it?.bidNtceNm, 300) || "(공고명 없음)",
     org: str(it?.ntceInsttNm, 120), dminstt: str(it?.dminsttNm, 120),
     ntce_kind: str(it?.ntceKindNm, 40), contract_method: str(it?.cntrctCnclsMthdNm, 60), award_method: str(it?.sucsfbidMthdNm, 120),
-    presmpt: int(it?.presmptPrce), budget: int(it?.asignBdgtAmt), lwlt_rate: rate(it?.sucsfbidLwltRate),
-    category: str(it?.pubPrcrmntClsfcNm || it?.pubPrcrmntMidclsfcNm || it?.pubPrcrmntMidClsfcNm, 120),
+    presmpt: int(it?.presmptPrce), budget: budgetOf(it), lwlt_rate: rate(it?.sucsfbidLwltRate),
+    category: categoryOf(it),
     ntce_dt: str(it?.bidNtceDt || it?.rgstDt, 20), clse_dt: str(it?.bidClseDt, 20), openg_dt: str(it?.opengDt, 20),
     url: str(it?.bidNtceDtlUrl || it?.bidNtceUrl, 500),
     raw: JSON.stringify(slimRaw(it)),

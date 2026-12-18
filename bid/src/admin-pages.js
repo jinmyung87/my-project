@@ -9,6 +9,8 @@ import { KNOWN_SECRETS } from "./crypto.js";
 import { KEY_CSS, runtimeKeySections, passwordSection, billingBody } from "./admin-billing.js";
 import { PROMPT_FILES, PROMPT_LABEL } from "./prompts.js";
 import { TYPES, STATUSES } from "./jobs.js";
+import { dbUsage } from "./monitor.js";
+import { refetchWhere, REFETCH_SIZES } from "./g2b.js";
 
 export const ADMIN_CSS = `
 .adm-nav{display:flex;flex-wrap:wrap;gap:2px;margin:20px 0 0;border-bottom:1px solid var(--ink)}
@@ -48,7 +50,9 @@ blockquote.legal{margin:8px 0;padding:8px 12px;border-left:3px solid var(--rule-
 const NAV = [["/admin", "자료 상태"], ["/admin/billing", "결제"], ["/admin/keys", "키"], ["/admin/settings", "설정"], ["/admin/prompts", "프롬프트"], ["/admin/data", "자료 쌓기"], ["/admin/jobs", "작업"], ["/admin/users", "사용자"], ["/admin/proposals", "제안서"], ["/admin/optout", "공개 제외"]];
 const nav = (cur) => `<nav class="adm-nav" aria-label="관리 메뉴">${NAV.map(([h, t]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
 
-const OK_MSG = { saved: "저장했습니다. 1분 안에 사이트에 적용됩니다.", pw: "비밀번호를 바꿨습니다.", deleted: "지웠습니다.", same: "바뀐 것이 없습니다.", reverted: "기본 파일로 되돌렸습니다.", queued: "작업을 넣었습니다.", done: "처리했습니다.", reenc: "다시 암호화했습니다." };
+const OK_MSG = { saved: "저장했습니다. 1분 안에 사이트에 적용됩니다.", pw: "비밀번호를 바꿨습니다.", deleted: "지웠습니다.", same: "바뀐 것이 없습니다.", reverted: "기본 파일로 되돌렸습니다.", queued: "작업을 넣었습니다.", done: "처리했습니다.", reenc: "다시 암호화했습니다.",
+  refetch: "이번 구간을 다시 받았습니다. 남은 구간이 있으니 [이어서 받기]를 눌러 주세요. 이번에 빈 값을 채운 공고:", refetched: "최근 7일 공고를 끝까지 다시 받았습니다. 이번에 빈 값을 채운 공고:",
+  changes: "정정 이력을 채웠습니다. 남은 공고가 있으니 [이어서 채우기]를 눌러 주세요. 이번에 채운 공고:", changesdone: "정정 이력을 끝까지 채웠습니다. 이번에 채운 공고:" };
 const ERR_MSG = { pw: "비밀번호를 바꾸지 못했습니다.", invalid: "입력값을 확인해 주세요.", notfound: "대상을 찾을 수 없습니다.", nokey: "APP_ENC_KEY 가 없어 비밀값을 저장할 수 없습니다.", failed: "처리하지 못했습니다.", confirm: "확인 칸을 채워 주세요." };
 function flash(url) {
   const ok = url.searchParams.get("ok"), err = url.searchParams.get("err"), f = (url.searchParams.get("f") || "").slice(0, 60);
@@ -85,6 +89,35 @@ const GB = 1024 ** 3;
 const size = (b) => (b == null ? "알 수 없음" : b >= GB ? `${(b / GB).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
 const sizeBadge = (b) => (b == null ? "" : b >= 8 * GB ? ' <span class="st bad">8GB 넘음: 옮길 때</span>' : b >= 6 * GB ? ' <span class="st warn">6GB 넘음</span>' : "");
 
+// 무료 요금제 한도(DB 하나 500MB) 대비. HIST·HISTB 도 같은 한도다
+const usageCell = (b) => { const u = dbUsage(b); return !u ? "-" : `${esc(String(u.pct))}%${u.level === "bad" ? ' <span class="st bad">90% 넘음</span>' : u.level === "warn" ? ' <span class="st warn">70% 넘음</span>' : ""}`; };
+function refetchCard(env, s) {
+  const going = !!(s && !s.done);
+  const state = !s ? "아직 실행한 적이 없습니다."
+    : s.done ? `마지막 실행 ${dt(s.at)}: ${num(s.seen)}건 확인, ${num(s.filled)}건의 빈 값을 채웠습니다.`
+    : `진행 중 (${dt(s.at)}): 다음은 ${esc(refetchWhere(s))}. 지금까지 ${num(s.seen)}건 확인, ${num(s.filled)}건 채움.`;
+  return `<section class="card" id="refetch"><h2>열린 공고 다시 받기</h2>
+    <p>최근 7일에 등록된 물품·용역·공사 공고 목록을 한 번 더 받아, 저장된 공고의 <b>빈 값만</b> 채웁니다 (공사 배정예산, 물품·공사 분류, 입찰 일정 항목). 이미 있는 값은 바꾸지 않고, 공고를 새로 만들지 않으므로 알림 메일도 다시 나가지 않습니다.</p>
+    <p class="muted">한 번 누를 때 약 4천 건(나라장터 호출 4회)까지만 처리합니다. 7일치는 보통 여러 번 눌러야 끝납니다. 7일보다 오래된 공고는 채우지 못합니다. 누른 뒤 오류 화면이 나오면 한 번 더 눌러 보고, 계속 같으면 아래에서 한 쪽 크기를 줄여 처음부터 다시 받으세요.</p>
+    <p id="refetch-state">${state}</p>
+    <p>${post(env, "/admin/api/refetch", { op: "run" }, going ? "이어서 받기" : "열린 공고 다시 받기", { cls: "btn" })}</p>
+    <form class="inline" method="post" action="/admin/api/refetch" data-confirm="지금 시각 기준으로 7일 구간을 처음부터 다시 받을까요?">${csrfField(env)}<input type="hidden" name="op" value="restart">
+      <label for="refetch-rows">한 쪽 크기</label><select id="refetch-rows" name="rows">${Object.keys(REFETCH_SIZES).sort((a, b) => b - a).map((v) => opt(v, s?.rows || 999, `${v}건`)).join("")}</select>
+      <button class="btn xs ghost">처음부터 다시</button></form></section>`;
+}
+
+// [출시 3] 정정 이력 채우기: 예전에 들어온 정정공고(차수가 000 이 아닌 공고)의 전후 비교를 한 번 만든다
+function changesCard(env, s) {
+  const state = !s ? "아직 실행한 적이 없습니다."
+    : s.done ? `마지막 실행 ${dt(s.at)}: 남은 공고가 없습니다.`
+    : `마지막 실행 ${dt(s.at)}: ${num(s.written)}건을 채웠고 ${num(s.left)}건이 남았습니다.`;
+  return `<section class="card" id="changes"><h2>정정 이력 채우기</h2>
+    <p>이 기능을 넣기 전에 들어온 정정공고를 직전 차수와 비교해 '무엇이 바뀌었는지'를 만들어 둡니다 (공고 상세의 표, <a href="/?ev=change">최근 정정된 공고</a> 목록). 새로 들어오는 정정공고는 매시 수집 때 자동으로 처리되므로, 이 버튼은 처음 한 번 끝까지만 누르면 됩니다.</p>
+    <p class="muted">한 번에 200건씩 처리합니다. 나라장터를 호출하지 않고, 알림 메일도 다시 나가지 않습니다. 이전 차수가 이미 지워진 공고는 '비교하지 못함'으로 남습니다.</p>
+    <p id="changes-state">${state}</p>
+    <p>${post(env, "/admin/api/changes", {}, s && !s.done ? "이어서 채우기" : "정정 이력 채우기", { cls: "btn" })}</p></section>`;
+}
+
 const capsText = (raw) => { try { const c = JSON.parse(raw || "[]"); return Array.isArray(c) && c.length ? c.join(", ") : "-"; } catch { return "-"; } };
 export function healthPage(env, url, d) {
   const svc = Object.keys(SERVICE_LABEL).map((k) => { const s = d.services[k]; return `<tr><td>${esc(SERVICE_LABEL[k])} <span class="muted code">${esc(k)}</span></td><td>${stBadge(s?.state || "none")}</td><td>${s?.at ? dt(s.at) : "-"}</td><td>${esc(s?.detail || "")}</td></tr>`; }).join("");
@@ -95,10 +128,13 @@ export function healthPage(env, url, d) {
   const logs = d.logs.length ? d.logs.map((l) => `<tr><td>${dt(l.at)}</td><td>${l.level === "error" ? '<span class="st bad">오류</span>' : '<span class="st warn">경고</span>'}</td><td class="code">${esc(l.area)}</td><td>${esc(String(l.msg).slice(0, 240))}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">최근 기록이 없습니다.</td></tr>`;
   const rows24 = Object.entries(d.rows24).map(([k, v]) => `<tr><td class="code">${esc(k)}</td><td class="n">${v == null ? "-" : num(v)}</td></tr>`).join("");
   const body = `
-  <section class="card"><h2>저장소</h2><table class="grid"><tr><th>바인딩</th><th>상태</th><th>크기</th></tr>
-    ${["DB", "HIST", "HISTB", "FILES"].map((b) => `<tr><td class="code">${b}</td><td>${d.bindings[b] ? '<span class="st ok">연결됨</span>' : '<span class="st warn">없음: 관련 기능 꺼짐</span>'}</td><td>${b === "FILES" ? "-" : esc(size(d.sizes[b])) + sizeBadge(d.sizes[b])}</td></tr>`).join("")}</table>
+  <section class="card"><h2>저장소</h2><table class="grid"><tr><th>바인딩</th><th>상태</th><th>크기</th><th>무료 한도 500MB 대비</th></tr>
+    ${["DB", "HIST", "HISTB", "FILES"].map((b) => `<tr><td class="code">${b}</td><td>${d.bindings[b] ? '<span class="st ok">연결됨</span>' : '<span class="st warn">없음: 관련 기능 꺼짐</span>'}</td><td>${b === "FILES" ? "-" : esc(size(d.sizes[b])) + sizeBadge(d.sizes[b])}</td><td class="n" id="db-pct-${b}">${b === "FILES" ? "-" : usageCell(d.sizes[b])}</td></tr>`).join("")}</table>
+    <p class="muted">한도 대비 값은 Cloudflare 무료 요금제의 DB 하나 500MB 를 기준으로 계산한 참고 값입니다. 운영 DB 가 차면 <a href="/admin/settings#retain">마감 공고 보관 기간</a>을 줄이거나 요금제를 바꿔야 합니다.</p>
     <p class="muted" id="d1-writes">D1 쓰기(수집분만): 이번 달 Worker 수집 ${num(d.rowsWritten)}행 · PC 에이전트 ${num(d.agentRows || 0)}행 (오늘 UTC ${num(d.agentRowsToday || 0)}행).
       로그인·알림 등 다른 쓰기는 세지 않습니다. 한도: 무료 요금제는 하루(UTC) 10만 행, 유료 요금제는 월 5천만 행까지 포함입니다. 정확한 값은 Cloudflare 대시보드의 D1 지표를 보세요.</p></section>
+  ${refetchCard(env, d.refetch)}
+  ${changesCard(env, d.changes)}
   <section class="card"><h2>수집 서비스</h2>${notEnabled ? '<div class="notice warnbox">"활용신청 필요"는 공공데이터포털에서 그 서비스를 아직 신청하지 않았다는 뜻입니다. 신청 후 승인되면 다음 수집부터 자동으로 정상이 됩니다.</div>' : ""}
     <div class="scroll"><table class="grid"><tr><th>서비스</th><th>상태</th><th>마지막 확인</th><th>내용</th></tr>${svc}</table></div></section>
   <section class="card"><h2>오늘 API 호출</h2><div class="scroll"><table class="grid"><tr><th>서비스</th><th>상세기능</th><th>호출</th><th>한도</th></tr>${usage}</table></div><p class="muted">한도는 <a href="/admin/settings#quota">설정</a>에서 바꿉니다.</p></section>
@@ -136,6 +172,9 @@ export function settingsPage(env, url, d) {
     <p class="muted">베타 사용자 ${d.beta.length}명${d.beta.length ? `: ${d.beta.map((u) => esc(u.nickname || `${u.provider}:${u.provider_id}`)).join(", ")}` : ""}. <a href="/admin/users">사용자에서 바꾸기</a></p></section>
   <section class="card"><h2>기능 켜기·끄기</h2><div class="grid2">${Object.entries(FEATURES).map(([k, f]) => chk(featureKey(k), s[featureKey(k)] !== "0", f.label)).join("")}</div>
     <p class="muted">키나 PC 에이전트가 없으면 켜 두어도 잠든 상태로 있습니다. 상태는 <a href="/admin">자료 상태</a>에서 봅니다.</p></section>
+  <section class="card" id="retain"><h2>자료 보관</h2>
+    <label for="retain_days">마감된 공고 보관 기간 (일) <span class="hint">30~365. 기본 180</span></label><input id="retain_days" name="retain_days" inputmode="numeric" value="${esc(s.retain_days || "180")}" style="max-width:160px">
+    <p class="muted">마감일에서 이 날수가 지난 공고와 그 면허·지역·첨부 기록을 지웁니다. 줄이면 운영 DB 가 덜 차지만, 검색엔진에 잡힌 지난 공고 페이지(/bid/…)가 그만큼 빨리 사라집니다. 지운 공고는 되돌릴 수 없습니다. 지금 크기는 <a href="/admin">자료 상태</a>의 저장소 칸에서 봅니다.</p></section>
   <section class="card"><h2>다른 기관</h2><div class="grid2">${Object.entries(AGENCY_SOURCES).map(([k, t]) => `<label class="ck"><input type="checkbox" name="agency_sources" value="${k}"${String(s.agency_sources).split(",").includes(k) ? " checked" : ""}> ${esc(t)}</label>`).join("")}</div></section>
   <section class="card" id="quota"><h2>하루 호출 한도</h2><p class="muted">공공데이터포털 마이페이지의 상세기능별 한도를 옮겨 적습니다. 비우면 한도를 따로 두지 않습니다.</p>
     <div class="grid2">${QUOTA_SERVICES.map((k) => `<div><label for="q-${k}">${esc(k)} 전체</label><input id="q-${k}" name="quota_${k}" inputmode="numeric" value="${esc(d.quotas[k] ?? "")}"></div>`).join("")}</div>

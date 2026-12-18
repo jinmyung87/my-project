@@ -19,6 +19,16 @@ export async function logSearch(env, q, hits) {
   } catch {}
 }
 
+// D1 무료 요금제의 DB 하나 크기 한도. Cloudflare 안내 수치(500MB)를 옮겨 적은 것이며, 정확한 값은 Cloudflare 대시보드가 기준이다
+export const D1_FREE_CAP = 500 * 1024 * 1024;
+/** DB 크기(바이트) → { mb, pct, level: ""|"warn"|"bad" } (70% 부터 주의, 90% 부터 위험). 크기를 모르면 null */
+export function dbUsage(bytes, cap = D1_FREE_CAP) {
+  const b = Number(bytes);
+  if (bytes == null || !Number.isFinite(b) || b < 0 || !(cap > 0)) return null;
+  const pct = Math.round((b / cap) * 1000) / 10;
+  return { mb: Math.round((b / 1024 / 1024) * 10) / 10, pct, level: pct >= 90 ? "bad" : pct >= 70 ? "warn" : "" };
+}
+
 const one = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).first()) || {};
 
 // 비율(%)은 분모가 20 미만이면 계산하지 않는다(null). 적은 수로 좋아졌다·나빠졌다를 판단하지 않기 위해서다
@@ -157,6 +167,11 @@ export async function dailyReport(env, origin, now = new Date()) {
   if (m.errors > 0) alerts.push(`오류 기록 ${m.errors}건`);
   if (m.confirm_mails >= 50) alerts.push(`확인 메일 ${m.confirm_mails}통 발송 (하루 한도 60통 근접)`);
   if (bizInfo(env).placeholder) alerts.push("사업자 정보(BIZ_INFO) 미입력: 결제가 막혀 있음");
+  // 운영 DB 크기: 무료 한도(500MB)의 70% 를 넘으면 알린다. 넘기 전에 보관 기간(설정 retain_days)을 줄이거나 요금제를 바꿔야 한다
+  try {
+    const u = dbUsage((await env.DB.prepare("SELECT 1").run())?.meta?.size_after);
+    if (u) { m.db_mb = u.mb; m.db_pct = u.pct; if (u.level) alerts.push(`운영 DB 크기 ${u.mb}MB: 무료 요금제 한도 500MB 의 ${u.pct}% (/admin/settings 의 마감 공고 보관 기간 확인)`); }
+  } catch {}
   if (agent && agent.state === "down" && agent.queued > 0) alerts.push(`PC 에이전트 ${agent.age_min}분째 연결 없음 (기다리는 작업 ${agent.queued}개)`);
   m.alerts = alerts;
   await env.DB.prepare("INSERT INTO daily (day,json,created_at) VALUES (?1,?2,?3) ON CONFLICT(day) DO UPDATE SET json=?2, created_at=?3")

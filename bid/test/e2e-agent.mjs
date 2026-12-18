@@ -8,7 +8,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:8788";
 const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` : "";
 const TOKEN = process.env.AGENT_TOKEN || "test-agent-token", STOKEN = process.env.AGENT_SECRETS_TOKEN || "test-secrets-token";
 let passed = 0;
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } passed++; console.log("ok -", m); };
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q, db) => { for (let i = 0; ; i++) { try { return sqlOnce(q, db); } catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 const H = (extra = {}) => ({ authorization: `Bearer ${TOKEN}`, "x-agent-id": "e2e-pc", ...extra });

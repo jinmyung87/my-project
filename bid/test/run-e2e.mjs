@@ -11,6 +11,6 @@ const files = ["e2e.mjs", ...readdirSync(dir).filter((f) => /^e2e-.+\.mjs$/.test
 for (const f of files) {
   console.log(`\n=== ${f} ===`);
   const r = spawnSync(process.execPath, [dir + f], { stdio: "inherit", env: process.env });
-  if (r.status !== 0) { console.error(`FAILED: ${f}`); process.exit(r.status || 1); }
+  if (r.status !== 0) { console.error(`FAILED: ${f}`); if (!process.env.KEEP) process.exit(r.status || 1); process.exitCode = 1; }
 }
 console.log(`\nE2E FILES PASSED (${files.length})`);

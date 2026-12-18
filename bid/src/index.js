@@ -3,14 +3,14 @@ import { applyRuntime } from "./runtime-keys.js";
 import * as adminLogin from "./admin-login.js";
 import { sync, refreshStats } from "./g2b.js";
 import { matches, sendDigests, sendEmail, delivered, bidRowHtml, emailShell, emailButton, subFooter, pendFooter, LATEST } from "./alerts.js";
-import { homePage, bidPage, hubPage, alertsPage, managePage, messagePage, termsPage, SEED_KEYWORDS, FAVICON_SVG, APP_JS } from "./pages.js";
+import { homePage, bidPage, hubPage, alertsPage, managePage, messagePage, termsPage, recoverPage, RECOVER_SENT, RECOVER_DAILY, SEED_KEYWORDS, FAVICON_SVG, APP_JS } from "./pages.js";
 import { logEvent, logSearch, dailyReport } from "./monitor.js";
 import { track, trackVisit, vidOf, botName, attOf } from "./track.js";
 import { ogPng } from "./og.js";
-import { esc, randomId, safeEqual, kstNowStr, KIND_LIST, REGIONS, regionNeedles, normEmail, hmacHex, bizInfo, UNSUB_WHY, canonicalTarget, isIndexNowKey, indexNowPayload, redact, replyTo } from "./util.js";
+import { esc, randomId, safeEqual, kstNowStr, KIND_LIST, REGIONS, regionNeedles, normEmail, hmacHex, bizInfo, UNSUB_WHY, canonicalTarget, isIndexNowKey, indexNowPayload, redact, replyTo, AWARD_KEYS, AWARD_SLUG, awardWhere, cleanMethods, cleanLicList, cleanSigungu } from "./util.js";
 // [WS0] 공용 HTTP 도구와 처리기 사슬
 import { SEC, PRIVATE, html, json, text, cspFor, isPrivate, originOf, isLocal, readCapped, limited, BODY_MAX, bodyCap, assertSafeEnv, csrfOk, isAdmin, siteIsLocal } from "./http.js";
-import { meterEnv } from "./features/common.js";
+import { meterEnv, subBinding, clearSubCookie, subIdFromCookie } from "./features/common.js";
 import * as session from "./session.js";
 import * as mock from "./mock.js";
 import * as mockKakao from "./mock-kakao.js";
@@ -20,6 +20,9 @@ import * as auth from "./auth.js";
 import * as admin from "./admin.js";
 import * as features from "./features/index.js";
 import * as collect from "./collect/cron.js";
+import { retainDaysOf, SAVED_KEEP_DAYS } from "./collect/retention.js";
+import { getSetting } from "./platform.js";
+import { loadHas, refreshHas, needsHas, refreshTopLicenses, topLicenses } from "./has.js";
 
 const PAYAPP_API = "https://api.payapp.kr/oapi/apiLoad.html";
 const price = (env) => Number(env.PRICE || 9900);
@@ -27,8 +30,11 @@ const trialDays = (env) => Number(env.TRIAL_DAYS || 7);
 const isId = (s) => /^[0-9a-f]{32}$/.test(s || "");
 const ACTIVE = `(clse_dt = '' OR clse_dt >= ?) AND ntce_kind <> '취소공고' AND ${LATEST}`;
 // [WS4] src·licenses·qual: 목록의 출처 표시와 참가자격 배지에 쓴다
-const LIST_COLS = "id,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,budget,category,ntce_dt,clse_dt,regions,src,licenses,qual";
-const EV_TYPES = ["nobid", "rebid", "renotice"];
+// [출시 2] award_method·lwlt_rate: 낙찰방법 조건(matches)과 메일 줄의 낙찰방법 표시에 쓴다
+const LIST_COLS = "id,kind,name,org,dminstt,ntce_kind,contract_method,award_method,lwlt_rate,presmpt,budget,category,ntce_dt,clse_dt,regions,src,licenses,qual";
+const EV_TYPES = ["nobid", "rebid", "renotice", "change"];
+// 유찰·재입찰은 마감된 공고도 보여 준다. 재공고·정정은 진행 중인 공고만
+const EV_CLOSED = ["nobid", "rebid"];
 const SRC_FILTER = ["g2b", "lh", "d2b", "kogas", "kwater", "self", "bizinfo"];
 const likeEsc = (s) => `%${String(s).replace(/[\\%_]/g, (c) => "\\" + c)}%`;
 const PER_PAGE = 50, MAX_PAGE = 100;
@@ -53,18 +59,21 @@ async function listing(url, env, preset = null, human = true) {
   const kind = preset ? preset.kind || "" : KIND_LIST.includes(sp.get("kind")) ? sp.get("kind") : "";
   const region = preset ? preset.region || "" : REGIONS.includes(sp.get("region")) ? sp.get("region") : "";
   const category = preset?.category ?? "";
+  // [출시 2] 낙찰방법 묶음: ?method=quote|sidam|qual|nego|low|etc 또는 고정 주소 /m/<이름>
+  const method = preset ? preset.method || "" : AWARD_KEYS.includes(sp.get("method")) ? sp.get("method") : "";
   const sort = ["new", "clse", "amt"].includes(sp.get("sort")) ? sp.get("sort") : "new";
   const page = Math.max(1, Math.min(MAX_PAGE, parseInt(sp.get("page"), 10) || 1));
   const now = kstNowStr();
-  // [WS4] ?src=<출처> 다른 기관 공고만, ?ev=nobid|rebid|renotice 최근 30일 사건 (유찰·재입찰은 마감된 공고도 보여 준다)
+  // [WS4] ?src=<출처> 다른 기관 공고만, ?ev=nobid|rebid|renotice|change 최근 30일 사건 (유찰·재입찰은 마감된 공고도 보여 준다)
   const src = !preset && SRC_FILTER.includes(sp.get("src")) ? sp.get("src") : "";
   const ev = !preset && EV_TYPES.includes(sp.get("ev")) ? sp.get("ev") : "";
-  const where = ev && ev !== "renotice" ? [`ntce_kind <> '취소공고' AND ${LATEST}`] : [ACTIVE], args = ev && ev !== "renotice" ? [] : [now];
+  const where = EV_CLOSED.includes(ev) ? [`ntce_kind <> '취소공고' AND ${LATEST}`] : [ACTIVE], args = EV_CLOSED.includes(ev) ? [] : [now];
   if (src) { where.push("src = ?"); args.push(src); } else where.push("src <> 'bizinfo'");
   if (ev) { where.push("id IN (SELECT bid_id FROM bid_events WHERE type = ? AND at >= ?)"); args.push(ev, new Date(Date.now() - 30 * 864e5).toISOString()); }
   if (q) { const k = kwWhere(q); where.push(...k.where); args.push(...k.args); }
   if (kind) { where.push("kind = ?"); args.push(kind); }
   if (category) { where.push("category = ?"); args.push(category); }
+  if (method) where.push(awardWhere([method]));
   if (region) {
     const needles = regionNeedles(region);
     where.push(`(regions = '' OR regions LIKE '%전국%' OR ${needles.map(() => "regions LIKE ? ESCAPE '\\'").join(" OR ")})`);
@@ -75,9 +84,9 @@ async function listing(url, env, preset = null, human = true) {
   const w = where.join(" AND ");
   const soon = kstNowStr(new Date(Date.now() + 2 * 864e5));
   // 조건 없는 최신순 목록은 공고일 인덱스를 따라 걷다가 50건에서 멈춘다. 검색어·분류가 있으면 결과가 적을 때 오히려 전체를 걷게 되므로 쓰지 않는다
-  const hint = sort === "new" && !q && !category && !src && !ev ? " INDEXED BY idx_bids_ntce" : "";
+  const hint = sort === "new" && !q && !category && !src && !ev && !method ? " INDEXED BY idx_bids_ntce" : "";
   // 조건이 하나도 없는 목록의 총 건수와 통계(오늘 새 공고·48시간 안 마감)는 수집 때 계산해 둔 값(meta.stats)을 읽는다. 다음 수집까지 최대 1시간 늦을 수 있다
-  const plain = !q && !kind && !region && !category && !src && !ev;
+  const plain = !q && !kind && !region && !category && !src && !ev && !method;
   const countSql = () => env.DB.prepare(`SELECT COUNT(*) AS n FROM bids WHERE ${w}`).bind(...args).first();
   const [{ results: rows, meta: qm }, { results: metaRows }, cnt] = await Promise.all([
     env.DB.prepare(`SELECT ${LIST_COLS} FROM bids${hint} WHERE ${w} ORDER BY ${order}, id LIMIT ${PER_PAGE} OFFSET ?`).bind(...args, (page - 1) * PER_PAGE).all(),
@@ -112,7 +121,7 @@ async function listing(url, env, preset = null, human = true) {
   const lastSync = last?.v ? kstNowStr(new Date(last.v)).slice(0, 16) : "";
   // 고정 주소 1쪽: 그 페이지에만 있는 집계(마감 임박·최근 7일·금액 구간·지역제한)와 많이 나오는 분류
   let agg = null, topCats = [];
-  const ltype = !preset ? "" : preset.kind ? "kind" : preset.region ? "region" : preset.q ? "k" : "c";
+  const ltype = !preset ? "" : preset.kind ? "kind" : preset.region ? "region" : preset.q ? "k" : preset.method ? "m" : "c";
   if (preset && page === 1 && total > 0) {
     // 바인딩 순서: SELECT 절의 ? 두 개(48시간 뒤, 7일 전)가 WHERE 의 ? 보다 앞에 온다
     const [a, c] = await Promise.all([
@@ -128,7 +137,7 @@ async function listing(url, env, preset = null, human = true) {
   const deco = env.USER ? await features.listDecorator(env, rows) : null;
   return html(homePage(env, {
     q, kind, region, category, sort, page, rows, total, lastSync, price: price(env), perPage: PER_PAGE, maxPage: MAX_PAGE,
-    stats: { today: Number(st?.today) || 0, closing: Number(st?.closing) || 0 }, landing: preset?.path || "", ltype, agg, topCats, deco, src, ev,
+    stats: { today: Number(st?.today) || 0, closing: Number(st?.closing) || 0 }, landing: preset?.path || "", ltype, agg, topCats, deco, src, ev, method,
   }));
 }
 
@@ -137,11 +146,12 @@ function presetOf(p) {
   if (p.startsWith("/kind/")) { const v = seg("/kind/"); return KIND_LIST.includes(v) ? { kind: v, path: `/kind/${encodeURIComponent(v)}` } : null; }
   if (p.startsWith("/region/")) { const v = seg("/region/"); return REGIONS.includes(v) ? { region: v, path: `/region/${encodeURIComponent(v)}` } : null; }
   if (p.startsWith("/k/")) { const v = seg("/k/"); return SEED_KEYWORDS.includes(v) ? { q: v, path: `/k/${encodeURIComponent(v)}` } : null; }
+  if (p.startsWith("/m/")) { const v = seg("/m/"); const k = Object.keys(AWARD_SLUG).find((x) => AWARD_SLUG[x] === v); return k ? { method: k, path: `/m/${encodeURIComponent(v)}` } : null; }
   if (p.startsWith("/c/")) { const v = seg("/c/").slice(0, 80); return v ? { category: v, path: `/c/${encodeURIComponent(v)}` } : null; }
   return null;
 }
 
-async function bidDetail(id, env) {
+async function bidDetail(id, env, req = null) {
   const b = await env.DB.prepare("SELECT * FROM bids WHERE id=?").bind(id).first();
   if (!b) return html(messagePage(env, "공고를 찾을 수 없습니다", '<p><a href="/">공고 검색으로</a></p>'), 404);
   const now = kstNowStr();
@@ -161,8 +171,11 @@ async function bidDetail(id, env) {
   const related = state === "open" ? (byCat.length ? byCat : byOrg) : byCat;
   const seen = new Set(related.map((x) => x.id));
   const relatedOrg = state === "open" ? [] : byOrg.filter((x) => !seen.has(x.id));
-  const extra = await features.bidDecor(env, b, { open: state === "open" });
-  return html(bidPage(env, b, related, { state, latestId: latest?.id || b.id, relatedOrg, extra }));
+  // [출시 5] 관리 주소 쿠키가 있는 구독자: 서류함 담김 여부를 보여 준다. 사람마다 다른 화면이므로 캐시하지 않고 광고도 싣지 않는다.
+  // 쿠키가 없는 방문(대부분)은 DB 를 더 읽지 않고 예전과 같은 화면이 나간다
+  const save = req ? await features.savedState(req, env, b.no) : null;
+  const extra = await features.bidDecor(env, b, { open: state === "open", canceled: state === "canceled", save });
+  return html(bidPage(save ? { ...env, ADSENSE_CLIENT: "" } : env, b, related, { state, latestId: latest?.id || b.id, relatedOrg, extra }), 200, save ? PRIVATE : {});
 }
 
 // 분류 허브(/c): 진행 중 공고가 있는 분류 목록
@@ -201,12 +214,14 @@ async function sitemapPages(req, env) {
   const kwArgs = SEED_KEYWORDS.flatMap((k) => [likeEsc(k), likeEsc(k), likeEsc(k)]);
   const kwCols = SEED_KEYWORDS.map((_, i) => sum("name LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\' OR dminstt LIKE ? ESCAPE '\\'", i));
   // SELECT 절의 ? 가 WHERE 의 ? (현재 시각)보다 앞에 온다
-  const [last, kinds, regs, kws, cats] = await Promise.all([
+  const mKeys = Object.keys(AWARD_SLUG);
+  const [last, kinds, regs, kws, cats, ms] = await Promise.all([
     env.DB.prepare("SELECT v FROM meta WHERE k='last_sync'").first(),
     env.DB.prepare(`SELECT kind, COUNT(*) AS n FROM bids WHERE ${ACTIVE} GROUP BY kind`).bind(now).all(),
     env.DB.prepare(`SELECT ${regionCols.join(", ")} FROM bids WHERE ${ACTIVE}`).bind(...regionArgs, now).first(),
     env.DB.prepare(`SELECT ${kwCols.join(", ")} FROM bids WHERE ${ACTIVE}`).bind(...kwArgs, now).first(),
     env.DB.prepare(CATS_SQL("HAVING n >= 3")).bind(now).all(),
+    env.DB.prepare(`SELECT ${mKeys.map((k, i) => sum(awardWhere([k]), i)).join(", ")} FROM bids WHERE ${ACTIVE}`).bind(now).first(),
   ]);
   const mod = last?.v ? `<lastmod>${kstNowStr(new Date(last.v)).slice(0, 10)}</lastmod>` : "";
   const loc = (path, extra = mod) => `<url><loc>${esc(o + path)}</loc>${extra}</url>`;
@@ -217,6 +232,7 @@ async function sitemapPages(req, env) {
     ...KIND_LIST.filter((k) => kindN[k] > 0).map((k) => loc(`/kind/${encodeURIComponent(k)}`)),
     ...REGIONS.filter((_, i) => regs?.[`c${i}`] > 0).map((r) => loc(`/region/${encodeURIComponent(r)}`)),
     ...SEED_KEYWORDS.filter((_, i) => kws?.[`c${i}`] > 0).map((k) => loc(`/k/${encodeURIComponent(k)}`)),
+    ...mKeys.filter((_, i) => ms?.[`c${i}`] > 0).map((k) => loc(`/m/${encodeURIComponent(AWARD_SLUG[k])}`)),
     ...(hasCats ? [loc("/c")] : []),
     ...cats.results.map((c) => loc(`/c/${encodeURIComponent(c.category)}`)),
   ];
@@ -281,6 +297,12 @@ function cleanSub(body) {
     region: REGIONS.includes(body.region) ? body.region : "",
     min_amt: Math.max(0, Math.round(Number(body.min_amt) || 0)),
     max_amt: Math.max(0, Math.round(Number(body.max_amt) || 0)),
+    // [출시 2] 상세 조건. 정해진 값·글자만 남긴다
+    methods: cleanMethods(body.methods).join(","),
+    lic: cleanLicList(body.lic),
+    sigungu: cleanSigungu(body.sigungu),
+    lic_complete: Number(body.lic_complete) === 1 || body.lic_complete === true ? 1 : 0,
+    elig: Number(body.elig) === 1 || body.elig === true ? 1 : 0,
   };
 }
 
@@ -299,6 +321,8 @@ async function activeMatches(env, sub) {
     for (const w of parts.flat()) args.push(likeEsc(w), likeEsc(w), likeEsc(w));
   }
   if (kinds.length) { where.push(`kind IN (${kinds.map(() => "?").join(",")})`); args.push(...kinds); }
+  const mw = awardWhere(sub.methods);
+  if (mw) where.push(mw);
   const { results } = await env.DB.prepare(
     `SELECT ${LIST_COLS} FROM bids WHERE ${where.join(" AND ")} ORDER BY (clse_dt = '') ASC, clse_dt ASC LIMIT 1000`).bind(...args).all();
   return results.filter((b) => matches(sub, b));
@@ -351,15 +375,15 @@ async function subscribe(req, env, url) {
     .bind(email, new Date(Date.now() - 6 * 864e5).toISOString()).first();
   const id = prev?.id || randomId();
   if (prev) {
-    await env.DB.prepare("UPDATE subs SET keywords=?,excludes=?,kinds=?,region=?,min_amt=?,max_amt=? WHERE id=? AND confirmed=0")
-      .bind(s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, id).run();
+    await env.DB.prepare("UPDATE subs SET keywords=?,excludes=?,kinds=?,region=?,min_amt=?,max_amt=?,methods=?,lic=?,sigungu=?,lic_complete=?,elig=? WHERE id=? AND confirmed=0")
+      .bind(s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, s.methods, s.lic, s.sigungu, s.lic_complete, s.elig, id).run();
   } else {
     // 유입 경로: 쿠키 없이, 같은 날 같은 방문자(vid)의 첫 방문 기록에서 찾는다. 날짜가 바뀌었거나 IP가 달라졌으면 unknown 으로 남는다
     const kday = kstNowStr().slice(0, 10);
     const ft = (await env.DB.prepare("SELECT src,med,camp,land FROM events WHERE day=? AND name='site_visited' AND vid=?").bind(kday, await vidOf(env, req)).first().catch(() => null))
       || { src: "unknown", med: "", camp: "", land: "" };
-    await env.DB.prepare(`INSERT INTO subs (id,email,keywords,excludes,kinds,region,min_amt,max_amt,created_at,src,med,camp,land) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id, email, s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, new Date().toISOString(), ft.src, ft.med, ft.camp, ft.land).run();
+    await env.DB.prepare(`INSERT INTO subs (id,email,keywords,excludes,kinds,region,min_amt,max_amt,created_at,src,med,camp,land,methods,lic,sigungu,lic_complete,elig) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id, email, s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, new Date().toISOString(), ft.src, ft.med, ft.camp, ft.land, s.methods, s.lic, s.sigungu, s.lic_complete, s.elig).run();
     // 신청 행이 실제로 만들어진 경우에만 센다 (입력 오류·발송 제한·다시 보내기는 세지 않는다)
     await track(env, "subscribe_submitted", { ...ft, cohort: kday });
   }
@@ -384,6 +408,48 @@ async function subscribe(req, env, url) {
   // 메일이 실제로 나가지 않았으면 '메일을 확인하라'고 안내하지 않는다 (발송 기록에는 실패로 남아 운영자 보고에 잡힌다)
   if (!delivered(st)) return json({ error: "확인 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요." }, 502);
   return json({ ok: true, message, preview });
+}
+
+// [출시 6] 관리 주소 다시 받기: 그 이메일 주소의 확인된 알림 관리 주소를 그 주소로만 보낸다.
+// 응답은 주소가 등록되어 있는지와 무관하게 같다. 조회·발송은 응답 뒤(waitUntil)에 하므로 응답 시간으로도 구분되지 않는다.
+const RECOVER_IP_DAILY = 10, RECOVER_MAX_SUBS = 20;
+async function recoverMail(env, email, o, now = Date.now()) {
+  const { results } = await env.DB.prepare("SELECT id, keywords, paid_until, paused_until FROM subs WHERE email=? AND confirmed=1 ORDER BY created_at DESC LIMIT ?")
+    .bind(email, RECOVER_MAX_SUBS).all();
+  if (!results.length) return "none";
+  const kday = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
+  const rows = results.map((s) => {
+    const live = s.paid_until && Date.parse(s.paid_until) > now;
+    const state = (live ? `이용 기간 ${kday(s.paid_until)}까지` : "이용 기간이 끝났습니다") + (s.paused_until && Date.parse(s.paused_until) > now ? " · 잠시 쉬는 중" : "");
+    const kw = String(s.keywords || ""), link = `${o}/manage/${s.id}`;
+    return `<div style="border:1px solid #dfe5ec;border-radius:8px;padding:12px 14px;margin:0 0 10px">
+      <div style="font-weight:700">키워드: ${esc(kw.length > 80 ? kw.slice(0, 80) + "…" : kw)}</div>
+      <div style="font-size:13px;color:#56616e">${state}</div>
+      <div style="font-size:14px;margin-top:6px"><a href="${link}" style="color:#16324f;font-weight:700">이 알림 관리 페이지 열기</a><br><span style="font-size:12px;color:#56616e;word-break:break-all">${link}</span></div></div>`;
+  }).join("");
+  return sendEmail(env, email, "[입찰알리미] 내 알림 관리 주소", emailShell(env, `
+    <h2 style="margin:0 0 8px;font-size:19px;color:#16324f">내 알림 관리 주소입니다</h2>
+    <p>이 이메일 주소로 확인을 마친 알림 ${results.length}건의 관리 주소입니다. 관리 페이지에서 조건 변경·연장·수신 중단을 할 수 있습니다.</p>
+    ${rows}
+    <p style="font-size:13px;color:#56616e">관리 주소가 로그인 대신입니다. 이 메일을 보관하고 다른 사람에게 전달하지 마세요.<br>요청한 적이 없다면 이 메일을 무시하세요. 관리 주소는 이 이메일 주소로만 보냈고, 요청한 화면에는 표시되지 않습니다.</p>`,
+    `<a href="${o}/recover" style="color:#56616e">관리 주소 다시 받기</a>`, "관리 페이지에서 조건 변경·연장·수신 중단을 할 수 있습니다."));
+}
+async function recover(req, env, ctx) {
+  const isJson = (req.headers.get("content-type") || "").includes("application/json");
+  let raw = "";
+  try { raw = isJson ? (await req.json())?.email : (await req.formData()).get("email"); } catch {}
+  const email = String(raw || "").trim().toLowerCase();
+  const out = (status, notice, err) => isJson ? json(err ? { error: err } : { ok: true, message: notice }, status, PRIVATE) : html(recoverPage(env, { notice, err }), status, PRIVATE);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) return out(400, "", "이메일 주소를 확인해 주세요.");
+  // 한 곳에서 주소를 바꿔 가며 계속 시도하지 못하게 IP당 하루 횟수를 센다 (주소와 무관한 응답)
+  if (await limited(env, req, "recday", RECOVER_IP_DAILY, 1440)) return out(429, "", "오늘 이 네트워크에서 보낸 요청이 많습니다. 내일 다시 시도해 주세요.");
+  // 같은 주소로는 하루 3통까지. 등록되지 않은 주소도 똑같이 세고, 넘어도 응답은 같다 (보내지만 않는다)
+  const over = await limited(env, req, "recaddr", RECOVER_DAILY, 1440, `e:${email}`);
+  if (!over) {
+    const job = recoverMail(env, email, originOf(req, env)).catch((e) => logEvent(env, "warn", "recover", String(e?.message || e).slice(0, 200)));
+    if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
+  }
+  return out(200, RECOVER_SENT);
 }
 
 // 메일 보안 프로그램이 링크를 미리 열어도 체험이 시작되지 않도록, 링크(GET)는 버튼만 보여주고 버튼(POST)으로 확정한다
@@ -458,24 +524,39 @@ async function confirm(id, req, env) {
   return Response.redirect(`${o}/manage/${id}${justNow ? "?welcome=1" : ""}`, 303);
 }
 
-async function manage(id, env, paid, welcome = false) {
+async function manage(id, env, paid, welcome = false, req = null) {
   const s = isId(id) && (await env.DB.prepare("SELECT * FROM subs WHERE id=?").bind(id).first());
-  if (!s) return html(messagePage(env, "알림을 찾을 수 없습니다", "<p>수신을 중단했거나 주소가 잘못되었습니다. <a href='/alerts'>새로 신청하기</a></p>"), 404, PRIVATE);
-  const [matched, lastOrder, hasPaid] = await Promise.all([
+  if (!s) return html(messagePage(env, "알림을 찾을 수 없습니다", "<p>수신을 중단했거나 주소가 잘못되었습니다. <a href='/alerts'>새로 신청하기</a></p><p>관리 주소를 잃어버렸다면 <a href='/recover'>관리 주소 다시 받기</a>에서 이메일로 다시 받을 수 있습니다.</p>"), 404, PRIVATE);
+  const [matched, lastOrder, hasPaid, lics, savedCount] = await Promise.all([
     activeMatches(env, s),
     env.DB.prepare("SELECT status FROM orders WHERE sub_id=? ORDER BY created_at DESC LIMIT 1").bind(id).first(),
     env.DB.prepare("SELECT 1 FROM orders WHERE sub_id=? AND status='paid' LIMIT 1").bind(id).first(),
+    topLicenses(env),
+    s.confirmed ? features.savedCount(env, id) : 0,
   ]);
-  return html(managePage(env, s, matched, { price: price(env), payDays: Number(env.PAY_DAYS || 30), paid, welcome, lastOrder: lastOrder?.status || "", hasPaid: !!hasPaid }), 200, PRIVATE);
+  // [출시 5] 확인을 마친 구독의 관리 페이지를 열면 이 브라우저에 관리 주소 쿠키를 심는다 (공고 화면의 '서류함에 담기'가 이 쿠키로 구독을 알아본다).
+  // 이미 다른 알림에 묶여 있는 브라우저에서는 링크를 여는 것만으로 바꾸지 않는다 (subBinding: 쿠키 바꿔치기 방지)
+  const bind = s.confirmed ? await subBinding(req, env, id) : { cookie: "", other: "" };
+  return html(managePage(env, s, matched, { price: price(env), payDays: Number(env.PAY_DAYS || 30), paid, welcome, lastOrder: lastOrder?.status || "", hasPaid: !!hasPaid, lics, savedCount, boundOther: bind.other }), 200,
+    bind.cookie ? { ...PRIVATE, "set-cookie": bind.cookie } : PRIVATE);
 }
 
 async function updateSub(id, req, env) {
   if (!isId(id)) return json({ error: "잘못된 요청" }, 400);
-  const s = cleanSub(await req.json().catch(() => ({})));
+  const body = await req.json().catch(() => ({}));
+  let s = cleanSub(body);
   if (!s.keywords) return json({ error: "키워드를 하나 이상 입력해 주세요." }, 400);
-  const r = await env.DB.prepare("UPDATE subs SET keywords=?,excludes=?,kinds=?,region=?,min_amt=?,max_amt=? WHERE id=?")
-    .bind(s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, id).run();
+  // [출시 2] 상세 조건(낙찰방법·면허·시군구)은 그 칸이 있는 새 화면이 보낸 요청(detail=1)에서만 바꾼다.
+  // 예전 화면(브라우저에 남아 있던 app.js)이 보낸 저장으로 상세 조건이 지워지지 않게 한다
+  const detail = Number(body?.detail) === 1;
+  const r = detail
+    ? await env.DB.prepare("UPDATE subs SET keywords=?,excludes=?,kinds=?,region=?,min_amt=?,max_amt=?,methods=?,lic=?,sigungu=?,lic_complete=?,elig=? WHERE id=?")
+      .bind(s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, s.methods, s.lic, s.sigungu, s.lic_complete, s.elig, id).run()
+    : await env.DB.prepare("UPDATE subs SET keywords=?,excludes=?,kinds=?,region=?,min_amt=?,max_amt=? WHERE id=?")
+      .bind(s.keywords, s.excludes, s.kinds, s.region, s.min_amt, s.max_amt, id).run();
   if (!r.meta.changes) return json({ error: "알림을 찾을 수 없습니다." }, 404);
+  // 미리 보기 건수는 저장된 조건 그대로 센다 (상세 조건을 건드리지 않은 저장이면 DB 값으로)
+  if (!detail) s = { ...s, methods: (await env.DB.prepare("SELECT methods FROM subs WHERE id=?").bind(id).first())?.methods || "" };
   return json({ ok: true, message: "저장했습니다. 다음 아침 발송부터 적용됩니다.", preview: (await activeMatches(env, s)).length });
 }
 
@@ -517,13 +598,16 @@ async function unsubscribe(id, req, env) {
     const live = !!(s.paid_until && Date.parse(s.paid_until) > Date.now());
     await track(env, "unsubscribed", { ...attOf(s), prop: live ? (s.has_paid ? "paid" : "trial") : "expired", val: Object.keys(UNSUB_WHY).indexOf(why) + 1 });
     await env.DB.prepare("DELETE FROM subs WHERE id=?").bind(id).run();
+    // [출시 5] 서류함(담아 둔 공고·메모)도 함께 지운다
+    await features.purgeSaved(env, id);
     // 같은 주소의 다른 알림이 없으면 발송 기록의 주소도 지운다
     if (!(await env.DB.prepare("SELECT 1 FROM subs WHERE email=? LIMIT 1").bind(s.email).first()))
       await env.DB.prepare("DELETE FROM outbox WHERE to_email=?").bind(s.email).run();
   }
   // 결제한 적이 있으면 결제 기록(휴대폰 번호 포함)은 남는다는 점을 함께 알린다
   const kept = s?.has_paid ? " 결제 기록(휴대폰 번호 포함)은 전자상거래법에 따라 5년간 보관한 뒤 삭제합니다." : "";
-  return html(messagePage(env, "알림 수신을 중단했습니다", `<p>이메일 주소와 알림 조건을 삭제했습니다. 무료 체험 중복 방지를 위해 복원할 수 없는 식별값은 1년간 보관합니다.${kept}</p><p>언제든 <a href='/alerts'>다시 신청</a>할 수 있습니다.</p>`), 200, PRIVATE);
+  return html(messagePage(env, "알림 수신을 중단했습니다", `<p>이메일 주소와 알림 조건, 서류함에 담아 둔 공고와 메모를 삭제했습니다. 무료 체험 중복 방지를 위해 복원할 수 없는 식별값은 1년간 보관합니다.${kept}</p><p>언제든 <a href='/alerts'>다시 신청</a>할 수 있습니다.</p>`), 200,
+    subIdFromCookie(req) === id ? { ...PRIVATE, "set-cookie": clearSubCookie() } : PRIVATE);
 }
 
 // ---------------------------------------------------------------- 결제 (PayApp)
@@ -641,9 +725,14 @@ async function feedback(req, env) {
 // 오래된 데이터 정리 (매일 아침 발송 뒤)
 async function cleanup(env, now = new Date()) {
   const ago = (d) => new Date(now.getTime() - d * 864e5);
+  // 마감 공고 보관 기간: 설정 retain_days (기본 180일). 매시 정리(src/collect/retention.js)와 같은 값을 쓴다
+  const keep = retainDaysOf(await getSetting(env, "retain_days"));
   await env.DB.batch([
     env.DB.prepare("UPDATE bids SET raw=NULL WHERE raw IS NOT NULL AND clse_dt <> '' AND clse_dt < ?").bind(kstNowStr(ago(30))),
-    env.DB.prepare("DELETE FROM bids WHERE clse_dt <> '' AND clse_dt < ?").bind(kstNowStr(ago(180))),
+    // [출시 5] 서류함에 담긴 공고는 보관 기간이 지나도 남긴다 (마감 후 최대 SAVED_KEEP_DAYS = 365일. src/collect/retention.js 와 같은 기준)
+    env.DB.prepare("DELETE FROM bids WHERE clse_dt <> '' AND clse_dt < ?1 AND (clse_dt < ?2 OR no NOT IN (SELECT bid_no FROM saved_bids))").bind(kstNowStr(ago(keep)), kstNowStr(ago(SAVED_KEEP_DAYS))),
+    // 구독이 지워진 서류함 행 (확인 전 신청 삭제 등으로 남은 것)
+    env.DB.prepare("DELETE FROM saved_bids WHERE sub_id NOT IN (SELECT id FROM subs)"),
     env.DB.prepare("DELETE FROM outbox WHERE created_at < ?").bind(ago(30).toISOString()),
     env.DB.prepare("DELETE FROM subs WHERE confirmed=0 AND created_at < ?").bind(ago(7).toISOString()),
     env.DB.prepare("UPDATE orders SET phone='' WHERE status IN ('pending','canceled') AND phone <> '' AND created_at < ?").bind(ago(30).toISOString()),
@@ -700,11 +789,11 @@ async function route(req, env, url, m, head = false, ctx = null) {
     const r = await h(req, env, c);
     if (r) return r;
   }
-  return legacy(req, env, url, m, head);
+  return legacy(req, env, url, m, head, ctx);
 }
 
 // 기존 경로 (공고 검색·상세, 이메일 알림, 결제)
-async function legacy(req, env, url, m, head) {
+async function legacy(req, env, url, m, head, ctx = null) {
   const p = url.pathname;
   if (m === "GET") {
     // HEAD 요청(링크 검사·미리보기)은 검색어 집계에 넣지 않는다
@@ -713,12 +802,13 @@ async function legacy(req, env, url, m, head) {
     if (p === "/app.js") return text(APP_JS, 200, "text/javascript", { "cache-control": "public, max-age=3600" });
     const preset = presetOf(p);
     if (preset) { const r = await listing(url, env, preset, human); if (r) return r; }
-    if (p.startsWith("/bid/")) { let id = ""; try { id = decodeURIComponent(p.slice(5)); } catch {} return await bidDetail(id, env); }
+    if (p.startsWith("/bid/")) { let id = ""; try { id = decodeURIComponent(p.slice(5)); } catch {} return await bidDetail(id, env, req); }
     if (p === "/alerts") {
       const sp = url.searchParams, now = kstNowStr();
       const pre = { keywords: (sp.get("q") || "").trim().slice(0, 50),
         region: REGIONS.includes(sp.get("region")) ? sp.get("region") : "",
-        kinds: KIND_LIST.includes(sp.get("kind")) ? sp.get("kind") : "" };
+        kinds: KIND_LIST.includes(sp.get("kind")) ? sp.get("kind") : "",
+        methods: AWARD_KEYS.includes(sp.get("method")) ? sp.get("method") : "" };
       // 키워드를 달고 들어온 경우(/alerts?q=청소): 제목·예시 메일·건수를 그 키워드(쉼표 앞 첫 항목)에 맞춘다. 해당 공고가 없으면 평소 화면
       const kw = pre.keywords.split(",")[0].trim();
       let sample = [], kwCount = 0;
@@ -731,11 +821,12 @@ async function legacy(req, env, url, m, head) {
         sample = rows.results; kwCount = cnt?.n || 0;
       }
       if (!sample.length) { kwCount = 0; ({ results: sample } = await env.DB.prepare(`SELECT ${LIST_COLS} FROM bids INDEXED BY idx_bids_ntce WHERE ${ACTIVE} ORDER BY ntce_dt DESC LIMIT 3`).bind(now).all()); }
-      return html(alertsPage(env, pre, { price: price(env), payDays: Number(env.PAY_DAYS || 30), trialDays: trialDays(env), sample, kw, kwCount }));
+      return html(alertsPage(env, pre, { price: price(env), payDays: Number(env.PAY_DAYS || 30), trialDays: trialDays(env), sample, kw, kwCount, lics: await topLicenses(env) }));
     }
     if (p === "/terms") return html(termsPage(env, price(env)));
+    if (p === "/recover") return html(recoverPage(env), 200, PRIVATE);
     if (p.startsWith("/confirm/")) return await confirmPage(p.slice(9), req, env);
-    if (p.startsWith("/manage/")) return await manage(p.slice(8), env, url.searchParams.get("paid") === "1", url.searchParams.get("welcome") === "1");
+    if (p.startsWith("/manage/")) return await manage(p.slice(8), env, url.searchParams.get("paid") === "1", url.searchParams.get("welcome") === "1", req);
     if (p.startsWith("/unsubscribe/")) return await unsubscribePage(p.slice(13), env);
     if (p === "/c") return await categoryHub(env);
     if (p === "/sitemap.xml") return await sitemapIndex(req, env);
@@ -746,7 +837,7 @@ async function legacy(req, env, url, m, head) {
     if (p === "/favicon.svg") return text(FAVICON_SVG, 200, "image/svg+xml", { "cache-control": "public, max-age=604800" });
     // IndexNow 소유 확인 파일: 키가 설정되어 있을 때만 /<키>.txt 로 키를 그대로 돌려준다
     if (isIndexNowKey(env.INDEXNOW_KEY) && p === `/${env.INDEXNOW_KEY}.txt`) return text(env.INDEXNOW_KEY);
-    if (p === "/robots.txt") return text(`User-agent: *\nAllow: /\nDisallow: /manage/\nDisallow: /confirm/\nDisallow: /unsubscribe/\nDisallow: /pause/\nDisallow: /resume/\nDisallow: /api/\nDisallow: /__mock/\nDisallow: /alerts?\nSitemap: ${originOf(req, env)}/sitemap.xml\n`);
+    if (p === "/robots.txt") return text(`User-agent: *\nAllow: /\nDisallow: /manage/\nDisallow: /save/\nDisallow: /saved\nDisallow: /cal/\nDisallow: /confirm/\nDisallow: /unsubscribe/\nDisallow: /pause/\nDisallow: /resume/\nDisallow: /api/\nDisallow: /__mock/\nDisallow: /alerts?\nSitemap: ${originOf(req, env)}/sitemap.xml\n`);
     if (p === "/ads.txt" && env.ADSENSE_CLIENT) return text(`google.com, ${env.ADSENSE_CLIENT.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`);
   }
   if (m === "POST") {
@@ -755,6 +846,7 @@ async function legacy(req, env, url, m, head) {
     if (p.startsWith("/pause/")) return await pauseSub(p.slice(7), req, env, true);
     if (p.startsWith("/resume/")) return await pauseSub(p.slice(8), req, env, false);
     if (p === "/api/subscribe") return await subscribe(req, env, url);
+    if (p === "/api/recover") return await recover(req, env, ctx);
     // 신청 폼에 처음 손을 댄 순간 한 번 (브라우저의 sendBeacon). 사람 요청만, 방문자당 하루 한 번만 남는다
     if (p === "/api/e") {
       const b = await req.json().catch(() => ({}));
@@ -817,6 +909,8 @@ export default {
     const head = req.method === "HEAD";
     try {
       env.USER = await currentUser(req, env);
+      // [출시 정비] 자료가 있는 화면으로만 링크를 건다 (meta 'has', 60초 캐시). 화면을 만드는 GET 에서만 읽는다
+      if (needsHas(req.method, url.pathname)) env.HAS = await loadHas(env);
       // 로그인한 사람에게는 광고를 싣지 않는다 (페이지 안의 광고 칸도 ADSENSE_CLIENT 를 보므로 여기서 끈다)
       if (env.USER) { env.__ADSENSE_CLIENT = env.ADSENSE_CLIENT || ""; env.ADSENSE_CLIENT = ""; }
       const res = await route(req, env, url, head ? "GET" : req.method, head, ctx);
@@ -862,10 +956,12 @@ export default {
       if (!collect.OWNS_SYNC) {
         await safe("sync", syncAndPing(env, origin));
         await safe("stats", refreshStats(env));
+        await safe("has", refreshHas(env));
       }
       await safe("collect", run(() => collect.hourly(env, { origin, now: new Date(event.scheduledTime || Date.now()), cron: event.cron })));
     })());
     ctx.waitUntil((async () => {
+      // D1 호출 수를 아끼기 위해 여기서는 refreshHas 를 부르지 않는다: 매시 7분 크론이 같은 값을 새로 적는다.
       await safe("sync", syncAndPing(env, origin));
       await safe("stats", refreshStats(env));
       // 사이트 주소가 없으면 메일 속 링크가 모두 깨지므로 보내지 않는다 (내 PC 테스트는 예외)
@@ -873,6 +969,8 @@ export default {
       else await logEvent(env, "error", "config", "SITE_URL 이 비어 있어 아침 메일을 보내지 않았습니다. wrangler.toml 의 SITE_URL 을 채우고 다시 배포하세요.");
       await safe("report", dailyReport(env, origin));
       await safe("cleanup", cleanup(env));
+      // 면허 이름 목록(입력 도우미)은 급하지 않으므로 맨 뒤에 둔다: 호출 한도에 걸려도 정리·보고가 먼저 끝난다 (실패하면 어제 목록이 남는다)
+      await safe("toplic", refreshTopLicenses(env));
     })());
   },
 };

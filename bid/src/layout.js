@@ -1,6 +1,7 @@
 // [WS0] 모든 HTML 페이지의 틀 (머리말·꼬리말·CSS). pages.js 에서 옮겨 왔다. 새 페이지는 layout() 을 쓰고 extraCss·scripts 로 확장한다.
 import { esc, KIND_LIST, bizInfo } from "./util.js";
 import { loginProviders } from "./http.js";
+import { hasOf } from "./has.js";
 
 // 시안 A "서류와 관인": 흰 서류 위의 먹색 글자, 빨간 인주는 마감 관인과 오류에만 쓴다. 외부 글꼴 없이 시스템 명조·고딕을 쓴다.
 export const CSS = `
@@ -395,6 +396,12 @@ function navUser(env, user) {
   return `${user.isAdmin ? '<a href="/admin" rel="nofollow">관리</a>' : ""}<a class="pill" href="/me" rel="nofollow">내 정보</a>`;
 }
 
+// 바닥글의 분석 화면 링크: 그 화면에 보여 줄 자료가 한 건이라도 있을 때만 (src/has.js. 없으면 '모으는 중' 화면으로 보내지 않는다)
+function footExtra(env) {
+  const h = hasOf(env);
+  return `${h.agencies ? ' · <a href="/agencies">발주기관</a>' : ""}${h.concentration ? ' · <a href="/concentration">수주 집중도</a>' : ""}`;
+}
+
 // 머리 글자 관인 (시안 A)
 const LOGO = `<span class="mark" aria-hidden="true">입</span>`;
 
@@ -431,7 +438,7 @@ ${env.NAVER_VERIFY ? `<meta name="naver-site-verification" content="${esc(env.NA
 <main id="main">${body}</main>
 <footer><div class="in bleed">
 <a class="logo" href="/" translate="no">${LOGO}입찰알리미</a>
-<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a> · <a href="/agencies">발주기관</a> · <a href="/concentration">수주 집중도</a> · <a href="/alerts">맞춤 알림</a></div>
+<div>${KIND_LIST.map((k) => `<a href="/kind/${encodeURIComponent(k)}">${k}</a>`).join(" · ")} · <a href="/c">분류별</a>${footExtra(env)} · <a href="/tools/bid-calc">하한가 계산기</a> · <a href="/alerts">맞춤 알림</a></div>
 <div><a href="/terms">이용약관</a> · <a href="/terms#refund">환불정책</a> · <a href="/terms#privacy">개인정보처리방침</a></div>
 <div class="note"><div>공공데이터포털의 조달청 나라장터 입찰공고정보를 이용합니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인하세요.</div>
 <div class="biz">${bizHtml}</div></div></div></footer>

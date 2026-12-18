@@ -30,7 +30,7 @@ export const TABLES = Object.freeze({
     cols: { id: C(TXT, 80), kind: C(TXT, 10), name: C(TXT, 300), org: C(TXT, 120), org_cd: C(TXT, 20), dept: C(TXT, 120), order_ym: C(TXT, 7), amount: C(INT),
       method: C(TXT, 60), cntrct_mthd: C(TXT, 60), rgn: C(TXT, 60), posted: C(INT), bid_nos: C(TXT, 300), ntice_dt: C(TXT, 20), first_seen: C(TXT, 20), updated_at: C(TXT, 30) } },
   bid_events: { db: "DB", pk: ["bid_id", "type"], stamp: "iso", mode: "event",
-    cols: { bid_id: C(TXT, 80), type: C(TXT, 20), at: C(TXT, 30), ref: C(TXT, 60), detail: C(TXT, 500) } },
+    cols: { bid_id: C(TXT, 80), type: C(TXT, 20), at: C(TXT, 30), ref: C(TXT, 60), detail: C(TXT, 1000) } }, // detail: change 사건은 전후 비교 JSON (collect/diff.js, 1000자 이내)
   bid_licenses: { db: "DB", pk: ["bid_id", "grp", "sno"], cols: { bid_id: C(TXT, 80), grp: C(TXT, 10), sno: C(TXT, 10), name: C(TXT, 200), permit: C(TXT, 500) } },
   bid_regions: { db: "DB", pk: ["bid_id", "sno"], cols: { bid_id: C(TXT, 80), sno: C(TXT, 10), raw: C(TXT, 100), sido: C(TXT, 10), sigungu: C(TXT, 40) } },
   attachments: { db: "DB", pk: ["bid_id", "sno"], stamp: "iso", coalesce: ["size", "sha256", "file_key", "text_key", "chars", "ext"],

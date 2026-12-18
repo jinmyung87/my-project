@@ -21,6 +21,40 @@ const RAW_ITEM = {
   stdNtceDocUrl: "https://www.g2b.go.kr/std.do",
 };
 
+test("bid: 공사 budget from bdgtAmt, category from 세부품명(물품)·주공종(공사), schedule fields kept in raw", () => {
+  const base = { bidNtceNo: "R26BK00000001", bidNtceOrd: "000", bidNtceNm: "x", ntceInsttOfclNm: "홍길동" };
+  // 공사: 배정예산은 bdgtAmt, 분류는 주공종
+  const c = N.bid({ ...base, bdgtAmt: "8,113,000", mainCnsttyNm: "토목공사업", presmptPrce: "7000000" }, "cnstwk");
+  assert.equal(c.kind, "공사"); assert.equal(c.budget, 8113000); assert.equal(c.category, "토목공사업");
+  // 물품: 분류는 세부품명
+  const t = N.bid({ ...base, asignBdgtAmt: "1100000", dtilPrdctClsfcNoNm: "데스크톱컴퓨터" }, "thng");
+  assert.equal(t.budget, 1100000); assert.equal(t.category, "데스크톱컴퓨터");
+  // 용역: 공공조달분류가 있으면 그것이 먼저
+  const s = N.bid({ ...base, asignBdgtAmt: "5", bdgtAmt: "9", pubPrcrmntClsfcNm: "건물청소서비스", pubPrcrmntMidClsfcNm: "중분류", dtilPrdctClsfcNoNm: "세부", mainCnsttyNm: "주공종" }, "servc");
+  assert.equal(s.budget, 5, "asignBdgtAmt wins when both are present"); assert.equal(s.category, "건물청소서비스");
+  assert.equal(N.bid({ ...base, pubPrcrmntMidClsfcNm: "중분류", mainCnsttyNm: "주공종" }, "servc").category, "중분류");
+  // 값이 없거나 0 이면 비워 둔다
+  const e = N.bid({ ...base, asignBdgtAmt: "0", bdgtAmt: "" }, "cnstwk");
+  assert.equal(e.budget, null); assert.equal(e.category, "");
+  assert.equal(N.budgetOf({ asignBdgtAmt: "", bdgtAmt: "12" }), 12); assert.equal(N.budgetOf(null), null);
+  assert.equal(N.categoryOf({ mainCnsttyNm: "x".repeat(200) }).length, 120);
+  // HIST 공고 이력에도 같은 값
+  const n = N.notice({ ...base, bdgtAmt: "100", mainCnsttyNm: "조경공사업" }, "cnstwk");
+  assert.equal(n.budget, 100); assert.equal(n.category, "조경공사업");
+  // raw 에 남기는 일정·결정방법 10개
+  const NEW = ["dcmtgOprtnDt", "dcmtgOprtnPlce", "pqApplDocRcptDt", "tpEvalApplClseDt", "arsltApplDocRcptDt", "cmmnSpldmdAgrmntClseDt", "bidWgrnteeRcptClseDt", "prearngPrceDcsnMthdNm", "dtilPrdctClsfcNoNm", "chgDt"];
+  for (const k of NEW) assert.ok(N.RAW_KEEP.includes(k), k);
+  assert.equal(new Set(N.RAW_KEEP).size, N.RAW_KEEP.length, "no duplicate keys");
+  for (const k of N.RAW_KEEP) assert.doesNotMatch(k, PERSONAL, k);
+  const raw = JSON.parse(N.bid({ ...base, ...Object.fromEntries(NEW.map((k) => [k, "2026-12-10 14:00"])), dcmtgOprtnPlce: "본관 2층 회의실", prearngPrceDcsnMthdNm: "복수예가", chgDt: "" }, "cnstwk").raw);
+  assert.equal(raw.dcmtgOprtnDt, "2026-12-10 14:00"); assert.equal(raw.dcmtgOprtnPlce, "본관 2층 회의실"); assert.equal(raw.prearngPrceDcsnMthdNm, "복수예가");
+  assert.ok(!("chgDt" in raw), "empty values are not stored");
+  assert.ok(!JSON.stringify(raw).includes("홍길동"));
+  // 모든 키가 꽉 차도 한 행의 raw 는 열 한도(8000자) 안이다 (값은 200자에서 자른다)
+  const fat = N.bid({ ...base, ...Object.fromEntries(N.RAW_KEEP.map((k) => [k, "가".repeat(500)])) }, "servc");
+  assert.ok(fat.raw.length <= 8000, `raw ${fat.raw.length}`); assert.equal(Object.keys(JSON.parse(fat.raw)).length, N.RAW_KEEP.length);
+});
+
 test("bid: slim raw has no personal fields; attach/qual/renotice/ids filled", () => {
   const b = N.bid(RAW_ITEM, "servc");
   assert.equal(b.id, "R26BK01234567-001");

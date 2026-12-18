@@ -2,12 +2,13 @@
 // 로그인 계정과 연결된 구독(subs.user_id)에만 붙인다. 이메일만 있는 구독은 예전 메일 그대로다.
 //   prepare(env, subs, now)       하루치 자료를 한 번에 읽는다 (구독자마다 다시 읽지 않는다)
 //   sectionsFor(ctx, sub, now)    구독 하나의 구역 목록 [{ key, title, count, html }]
-//   eligFilter(ctx, sub, bids)    sub.elig=1 이고 회사 정보가 있으면 '참가 어려움' 공고를 뺀다
+//   eligFilter(ctx, sub, bids)    회사 정보(로그인 프로필, 없으면 구독에 적은 면허·시군구)로 판별하고, sub.elig=1 이면 '참가 어려움' 공고를 뺀다
+//   lightCtx(env, now)            [출시 2] 판별만 할 때 쓰는 가벼운 준비 (구역 자료를 읽지 않는다)
 // 모든 글자는 esc() 를 거친다. 공개 거부(company_optout) 업체는 관심 업체 구역에서 빼고, 계약 상대 이름은 가린다.
 import { esc, won, kstNowStr } from "../util.js";
 import { newPrespecs, newOrderplans, eventsSince, expiringContracts, childrenFor, EVENT_LABEL } from "../collect/read.js";
 import { hasBinding } from "../platform.js";
-import { judge, VERDICT_LABEL } from "./eligibility.js";
+import { judge, VERDICT_LABEL, profileFromSub, whyOf } from "./eligibility.js";
 import { flags, loadProfile, optedOut, addDays } from "./common.js";
 import { rebidInfo, corpName } from "./expiry.js";
 
@@ -142,20 +143,34 @@ export function sectionsFor(ctx, sub, origin = "") {
   return out.filter(Boolean);
 }
 
-/** sub.elig=1 이고 회사 정보가 있으면 판별 → { keep(b), verdict(b) }. 아니면 모두 통과 */
+/** [출시 2] 구역 자료 없이 참가자격 판별만 할 때의 준비물 (로그인 연결 구독이 하나도 없는 날) */
+export async function lightCtx(env, now = new Date()) {
+  return { env, f: await flags(env), now, profiles: new Map(), light: true };
+}
+
+/** 이 구독이 메일에서 참가자격을 판별할 조건을 스스로 적어 두었는지 (로그인 없이) */
+export const hasSubProfile = (sub) => !!profileFromSub(sub);
+
+/** 회사 정보가 있으면 판별 → { keep(b), verdict(b), why(b) }. 없으면 모두 통과.
+ *  회사 정보: 로그인 계정에 연결된 구독은 그 계정의 회사 정보가 먼저, 없으면 구독에 적어 둔 면허·시군구(profileFromSub).
+ *  keep: sub.elig=1 일 때만 '참가 어려움'을 뺀다. why: 결론과 같은 종류의 첫 사유 한 줄 */
 export async function eligFilter(ctx, sub, bids) {
-  const pass = { keep: () => true, verdict: () => "" };
-  if (!sub.user_id || !ctx.f.on("eligibility")) return pass;
-  if (!ctx.profiles.has(sub.user_id)) ctx.profiles.set(sub.user_id, await loadProfile(ctx.env, sub.user_id));
-  const profile = ctx.profiles.get(sub.user_id);
+  const pass = { keep: () => true, verdict: () => "", why: () => "" };
+  if (!ctx.f.on("eligibility")) return pass;
+  let profile = null;
+  if (sub.user_id) {
+    if (!ctx.profiles.has(sub.user_id)) ctx.profiles.set(sub.user_id, await loadProfile(ctx.env, sub.user_id));
+    profile = ctx.profiles.get(sub.user_id);
+  }
+  if (!profile) profile = profileFromSub(sub);
   if (!profile) return pass;
   const v = new Map();
   for (let i = 0; i < bids.length; i += 50) {
     const part = bids.slice(i, i + 50);
     const kids = await childrenFor(ctx.env, part.map((b) => b.id));
-    for (const b of part) v.set(b.id, judge(b, profile, kids.get(b.id) || {}, ctx.now).verdict);
+    for (const b of part) { const r = judge(b, profile, kids.get(b.id) || {}, ctx.now); v.set(b.id, { verdict: r.verdict, why: whyOf(r) }); }
   }
-  return { keep: (b) => !sub.elig || v.get(b.id) !== "no", verdict: (b) => v.get(b.id) || "" };
+  return { keep: (b) => !sub.elig || v.get(b.id)?.verdict !== "no", verdict: (b) => v.get(b.id)?.verdict || "", why: (b) => v.get(b.id)?.why || "" };
 }
 export { VERDICT_LABEL };
 

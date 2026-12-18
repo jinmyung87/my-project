@@ -8,6 +8,7 @@ import { inScope } from "../../src/jobs.js";
 import { runRetention } from "../../src/collect/retention.js";
 import { makeEnv, makeCtx, read } from "./db.mjs";
 import { client, login } from "./flow.mjs";
+import { refreshHas } from "../../src/has.js";
 
 const BASE = "http://127.0.0.1:8790";
 const VARS = { SITE_URL: BASE, G2B_MOCK: "1", EMAIL_MOCK: "1", KAKAO_MOCK: "1", GOOGLE_MOCK: "1", SESSION_SECRET: "unit-secret-123",
@@ -173,6 +174,10 @@ test("bid detail shows the agency box; sitemap lists /agencies once data exists;
   assert.ok(d.includes('id="agency-box"') && d.includes('href="/agency/111"') && d.includes("경쟁이 적은 편"));
   const sm = await (await fetchFn(`${BASE}/sitemap-pages.xml`)).text();
   assert.ok(sm.includes("/agencies<"), sm.slice(0, 400));
+  // 요금 안내의 약속은 자료가 있다고 기록된 뒤에만 나온다 (매시 크론이 meta 'has' 에 적는다. src/has.js)
+  const before = await (await fetchFn(`${BASE}/alerts`)).text();
+  assert.ok(!before.includes("발주기관 분석") && !before.includes('href="/agencies"'));
+  await refreshHas(env);
   const a = await (await fetchFn(`${BASE}/alerts`)).text();
   assert.ok(a.includes("발주기관 분석") && a.includes('href="/agencies"'));
 });

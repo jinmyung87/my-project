@@ -120,3 +120,69 @@ export function ipSecret(env) {
 }
 // 요청 횟수 제한·방문자 구분에 쓰는 주소: IPv6 는 앞 64비트(한 가입자에게 통째로 주어지는 범위)만 쓴다
 export const ipKey = (ip) => (String(ip || "").includes(":") ? String(ip).split(":").slice(0, 4).join(":") : String(ip || ""));
+
+// [출시 2] 낙찰방법 묶음. 공고에 적힌 낙찰방법 이름(bids.award_method = sucsfbidMthdNm)을 띄어쓰기 없이 보고 글자로만 나눈다.
+//   quote 소액수의 견적 | sidam 수의시담 | qual 적격심사 | nego 협상계약 | low 제한적 최저가 | etc 그 밖(이름이 비었거나 위에 없는 것)
+//   규격·가격 동시입찰은 협상이 아니라 규격 적격자 가운데 가격으로 정하는 입찰이므로 협상계약에 넣지 않는다 (etc: 메일·화면에 원래 이름 그대로 나간다)
+// 위에서부터 먼저 맞는 묶음 하나에만 들어간다. awardGroup()(JS)과 awardWhere()(SQL)가 이 표 하나를 같이 쓴다.
+// 이름으로 묶은 것일 뿐 계약 방식의 법적 구분이 아니다. 화면에는 '공고에 적힌 낙찰방법 기준'이라고 적는다.
+const AWARD_RULES = [
+  ["nego", ["협상"]],
+  ["sidam", ["시담"]],
+  ["quote", ["소액수의", "견적"]],
+  ["qual", ["적격심사"]],
+  ["low", ["제한적최저가"]],
+];
+export const AWARD_LABEL = { quote: "소액수의 견적", sidam: "수의시담", qual: "적격심사", nego: "협상계약", low: "제한적 최저가", etc: "그 밖의 방법" };
+export const AWARD_KEYS = Object.keys(AWARD_LABEL);
+// 색인용 고정 주소 /m/<이름> (그 밖의 방법은 주소를 만들지 않는다)
+export const AWARD_SLUG = { quote: "소액수의", sidam: "수의시담", qual: "적격심사", nego: "협상계약", low: "제한적최저가" };
+export function awardGroup(method) {
+  const s = String(method || "").replace(/\s+/g, "");
+  if (s) for (const [k, needles] of AWARD_RULES) if (needles.some((x) => s.includes(x))) return k;
+  return "etc";
+}
+/** 구독·검색에서 받은 값 → 올바른 묶음 키만 (중복 제거, 표 순서) */
+export const cleanMethods = (v) => {
+  const got = new Set(String(Array.isArray(v) ? v.join(",") : v || "").split(",").map((x) => x.trim()));
+  return AWARD_KEYS.filter((k) => got.has(k));
+};
+/** awardGroup(col) 이 keys 가운데 하나인 행만 고르는 SQL 조건. 고정 글자만 들어가므로 바인딩이 없다. 고를 것이 없으면 "" */
+export function awardWhere(keys, col = "award_method") {
+  const want = cleanMethods(keys);
+  if (!want.length || want.length === AWARD_KEYS.length) return "";
+  // 낙찰방법이 NULL 인 행도 JS(awardGroup)와 같이 '그 밖의 방법'에 들도록 빈 글자로 본다 (NOT (NULL LIKE ...) 는 NULL 이라 빠진다)
+  const c = `REPLACE(COALESCE(${col}, ''), ' ', '')`;
+  const hit = (needles) => `(${needles.map((x) => `${c} LIKE '%${x}%'`).join(" OR ")})`;
+  const parts = [];
+  const before = [];
+  for (const [k, needles] of AWARD_RULES) {
+    if (want.includes(k)) parts.push(before.length ? `(${hit(needles)} AND NOT (${before.join(" OR ")}))` : hit(needles));
+    before.push(hit(needles));
+  }
+  if (want.includes("etc")) parts.push(`NOT (${before.join(" OR ")})`);
+  return `(${parts.join(" OR ")})`;
+}
+/** 메일·목록 한 줄: "낙찰방법 소액수의 견적 · 공고에 적힌 낙찰하한율 88%". 낙찰방법이 비어 있으면 "" (금액 계산은 하지 않는다) */
+export function awardLine(b) {
+  const m = String(b?.award_method || "").trim();
+  if (!m) return "";
+  const g = awardGroup(m);
+  const rate = Number(b.lwlt_rate);
+  return `낙찰방법 ${g === "etc" ? m.slice(0, 40) : AWARD_LABEL[g]}${rate > 0 && rate <= 100 ? ` · 공고에 적힌 낙찰하한율 ${String(Math.round(rate * 1000) / 1000)}%` : ""}`;
+}
+
+// [출시 2] 구독의 상세 조건: 보유 면허(이름, 쉼표로 최대 20개)와 시·군·구. 글자 수를 줄이고 태그·제어 문자를 지운다 (출력할 때는 esc() 도 거친다)
+export const LIC_MAX = 20;
+export function cleanLicList(v) {
+  const seen = new Set(), out = [];
+  for (const raw of String(Array.isArray(v) ? v.join(",") : v || "").split(/[,\n]/)) {
+    const x = raw.replace(/[\u0000-\u001f\u007f<>"'`\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const key = x.replace(/\s/g, "").toLowerCase();
+    if (!x || seen.has(key)) continue;
+    seen.add(key); out.push(x);
+    if (out.length >= LIC_MAX) break;
+  }
+  return out.join(",");
+}
+export const cleanSigungu = (v) => { const s = String(v || "").replace(/\s+/g, " ").trim(); return /^[가-힣0-9 ]{1,20}$/.test(s) ? s : ""; };

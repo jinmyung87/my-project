@@ -8,7 +8,7 @@ import { execSync } from "node:child_process";
 const BASE = process.env.BASE || "http://127.0.0.1:8788";
 const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` : "";
 let passed = 0;
-const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } passed++; console.log("ok -", m); };
+const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 const sqlOn = (db, q) => {
   for (let i = 0; ; i++) {
     try { return JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results; }

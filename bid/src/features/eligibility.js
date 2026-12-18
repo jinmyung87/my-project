@@ -26,6 +26,26 @@ export const normName = (s) => String(s || "").replace(/\([^)]*\)/g, "").replace
 const codeOf = (s) => (String(s || "").match(/\b\d{4}\b/) || [""])[0];
 const kstNow = (now) => new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
 
+// 시·군·구 이름 비교. 회사 쪽 값은 손으로 적은 글자라 공고의 이름(bid_regions.sigungu, 예: '수원시')과 꼭 같지 않을 수 있다.
+//   hit  : 같은 곳으로 본다. 이름이 같거나, 끝의 시·군·구만 빠졌거나('수원' = '수원시'), 회사 쪽이 더 자세하다('수원시 영통구' ⊂ '수원시')
+//   near : 같은 곳인지 글자로는 알 수 없다 → '확인 필요'. 공고 쪽이 더 자세하거나('수원시 영통구' 와 '수원'),
+//          끝 글자(시·군·구)가 없거나 서로 다른 단계다('영통구' 와 '수원시': 구는 시 안에 있을 수 있다)
+//   miss : 같은 단계의 다른 이름 ('성남시' 와 '수원시') → '참가 어려움'
+const sggTail = (n) => (/[시군구]$/.exec(n) || [""])[0];
+const sggKey = (n) => n.replace(/[시군구]$/, "");
+export function sggMatch(region, mine) {
+  const a = normName(region), b = normName(mine);
+  if (!a || !b) return "near";
+  if (a === b) return "hit";
+  const ka = sggKey(a), kb = sggKey(b), ta = sggTail(a), tb = sggTail(b);
+  if (ka.length >= 2 && kb.length >= 2) {
+    if (ka === kb) return !ta || !tb ? "hit" : "near";
+    if (b.startsWith(a) || (!ta && b.startsWith(ka))) return "hit";
+    if (a.startsWith(b) || (!tb && a.startsWith(kb))) return "near";
+  }
+  return ta && tb && ta === tb ? "miss" : "near";
+}
+
 /** company_profiles 행 → 판별에 쓰는 모양 (JSON 칸을 푼다). 행이 없으면 null */
 export function parseProfile(row) {
   if (!row) return null;
@@ -37,6 +57,24 @@ export function parseProfile(row) {
     records: arr(parse(row.records, [])), staff: arr(parse(row.staff, [])),
     sido: String(row.sido || ""), sigungu: String(row.sigungu || ""),
   };
+}
+
+/** [출시 2] 로그인 없는 구독의 상세 조건(subs.region·sigungu·lic·lic_complete) → 판별에 쓰는 모양.
+ *  면허도 시·군·구도 적지 않은 구독은 null (판별하지 않는다). 제재 기간·실적 같은 것은 구독에 없으므로 판별하지 않는다 */
+export function profileFromSub(sub) {
+  const lic = String(sub?.lic || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  const sigungu = String(sub?.sigungu || "").trim();
+  if (!lic.length && !sigungu) return null;
+  const sido = sub?.region ? shortRegion(sub.region) : "";
+  return parseProfile({ sido, sigungu: sido ? sigungu : "", licenses: lic, lic_complete: lic.length && sub?.lic_complete ? 1 : 0 });
+}
+
+/** 판별 결과에서 메일 한 줄에 붙일 이유: 결론과 같은 종류의 첫 사유 (+ 더 있으면 '외 N가지') */
+export function whyOf(r) {
+  if (!r || !r.verdict || r.verdict === "unknown") return "";
+  const same = (r.labels || []).filter((l) => l.k === r.verdict);
+  if (!same.length) return "";
+  return same[0].t + (same.length > 1 ? ` 외 ${same.length - 1}가지` : "");
 }
 
 // 회사가 이 면허(이름·코드·허용 업종 목록)를 가졌는지
@@ -85,9 +123,11 @@ export function judge(bid, profile, extras = {}, now = new Date()) {
   else if (!profile?.sido) add("check", `참가 지역(${regs.map((r) => r.raw).join(", ")}) 제한이 있습니다. 회사 소재지를 입력하면 판별합니다`);
   else {
     const same = regs.filter((r) => r.sido === profile.sido);
-    const hit = same.find((r) => !r.sigungu || (profile.sigungu && normName(r.sigungu) === normName(profile.sigungu)));
+    const hit = same.find((r) => !r.sigungu || (profile.sigungu && sggMatch(r.sigungu, profile.sigungu) === "hit"));
     if (hit) add("ok", `참가 지역 ${hit.raw}에 해당합니다`);
     else if (same.length && !profile.sigungu) add("check", `참가 지역이 ${same.map((r) => r.raw).join(", ")}입니다. 시군구를 입력하면 판별합니다`);
+    // 이름이 꼭 맞지는 않지만 같은 곳일 수 있으면 '참가 어려움'으로 빼지 않고 확인하게 둔다
+    else if (same.some((r) => sggMatch(r.sigungu, profile.sigungu) === "near")) add("check", `참가 지역이 ${same.map((r) => r.raw).join(", ")}입니다. 입력한 시·군·구(${profile.sigungu})와 이름이 꼭 맞지 않아 확인이 필요합니다`);
     else add("no", `참가 지역(${regs.map((r) => r.raw).join(", ")}) 밖입니다`);
   }
   if (arr(q.jvRgn).length) add("check", `지역의무 공동도급(${arr(q.jvRgn).join(", ")}${q.jvRt ? ` ${q.jvRt}%` : ""})이 있습니다`);
