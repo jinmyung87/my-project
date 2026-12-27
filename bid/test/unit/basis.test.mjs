@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import worker from "../../src/index.js";
 import { makeEnv, makeCtx, read } from "./db.mjs";
-import { sync } from "../../src/g2b.js";
+import { sync, refetchOpen, refetchStateOf } from "../../src/g2b.js";
+import { mockFetchUrl } from "../../src/mock.js";
 import { collectBasis, planWindow, BASIS_OPS, BASIS_CALLS, BASIS_PAGE, BASIS_MAX_ROWS, PEND_MAX, HOURLY2_CRON } from "../../src/hourly2.js";
 import { wonUp, rangeOf, shapeOk, basisOf, avalOf, mergeBasis, mergeAval, BASIS_SQL, AVAL_SQL, MISSING_SQL } from "../../src/collect/basis.js";
-import { opName } from "../../src/collect/specs.js";
+import { opName, dateSpan } from "../../src/collect/specs.js";
 import { calcRead, floorRange, calcView, rateTable, basisLine } from "../../src/features/calc-core.js";
 import { calcBox, CALC_NOTE } from "../../src/features/bidcalc.js";
 import { CALC_JS } from "../../src/client/calc-js.js";
@@ -129,19 +130,106 @@ test("the updates look notices up by primary key (no table scan)", () => {
   }
 });
 
-test("windows: first run 6.9 days, then 3 hours of overlap; A (asked by posting time) looks back 26 h every 3 h, 6.9 days every 12 h, and 13.8 days every 2 days", () => {
+test("windows: first run 7 calendar days, then 3 hours of overlap; A (asked by posting time) looks back 26 h every 3 h, 7 days every 12 h, and the 7 days before every 2 days", () => {
   const B = BASIS_OPS[0], A = BASIS_OPS[3], days = (w) => [(NOW - Date.parse(w.from)) / 864e5, (NOW - Date.parse(w.to)) / 864e5].map((x) => Math.round(x * 100) / 100);
-  assert.deepEqual(days(planWindow(B, {}, NOW)), [6.9, 0]);
+  assert.deepEqual(days(planWindow(B, {}, NOW)), [6.43, 0], "from 00:00 (KST) six days ago");
   assert.deepEqual(days(planWindow(B, { cur: later(-1).toISOString() }, NOW)), [0.17, 0]);
-  assert.deepEqual(days(planWindow(B, { cur: later(-240).toISOString() }, NOW)), [10.13, 3.23], "after an outage it walks forward from the cursor, 6.9 days at a time");
-  assert.deepEqual([planWindow(A, {}, NOW).mark, ...days(planWindow(A, {}, NOW))], ["deep", 6.9, 0]);
+  assert.deepEqual(days(planWindow(B, { cur: later(-240).toISOString() }, NOW)), [10.13, 3.43], "after an outage it walks forward from the cursor, 7 calendar days at a time");
+  assert.deepEqual([planWindow(A, {}, NOW).mark, ...days(planWindow(A, {}, NOW))], ["deep", 6.43, 0]);
   const deep = NOW.toISOString();
-  assert.deepEqual([planWindow(A, { deep }, NOW).mark, ...days(planWindow(A, { deep }, NOW))], ["old", 13.8, 6.9]);
+  assert.deepEqual([planWindow(A, { deep }, NOW).mark, ...days(planWindow(A, { deep }, NOW))], ["old", 13.43, 6.43]);
   assert.equal(planWindow(A, { deep, old: deep }, NOW), null, "nothing due yet");
   const ago = (h) => later(-h).toISOString();
   assert.deepEqual([planWindow(A, { deep: ago(3), old: deep }, NOW).mark, ...days(planWindow(A, { deep: ago(3), old: deep }, NOW))], ["near", 1.08, 0]);
   assert.equal(planWindow(A, { deep: ago(6), old: deep, near: ago(1) }, NOW), null);
   assert.equal(planWindow(A, { deep: ago(11.9), old: ago(40), near: ago(3) }, NOW).mark, "deep", "a cron that is a few minutes early does not skip a turn");
+});
+
+// 실제 나라장터는 달력 날짜로 7일까지만 받는다 (2026-12-28 운영: 6.9일짜리 창이 "07 입력범위값 초과 에러" 로 거절됨)
+const RANGE_ERR = () => new Response(JSON.stringify({ response: { header: { resultCode: "07", resultMsg: "입력범위값 초과 에러" }, body: {} } }), { headers: { "content-type": "application/json" } });
+const spanOf = (c) => { const d = (s) => Date.parse(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`); return (d(c.to) - d(c.from)) / 864e5 + 1; };
+
+test("no window ever covers more than 7 calendar dates, whatever the hour, for every kind of look-back", () => {
+  for (let h = 0; h < 48; h++) {
+    const now = later(h * 0.51), ago = (x) => later(-x, now).toISOString();
+    for (const [op, st] of [[BASIS_OPS[0], {}], [BASIS_OPS[0], { cur: ago(1) }], [BASIS_OPS[0], { cur: ago(24 * 6.9) }], [BASIS_OPS[0], { cur: ago(24 * 20) }], [BASIS_OPS[3], {}], [BASIS_OPS[3], { deep: ago(1) }], [BASIS_OPS[3], { deep: ago(5), old: ago(5) }]]) {
+      const w = planWindow(op, st, now), a = Date.parse(w.from), b = Date.parse(w.to);
+      assert.ok(a < b && b <= now.getTime() && dateSpan(a, b) <= 7, `${op.k} ${JSON.stringify(st)} ${w.from} ~ ${w.to}`);
+    }
+  }
+});
+
+test("a saved window the API refuses (the first release asked 6.9 days) is thrown away and asked again within 7 dates", async () => {
+  const env = makeEnv({ vars: VARS });
+  addBid(env, "R26BK00000001");
+  const bad = { from: later(-6.9 * 24).toISOString(), to: NOW.toISOString(), mark: "", page: 1, rows: 300, at: NOW.toISOString() };
+  env.DB.q("INSERT INTO meta (k,v) VALUES ('basis_state',?)", JSON.stringify({ thng: bad, servc: bad, cnstwk: bad, a: { ...bad, mark: "deep" } }));
+  const s = server((op) => (op === OP.servc ? [bRow("R26BK00000001", 110000000)] : []));
+  const strict = async (u) => { const r = await s.fetchImpl(u); return spanOf(s.calls.at(-1)) > 7 ? RANGE_ERR() : r; };
+  const r = await collectBasis(env, { now: later(1), fetchImpl: strict });
+  assert.ok(Object.values(r.results).every((x) => x.state === "ok" && !x.eased), JSON.stringify(r.results));
+  assert.equal(row(env, "R26BK00000001-000").bssamt, 110000000);
+  assert.ok(s.calls.length >= 4 && s.calls.every((c) => spanOf(c) <= 7 && c.rows === BASIS_PAGE));
+});
+
+test("still refused: 100 rows, then one day at a time, without a gap; what worked is remembered and shown", async () => {
+  const run = async (refuse) => {
+    const env = makeEnv({ vars: VARS });
+    addBid(env, "R26BK00000001");
+    const s = server((op) => (op === OP.servc ? [bRow("R26BK00000001", 110000000)] : []));
+    const f = async (u) => { const r = await s.fetchImpl(u); return refuse(s.calls.at(-1)) ? RANGE_ERR() : r; };
+    for (let h = 0; h < 12; h++) await collectBasis(env, { now: later(h), fetchImpl: f });
+    return { env, s, st: JSON.parse(meta(env, "basis_state")), good: s.calls.filter((c) => !refuse(c)) };
+  };
+  const a = await run((c) => c.rows > 100);
+  assert.ok(BASIS_OPS.every((o) => a.st[o.k].lim === 1 && svc(a.env, o.k).state === "ok" && svc(a.env, o.k).detail.includes("100건씩")), JSON.stringify(a.st));
+  assert.equal(row(a.env, "R26BK00000001-000").bssamt, 110000000);
+  assert.equal(a.s.calls.filter((c) => c.rows > 100).length, 4, "each operation asks for 300 only once");
+  assert.equal(a.env.DB.q("SELECT msg FROM logs WHERE area='collect'").length, 1);
+  const b = await run((c) => c.rows > 100 || spanOf(c) > 1);
+  assert.ok(BASIS_OPS.every((o) => b.st[o.k].lim === 2 && svc(b.env, o.k).state === "ok"), JSON.stringify(b.st));
+  assert.equal(row(b.env, "R26BK00000001-000").bssamt, 110000000);
+  const w = b.good.filter((c) => c.op === OP.servc);
+  assert.deepEqual(w.slice(0, 7).map((c) => [c.from, c.to]), [["202612020000", "202612022359"], ["202612030000", "202612032359"], ["202612040000", "202612042359"], ["202612050000", "202612052359"], ["202612060000", "202612062359"], ["202612070000", "202612072359"], ["202612080000", "202612081025"]], "every minute of the 7 days is asked once");
+  assert.ok(Date.parse(b.st.servc.cur) >= later(8).getTime() && b.st.a.deep, "caught up and goes on");
+});
+
+test("a day the API keeps refusing is skipped after three tries (and says so); later days still arrive; the easing is tried off after a week", async () => {
+  const env = makeEnv({ vars: VARS });
+  addBid(env, "R26BK00000001"); addBid(env, "R26BK00000002");
+  const s = server((op, qs) => (op !== OP.servc ? [] : qs.get("inqryBgnDt").startsWith("20261207") ? [bRow("R26BK00000001", 110000000)] : qs.get("inqryBgnDt").startsWith("20261203") ? [bRow("R26BK00000002", 90000000)] : []));
+  const isBad = (c) => c.from.slice(0, 8) <= "20261204" && c.to.slice(0, 8) >= "20261204"; // 12월 4일이 들어가면 늘 거절
+  const f = async (u) => { const r = await s.fetchImpl(u); return isBad(s.calls.at(-1)) ? RANGE_ERR() : r; };
+  const details = [];
+  for (let h = 0; h < 16; h++) { await collectBasis(env, { now: later(h), fetchImpl: f }); details.push(svc(env, "servc").detail); }
+  const st = JSON.parse(meta(env, "basis_state")).servc;
+  assert.equal(row(env, "R26BK00000001-000").bssamt, 110000000, "a day after the refused one"); assert.equal(row(env, "R26BK00000002-000").bssamt, 90000000, "a day before it");
+  assert.ok(details.some((d) => d.includes("2026-12-04 하루치를 건너뜀")), details.join(" | "));
+  assert.ok(Date.parse(st.cur) >= later(12).getTime() && st.lim === 2 && !st.bad, JSON.stringify(st));
+  assert.equal(s.calls.filter((c) => c.op === OP.servc && isBad(c) && c.from === "202612040000" && c.to === "202612042359").length, 3);
+  const n = s.calls.length;
+  await collectBasis(env, { now: later(24 * 8), fetchImpl: f });
+  assert.ok(s.calls.slice(n).some((c) => c.op === OP.servc && c.rows === BASIS_PAGE), "back to the normal size");
+});
+
+test("sync after a long stop: four dates at a time from the cursor, nothing older than the cursor is lost, then it is back to now", async () => {
+  const env = makeEnv({ vars: VARS });
+  env.DB.q("INSERT INTO meta (k,v) VALUES ('last_sync',?)", later(-24 * 12).toISOString());
+  const cur = () => meta(env, "last_sync"), seen = [cur()];
+  for (let h = 0; h < 5 && Date.parse(cur()) < later(h - 1).getTime(); h++) { await sync(env, later(h)); seen.push(cur()); }
+  assert.deepEqual(seen, [later(-24 * 12).toISOString(), "2026-11-29T14:59:00.000Z", "2026-12-02T14:59:00.000Z", "2026-12-05T14:59:00.000Z", later(3).toISOString()]);
+  await sync(env, later(4)); assert.equal(cur(), later(4).toISOString());
+});
+
+test("the mock refuses 8 calendar dates like the real API; 다시 받기 stays within 7 and drops a saved window that does not", async () => {
+  const q = (a, b) => mockFetchUrl(`https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/${OP.servc}?inqryDiv=1&inqryBgnDt=${a}&inqryEndDt=${b}`).then((r) => r.json()).then((j) => j.response.header.resultCode);
+  assert.deepEqual([await q("202612210825", "202612280825"), await q("202612220000", "202612282359")], ["07", "00"]);
+  const old = { from: later(-6.9 * 24).toISOString(), to: NOW.toISOString(), k: 0, page: 1, rows: 999, seen: 0, filled: 0, done: false, at: "" };
+  assert.equal(refetchStateOf(old), null); assert.ok(refetchStateOf({ ...old, done: true }), "a finished one is still shown");
+  const env = makeEnv({ vars: VARS });
+  env.DB.q("INSERT INTO meta (k,v) VALUES ('refetch_state',?)", JSON.stringify(old));
+  const r = await refetchOpen(env, { now: later(1) });
+  assert.ok(r.ok && r.calls > 0, r.error); assert.ok(refetchStateOf(meta(env, "refetch_state")));
 });
 
 test("a base amount that arrives before its notice waits and is filled in on a later run", async () => {

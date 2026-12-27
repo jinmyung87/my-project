@@ -2,9 +2,9 @@
 // - 응답이 JSON 이든 XML(포털 게이트웨이 오류)이든 읽는다.
 // - 오류를 종류별로 나눈다: 활용신청 전(NotEnabledError) / 한도 초과(QuotaError) / 기간 초과(G2BRangeError) / 그 밖(G2BError).
 // - callPaged: numOfRows 999 로 시작, 안 되면 100 으로 낮춘다. totalCount 가 maxPages×numOfRows 를 넘으면 자르지 않고 WindowTooLarge.
-// - collectWindow: 7일 이하 창 → 너무 크면 1일 → 6시간 → 1시간으로 나눈다.
+// - collectWindow: 달력 날짜로 7일 이하인 창 → 너무 크면 1일 → 6시간 → 1시간으로 나눈다.
 // 목(mock)은 이 파일이 모른다. 호출하는 쪽이 fetchImpl 로 넘긴다 (Worker: mock.js 의 mockFetchUrl).
-import { SERVICES, opName, opKey, windowParams, familyOf } from "./specs.js";
+import { SERVICES, opName, opKey, windowParams, familyOf, windowEnd } from "./specs.js";
 
 export { SERVICES };
 
@@ -165,7 +165,6 @@ const SPLITS = [864e5, 6 * 3600e3, 3600e3];
  */
 export async function collectWindow({ from, to, maxDays = 7, fetchWindow, onWindow, log }) {
   const out = { items: [], windows: 0, splits: [] };
-  const chunk = Math.max(3600e3, maxDays * 864e5 - 2.4 * 3600e3); // 7일 → 6.9일 (경계가 8일로 잡히지 않게)
   async function run(a, b, level) {
     try {
       const items = await fetchWindow(a, b);
@@ -179,7 +178,12 @@ export async function collectWindow({ from, to, maxDays = 7, fetchWindow, onWind
       for (let s = a.getTime(); s <= b.getTime(); s += size) await run(new Date(s), new Date(Math.min(s + size - 60e3, b.getTime())), level + 1);
     }
   }
-  for (let s = from.getTime(); s <= to.getTime(); s += chunk) await run(new Date(s), new Date(Math.min(s + chunk - 60e3, to.getTime())), 0);
+  // 창의 끝은 날짜로 maxDays 일째의 23:59, 다음 창은 그다음 0시부터
+  for (let s = from.getTime(); s <= to.getTime();) {
+    const end = windowEnd(s, maxDays);
+    await run(new Date(s), new Date(Math.min(Math.max(end, s), to.getTime())), 0); // 23:59 몇 초에 시작하면 end 가 s 보다 앞일 수 있다
+    s = end + 60e3;
+  }
   return out;
 }
 

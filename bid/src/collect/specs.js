@@ -80,6 +80,17 @@ export function kstYm(date, addMonths = 0) {
 }
 export const kstDay = (date) => kst(date).toISOString().slice(0, 10);
 
+// 한 번에 물을 수 있는 기간(maxDays = 7일)은 시간이 아니라 달력 날짜(KST)로 센다. 21일 08:25 ~ 28일 08:25 는 168시간이지만 날짜로는 8일이라 07(입력범위값 초과)이 온다.
+// (2026-12-28 운영에서 6.9일짜리 창이 07 로 거절되었다. 명세의 예도 202612010000 ~ 202612072359, 날짜로 7일이다)
+const DAY = 864e5, KST_MS = 9 * 3600e3;
+const kstMidnight = (t) => Math.floor((Number(t) + KST_MS) / DAY) * DAY - KST_MS;
+/** from 에서 시작해 날짜로 days 일이 되는 마지막 순간(그날 23:59, ms) */
+export const windowEnd = (from, days = 7) => kstMidnight(from) + days * DAY - 60e3;
+/** to 에서 끝나고 날짜로 days 일이 되는 첫 순간(그날 0시, ms) */
+export const windowStart = (to, days = 7) => kstMidnight(to) - (days - 1) * DAY;
+/** 이 기간이 걸치는 달력 날짜 수 */
+export const dateSpan = (from, to) => Math.round((kstMidnight(to) - kstMidnight(from)) / DAY) + 1;
+
 /** 기간 변수. from/to 는 Date */
 export function windowParams(service, family, from, to) {
   const f = familyOf(service, family);

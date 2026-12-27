@@ -10,7 +10,7 @@ import { kstNowStr, sidosOf } from "./util.js";
 import { logEvent } from "./monitor.js";
 import { warnOncePerDay } from "./platform.js";
 import { fetchFamily, callPage, NotEnabledError, QuotaError, G2BError } from "./collect/g2b-client.js";
-import { kstStamp, KIND_LABEL, opName, windowParams } from "./collect/specs.js";
+import { kstStamp, KIND_LABEL, opName, windowParams, windowEnd, windowStart, dateSpan } from "./collect/specs.js";
 import { bid as normBid, notice as normNotice, licenseRows, regionRows, dropDiag, bidId, budgetOf, categoryOf, slimRaw } from "./collect/normalize.js";
 import { upsert, replaceChildren } from "./collect/tables.js";
 import { localMeter } from "./collect/quota.js";
@@ -29,7 +29,7 @@ let chosen = null;
 const VARIANTS = ["current", "02"];
 
 // 크론 한 번에 쓰는 외부 호출 수 (무료 요금제의 하위 요청 한도 50 안에서 다른 수집기 몫을 남긴다)
-const SYNC_BUDGET = 18;
+const SYNC_BUDGET = 18, SYNC_DAYS = 4, SYNC_BACK = 30 * 864e5;
 
 async function mockForce(env) {
   try { const r = await env.DB.prepare("SELECT v FROM meta WHERE k='mock_force'").first(); return r?.v ? JSON.parse(r.v) : {}; } catch { return {}; }
@@ -61,12 +61,14 @@ async function callFamily(env, base) {
 export async function sync(env, now = new Date()) {
   const db = env.DB;
   const last = (await db.prepare("SELECT v FROM meta WHERE k='last_sync'").first())?.v;
-  const maxBack = new Date(now.getTime() - 6.9 * 864e5); // API 조회기간 7일 제한
   let from = last ? new Date(last) : new Date(now.getTime() - 3 * 864e5);
-  from = new Date(Math.max(from.getTime() - 15 * 60e3, maxBack.getTime())); // 15분 겹치게
+  from = new Date(Math.max(from.getTime() - 15 * 60e3, now.getTime() - SYNC_BACK)); // 15분 겹치게
+  // 평소에는 지난 수집부터 지금까지다. 며칠 멈췄다가 다시 돌면 한 번에 날짜로 4일치까지만 받고 다음 시각에 이어받는다
+  // (한꺼번에 물으면 외부 호출 몫을 넘어 매번 실패하고, 7일보다 오래된 공고는 빠진다)
+  const to = new Date(Math.min(now.getTime(), windowEnd(from, SYNC_DAYS)));
   const stamp = kstNowStr(now);
   const meter = localMeter(env, now);
-  const base = { env, service: "bid", from, to: now, fetchImpl: await fetchImplFor(env), meter: meter.meter, budget: { left: SYNC_BUDGET },
+  const base = { env, service: "bid", from, to, fetchImpl: await fetchImplFor(env), meter: meter.meter, budget: { left: SYNC_BUDGET },
     log: (lv, m) => logEvent(env, lv, "sync", m) };
   let sources = [], extra = "";
   try {
@@ -120,7 +122,7 @@ export async function sync(env, now = new Date()) {
       }
       hist = await upsert(env, "notices", notices, { now });
     }
-    const tail = [db.prepare("INSERT INTO meta (k,v) VALUES ('last_sync',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(now.toISOString())];
+    const tail = [db.prepare("INSERT INTO meta (k,v) VALUES ('last_sync',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(to.toISOString())];
     if (rejected) tail.push(db.prepare("INSERT INTO meta (k,v) VALUES ('attach_rejected',?1) ON CONFLICT(k) DO UPDATE SET v=CAST(COALESCE(meta.v,'0') AS INTEGER)+?1").bind(rejected));
     tail.push(db.prepare("INSERT INTO meta (k,v) VALUES ('svc:bid',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify({ state: "ok", detail: `${count}건`, at: now.toISOString() })));
     await db.batch(tail);
@@ -164,6 +166,7 @@ export function refetchStateOf(v) {
   let s = null;
   try { s = typeof v === "string" ? JSON.parse(v) : v; } catch {}
   if (!s || typeof s !== "object" || !Number.isFinite(Date.parse(s.from)) || !Number.isFinite(Date.parse(s.to))) return null;
+  if (!s.done && dateSpan(Date.parse(s.from), Date.parse(s.to)) > 7) return null; // 예전 방식(6.9일)으로 정해 둔 기간은 API 가 받지 않는다: 새로 시작
   const n = (x, min) => (Number.isInteger(x) && x >= min ? x : min);
   return { from: s.from, to: s.to, k: Math.min(n(s.k, 0), SLUGS.length), page: n(s.page, 1), rows: refetchRows(s.rows), seen: n(s.seen, 0), filled: n(s.filled, 0), done: s.done === true, at: String(s.at || "").slice(0, 30) };
 }
@@ -178,7 +181,7 @@ export async function refetchOpen(env, opts = {}) {
   const db = env.DB, now = opts.now instanceof Date ? opts.now : new Date();
   const prev = refetchStateOf((await db.prepare("SELECT v FROM meta WHERE k=?").bind(REFETCH_KEY).first())?.v);
   const st = prev && !prev.done && !opts.restart ? prev
-    : { from: new Date(now.getTime() - 6.9 * 864e5).toISOString(), to: now.toISOString(), k: 0, page: 1, rows: refetchRows(opts.rows), seen: 0, filled: 0, done: false, at: "" };
+    : { from: new Date(windowStart(now)).toISOString(), to: now.toISOString(), k: 0, page: 1, rows: refetchRows(opts.rows), seen: 0, filled: 0, done: false, at: "" };
   const pages = Math.max(1, Math.min(REFETCH_SIZES[st.rows], Number(opts.pages) || REFETCH_SIZES[st.rows]));
   const save = () => db.prepare("INSERT INTO meta (k,v) VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2").bind(REFETCH_KEY, JSON.stringify(st)).run();
   const fetchImpl = opts.fetchImpl || (await fetchImplFor(env));

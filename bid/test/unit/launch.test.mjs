@@ -1,4 +1,5 @@
 // [출시 정비] 보관 기간 설정, 활용신청 전 서비스 하루 한 번 확인, 자료 유무 표시(has), 열린 공고 다시 받기, DB 크기 표시, 빈 약속 내리기
+import { windowStart } from "../../src/collect/specs.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../../src/index.js";
@@ -294,7 +295,7 @@ test("admin: 열린 공고 다시 받기 button (admin + CSRF only), DB size vs 
   _resetRowsPref();
   const { env, cl, fetchFn } = setup();
   // 목 응답의 공고번호는 조회 시작일로 정해진다: 다시 받기와 같은 7일 창으로 먼저 수집해 둔다
-  env.DB.q("INSERT INTO meta (k, v) VALUES ('last_sync', '2020-01-01T00:00:00.000Z')");
+  env.DB.q("INSERT INTO meta (k, v) VALUES ('last_sync', ?)", new Date(windowStart(Date.now()) + 15 * 60e3).toISOString());
   await sync(env, new Date());
   const total = env.DB.q("SELECT COUNT(*) n FROM bids")[0].n;
   assert.ok(total > 0);

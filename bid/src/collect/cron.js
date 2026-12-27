@@ -22,8 +22,8 @@ import { kwCol } from "./keyword.js";
 export const OWNS_SYNC = false;
 
 export const COLLECT_BUDGET = 28;             // 실행당 외부 호출 (예전 sync 몫 18 + IndexNow 2 와 합쳐 50 아래)
+const MAX_BACK_MS = 6.9 * 864e5;              // 멈췄다 돌 때 되돌아보는 한도. 날짜로 7일이 넘으면 collectWindow 가 두 번으로 나눠 묻는다
 const OVERLAP_MS = 30 * 60e3;                 // 커서보다 30분 앞부터 다시 받는다
-const MAX_BACK_MS = 6.9 * 864e5;              // 조회 기간 7일 제한
 const W3 = ["thng", "servc", "cnstwk"];       // Worker 는 외자(frgcpt)를 낙찰·계약에서 받지 않는다 (PC 백필이 받는다)
 
 const kstDay = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10);

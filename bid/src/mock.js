@@ -225,6 +225,11 @@ export async function mockFetchUrl(url, _init, force = {}) {
   if (mode === "not_enabled") return gatewayErr("SERVICE_KEY_IS_NOT_REGISTERED_ERROR", "30");
   if (mode === "quota") return gatewayErr("LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR", "22");
   if (mode === "error") return new Response("upstream down", { status: 502 });
+  // 실제 API 처럼: 입찰·낙찰·계약은 달력 날짜로 7일까지만 물을 수 있다
+  if (["bid", "scsbid", "cntrct"].includes(svc) && qs.get("inqryBgnDt") && qs.get("inqryEndDt")) {
+    const d = (k) => Date.parse(qs.get(k).slice(0, 8).replace(/^(....)(..)(..)$/, "$1-$2-$3"));
+    if ((d("inqryEndDt") - d("inqryBgnDt")) / 864e5 + 1 > 7) return jsonRes([], 0, "07", "입력범위값 초과 에러");
+  }
   if (mode === "big") {
     const a = qs.get("inqryBgnDt") || "", b = qs.get("inqryEndDt") || "";
     const span = a && b ? Date.parse(`${b.slice(0, 4)}-${b.slice(4, 6)}-${b.slice(6, 8)}T${b.slice(8, 10)}:${b.slice(10, 12)}:00Z`) - Date.parse(`${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6, 8)}T${a.slice(8, 10)}:${a.slice(10, 12)}:00Z`) : 0;

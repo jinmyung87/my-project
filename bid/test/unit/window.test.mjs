@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as C from "../../src/collect/g2b-client.js";
-import { windowParams, opName, opKey, kstStamp } from "../../src/collect/specs.js";
+import { windowParams, opName, opKey, kstStamp, dateSpan, windowEnd, windowStart } from "../../src/collect/specs.js";
 import { mockFetcher } from "../../src/mock.js";
 
 const ok = (items, total = items.length) => new Response(JSON.stringify({ response: { header: { resultCode: "00", resultMsg: "NORMAL SERVICE." }, body: { items, totalCount: total, numOfRows: 999, pageNo: 1 } } }));
@@ -95,6 +95,17 @@ test("collectWindow: a long range is cut into windows under the 7-day limit, onW
   const spans = [], got = [];
   await C.collectWindow({ from: new Date("2026-11-01T00:00:00Z"), to: new Date("2026-11-30T23:59:00Z"), fetchWindow: async (a, b) => { spans.push(b - a); return [1]; }, onWindow: async (items) => got.push(...items) });
   assert.ok(spans.every((s) => s < 7 * 864e5), "every window is shorter than 7 days");
+  // 어느 시각에서 시작해도 날짜로 7일을 넘지 않고, 사이가 비지 않는다 (PC 의 과거 자료 받기는 한 달을 이렇게 나눈다)
+  for (const [from, to, maxDays] of [["2026-11-30T15:00:00Z", "2026-12-31T14:59:00Z", 7], ["2026-12-01T01:25:00Z", "2026-12-20T23:25:00Z", 7], ["2026-12-05T14:59:30Z", "2026-12-08T01:25:00Z", 1]]) {
+    const w = [];
+    await C.collectWindow({ from: new Date(from), to: new Date(to), maxDays, fetchWindow: async (a, b) => { w.push([+a, +b]); return []; } });
+    assert.equal(w[0][0], Date.parse(from)); assert.equal(w.at(-1)[1], Date.parse(to));
+    assert.ok(w.every(([a, b]) => a <= b && dateSpan(a, b) <= maxDays), "calendar dates");
+    assert.ok(w.every(([a], i) => !i || (a > w[i - 1][1] && a - w[i - 1][1] <= 60e3)), "no gap, no overlap");
+  }
+  const t = Date.parse("2026-12-27T23:25:35Z"); // KST 12-28 08:25
+  assert.deepEqual([kstStamp(new Date(windowStart(t))), kstStamp(new Date(windowEnd(t)))], ["202612220000", "202701032359"]);
+  assert.equal(dateSpan(t - 6.9 * 864e5, t), 8, "6.9 days touch 8 dates: that is what the API refused");
   assert.equal(got.length, spans.length);
 });
 
