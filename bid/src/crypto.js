@@ -76,9 +76,13 @@ export const KNOWN_SECRETS = {
   KWATER_SERVICE_KEY: { label: "수자원공사 API 키 (비우면 조달청 키 사용)", agent: true },
 };
 
+// 서버가 스스로 만들어 이 표에 두는 값 (이름 → 관리 화면의 설명). 사람이 넣거나 에이전트에 내주지 않는다. 지우기만 된다
+export const SERVER_SECRETS = { VAPID_KEYS: "바로 알림(휴대폰·PC)의 서명 키. 지우면 켜 둔 기기가 모두 다시 켜야 합니다" };
+
 /** 저장. 이미 있으면 바꾼다. → { name, last4 } */
 export async function putSecret(env, name, plain, { agentReadable = false, userId = null } = {}) {
   if (!SECRET_NAME_RE.test(String(name))) throw new Error("이름은 영문 대문자·숫자·밑줄만 씁니다");
+  if (Object.hasOwn(SERVER_SECRETS, name)) throw new Error("서버가 만드는 값이라 직접 넣을 수 없습니다");
   const v = String(plain ?? "").trim();
   if (!v || v.length > 4096) throw new Error("값이 비었거나 너무 깁니다");
   const e = await encryptSecret(env, name, v);
@@ -88,6 +92,7 @@ export async function putSecret(env, name, plain, { agentReadable = false, userI
   return { name, last4: e.last4 };
 }
 export async function setAgentReadable(env, name, on) {
+  if (on && Object.hasOwn(SERVER_SECRETS, name)) return false;
   const r = await env.DB.prepare("UPDATE settings_secrets SET agent_readable=? WHERE name=?").bind(on ? 1 : 0, name).run();
   return !!r.meta?.changes;
 }
@@ -118,7 +123,7 @@ export async function agentSecrets(env) {
   const out = {};
   try {
     const { results } = await env.DB.prepare("SELECT name, ct, iv, kv FROM settings_secrets WHERE agent_readable=1").all();
-    for (const r of results) { try { out[r.name] = await decryptSecret(env, r); } catch {} }
+    for (const r of results) { if (Object.hasOwn(SERVER_SECRETS, r.name)) continue; try { out[r.name] = await decryptSecret(env, r); } catch {} }
   } catch {}
   return out;
 }

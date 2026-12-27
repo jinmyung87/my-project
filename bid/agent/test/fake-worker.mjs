@@ -17,6 +17,11 @@ export class FakeWorker {
     this.proposalUpdates = []; // { id, body }
     this.proposals = {};       // id → { proposal, bid } (GET /api/agent/proposal/:id 가 있는 Worker 흉내)
     this.bids = {};            // id → bid
+    this.summaries = [];       // { bid, body } (PUT /api/agent/bids/:id/summary)
+    this.summaryReplies = [];  // 앞에서부터 하나씩 쓰는 응답 코드 (비면 200)
+    this.fileStatus = 0;       // 0 이 아니면 파일 읽기가 이 코드로 실패한다
+    this.bidStatus = 0;        // 0 이 아니면 공고 정보 읽기가 이 코드로 실패한다
+    this.rejectPrompts = [];   // 옛 Worker 처럼 400 으로 거절할 프롬프트 이름
     this.cancel = new Set();
     this.canceledProposals = new Set();
     this.settings = { ai_enabled: true, ai_engine: "mock", ai_cli_auth: "api_key", ai_model: "claude-opus-5-5", ai_step_budget_usd: 5, backfill_years: 3, agency_sources: [], attach_hosts_extra: [], quotas: {}, features: {} };
@@ -95,6 +100,7 @@ export class FakeWorker {
     }
     if (p === "/api/agent/files") {
       if (this.noR2) return send(503, { error: "R2 없음" });
+      if (this.fileStatus && req.method === "GET") return send(this.fileStatus, { error: "시험 오류" });
       const key = u.searchParams.get("key") || "";
       if (req.method === "PUT") {
         if (!req.headers["content-length"]) return send(411, { error: "length" });
@@ -122,10 +128,24 @@ export class FakeWorker {
       return send(200, { ok: true });
     }
     if (m && req.method === "GET") return this.proposals[m[1]] ? send(200, this.proposals[m[1]]) : send(404, { error: "없는 경로" });
-    m = /^\/api\/agent\/bids\/([A-Za-z0-9:_-]{1,64})$/.exec(p);
+    // 에이전트는 공고 id 를 부호화해 보낸다 (lh:123 → lh%3A123). Worker 처럼 풀어서 본다
+    const bp = p.startsWith("/api/agent/bids/") ? decodeURIComponent(p) : "";
+    m = /^\/api\/agent\/bids\/([A-Za-z0-9:_-]{1,64})$/.exec(bp);
+    if (m && req.method === "GET" && this.bidStatus) return send(this.bidStatus, { error: "시험 오류" });
     if (m && req.method === "GET") return this.bids[m[1]] ? send(200, { bid: this.bids[m[1]] }) : send(404, { error: "없는 경로" });
+    m = /^\/api\/agent\/bids\/([A-Za-z0-9:_-]{1,64})\/summary$/.exec(bp);
+    if (m && req.method === "PUT") {
+      const b = body() || {};
+      const st = this.summaryReplies.shift() || 200;
+      if (st !== 200) return send(st, { error: "시험 응답" });
+      const j = this.jobs.find((x) => x.id === b.job_id && x.status === "running" && x.type === "ai_summary" && x.payload.bid_id === m[1]);
+      if (!j) return send(403, { error: "not claimed" });
+      this.summaries.push({ bid: m[1], body: b });
+      return send(200, { ok: true });
+    }
     if (p === "/api/agent/prompts" && req.method === "GET") return send(200, { version: "v1", files: this.promptOverrides });
     m = /^\/api\/agent\/prompts\/([A-Za-z0-9_.-]{1,60})$/.exec(p);
+    if (m && req.method === "POST" && this.rejectPrompts.includes(m[1])) return send(400, { error: "모르는 프롬프트 파일" });
     if (m && req.method === "POST") { this.promptDefaults[m[1]] = raw.toString("utf8"); return send(200, { ok: true }); }
     return send(404, { error: "없는 경로" });
   }

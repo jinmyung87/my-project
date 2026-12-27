@@ -8,7 +8,7 @@
 // 보내기 전 개인정보 지우기(redact). 사용자가 취소하면(proposal 409 또는 하트비트 cancel) 바로 멈춘다.
 import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
-import { JobError, CancelError, readJson, writeJson, store } from "./common.mjs";
+import { JobError, CancelError, withCost, readJson, writeJson, store } from "./common.mjs";
 import { redact, redactDeep } from "../lib/redact.mjs";
 import { makeRunner, runPreview, runDraft } from "../pipeline/proposal.mjs";
 import { assemble } from "../pipeline/assemble.mjs";
@@ -43,7 +43,7 @@ export async function aiProposal(ctx) {
       log.warn("proposal", `상태 보고 실패: ${e.message}`);
     }
   };
-  let cost = 0;
+  let cost = 0, runner = null; // runner.cost: 이 작업에서 실제로 쓴 비용 (실패해도 알린다)
   try {
     // 1) 엔진
     const sel = ctx.engine(ctx.settings);
@@ -69,7 +69,7 @@ export async function aiProposal(ctx) {
     const inputs = { rfpMd: r1.text, attachmentsText: "", profile: r2.value, options: { length_scale: options.length_scale ?? 1.0, notes: redact(String(options.notes || "")).text } };
 
     const overrides = ctx.prompts?.()?.files || {};
-    const runner = makeRunner({
+    runner = makeRunner({
       engine: sel.engine, model: sel.model, overrides, promptDir: ctx.promptDir, jobDir: ctx.workDir, signal: ctx.signal, log,
       stepBudgetUsd: Number(ctx.settings.ai_step_budget_usd) || 0,
       onStep: (name) => ctx.progress(`${phase} ${name}`),
@@ -115,11 +115,11 @@ export async function aiProposal(ctx) {
     await update({ status: "done", stage: "완료", files, cost_usd: round(cost) });
     return { result: { proposal_id: pid, phase, files: files.map((f) => f.name), ...out.summary, calls: runner.calls }, result_key: files[0]?.key || null, cost_usd: runner.cost };
   } catch (e) {
-    if (e instanceof CancelError || ctx.signal?.aborted) throw e instanceof CancelError ? e : new CancelError();
+    if (e instanceof CancelError || ctx.signal?.aborted) throw withCost(e instanceof CancelError ? e : new CancelError(), runner?.cost);
     const msg = e instanceof EngineError ? (ENGINE_MSG[e.code] || `AI 호출 실패: ${e.message}`) : e instanceof JobError ? e.message : `처리 중 오류: ${String(e.message || e).slice(0, 200)}`;
     const retryable = e instanceof EngineError ? !!e.retryable : e instanceof JobError ? e.retryable : true;
     if (!retryable) await update({ status: "failed", stage: "실패", error: msg.slice(0, 300) }).catch(() => {});
-    throw new JobError(msg, { retryable, code: e.code || "" });
+    throw withCost(new JobError(msg, { retryable, code: e.code || "" }), runner?.cost);
   }
 }
 

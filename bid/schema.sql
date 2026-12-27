@@ -37,7 +37,16 @@ CREATE TABLE IF NOT EXISTS bids (
   plan_no TEXT DEFAULT '',
   org_cd TEXT DEFAULT '',
   qual TEXT,                          -- JSON {ind,prtcpt,prdct,mnfct,dsgnt,arslt,pq,tp,rgnBasis,jvRgn:[..],jvRt,jvCorpRgn,qlfctDt}
-  lic_hash TEXT DEFAULT ''              -- 면허·지역 API 행의 해시. 바뀔 때만 자식 행을 다시 쓴다
+  lic_hash TEXT DEFAULT '',             -- 면허·지역 API 행의 해시. 바뀔 때만 자식 행을 다시 쓴다
+  -- [기초금액] (migrations/0010_basis.sql). 매시 25분 크론(src/hourly2.js)이 채운다. 비어 있을 수 있다
+  bssamt INTEGER,                       -- 나라장터에 등록된 기초금액(원). 소수는 올림 (하한가가 실제보다 낮게 나오지 않게)
+  bss_open_dt TEXT,                     -- 기초금액 공개일시 (KST)
+  rng_lo REAL,                          -- 예비가격 범위 낮은 쪽 (기초금액 대비 %, 예: -3). 알 수 없으면 NULL
+  rng_hi REAL,                          -- 예비가격 범위 높은 쪽 (예: 3)
+  a_amt INTEGER,                        -- 공사 A값(원). 다 읽지 못했으면 NULL
+  a_yn TEXT,                            -- 입찰가격산식 A 적용 여부 Y | N. Y 일 때만 계산에 쓴다
+  bss_at TEXT,                          -- 우리가 처음 본 시각(ISO). 있는데 bssamt 가 NULL 이면 분류마다 금액이 다른 공고
+  bss_cls TEXT                          -- 적어 둔 기초금액의 분류(bidClsfcNo). "*" = 여러 분류 (migrations/0013_rounds.sql). 예전 행은 NULL
 );
 CREATE INDEX IF NOT EXISTS idx_bids_first ON bids(first_seen);
 CREATE INDEX IF NOT EXISTS idx_bids_ntce ON bids(ntce_dt);
@@ -80,7 +89,12 @@ CREATE TABLE IF NOT EXISTS subs (
   sigungu TEXT DEFAULT '',        -- 회사 소재지 시·군·구 (region 이 시·도)
   lic_complete INTEGER DEFAULT 0, -- 1 = 보유 면허를 전부 적었다
   -- [출시 5] 달력 구독 주소(/cal/<값>.ics)에만 쓰는 난수. 관리 주소를 달력 앱에 넘기지 않기 위해 따로 둔다
-  cal_token TEXT
+  cal_token TEXT,
+  -- [낮 발송] (migrations/0008_dayslot.sql)
+  freq INTEGER DEFAULT 1,         -- 받는 횟수: 1 = 아침 7시만, 3 = 아침 7시 + 낮 12시·오후 4시(새 공고·정정·취소가 있을 때만)
+  day_sent TEXT,                  -- 마지막 낮 메일 시각(ISO). last_sent(마지막 아침 메일)와 따로 적는다
+  -- [바로 알림] (migrations/0012_push.sql)
+  push_mark TEXT                  -- 마지막으로 휴대폰·PC 바로 알림을 마친 시각(ISO). 이 뒤의 소식만 보낸다. 메일의 시각과 서로 건드리지 않는다
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_subs_cal ON subs(cal_token) WHERE cal_token IS NOT NULL;
 
@@ -95,9 +109,59 @@ CREATE TABLE IF NOT EXISTS saved_bids (
   created_at TEXT NOT NULL,
   checks TEXT NOT NULL DEFAULT '[]',      -- [출시 7] 체크한 준비서류·확인사항 항목 키(JSON 배열). 키는 src/features/checklist.js 의 고정 목록
   remind_for TEXT NOT NULL DEFAULT '',    -- remind 비트를 찍은 일정("투찰 마감|등록마감"). 최신 차수의 일정과 다르면 remind 를 0 으로 본다
+  bss_for TEXT NOT NULL DEFAULT '',       -- [기초금액] 서류함 알림에서 마지막으로 알린 기초금액. 지금 값과 다르면 한 번 알린다 (migrations/0010_basis.sql)
+  res_at TEXT NOT NULL DEFAULT '',        -- [투찰 장부] 개찰 결과를 메일로 알린 시각(ISO). '' = 아직 (migrations/0011_ledger.sql)
+  res_open TEXT,                          -- 유찰·취소로 알린 개찰 "open:<차수>:<재입찰>". 뒤의 결과가 나오면 한 번 더 알린다 (migrations/0013_rounds.sql)
   PRIMARY KEY (sub_id, bid_no)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS idx_saved_bid ON saved_bids(bid_no);
+
+-- [투찰 장부] 내가 투찰한 공고와 개찰 결과 (migrations/0011_ledger.sql). 공고 행이 지워져도 남도록 이름·기관·개찰일시·계산 값을 옮겨 둔다. 구독당 500건(코드에서 제한)
+CREATE TABLE IF NOT EXISTS ledger (
+  sub_id TEXT NOT NULL,
+  bid_no TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  org TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT '',
+  openg_dt TEXT NOT NULL DEFAULT '',      -- 개찰일시 (KST "YYYY-MM-DD HH:MM:SS")
+  base INTEGER,                           -- 기초금액(원)
+  rng_lo REAL,                            -- 예비가격 범위 (기초금액 대비 %, 예: -3 / 3)
+  rng_hi REAL,
+  rate REAL,                              -- 낙찰하한율(%)
+  a_yn TEXT,                              -- 공고의 A값 적용 여부 (Y | N, 모르면 NULL)
+  a_amt INTEGER,                          -- A값(원). NULL = 적지 않음 (a_yn 이 Y 인데 NULL 이면 계산하지 않는다)
+  my_s REAL,                              -- 내 사정률(%, 소수 넷째 자리까지)
+  my_amt INTEGER,                         -- 내 투찰금액(원)
+  result TEXT NOT NULL DEFAULT '',        -- '' (아직) | win(낙찰) | lose(패찰) | under(하한 미달) | fail(유찰) | cancel(취소)
+  plan_price INTEGER,                     -- 예정가격(원). 쓰는 사람이 적는다 (나라장터 낙찰 자료에는 없다)
+  win_amt INTEGER,                        -- 낙찰금액(원)
+  win_rate REAL,                          -- 나라장터에 적힌 낙찰률(%). 낙찰금액을 나라장터 자료로 채웠을 때만
+  bidders INTEGER,                        -- 참가 업체 수
+  result_src TEXT NOT NULL DEFAULT '',    -- '' | me(직접 적음) | g2b(낙찰금액·참가 업체 수를 나라장터 개찰 결과로 채움)
+  notified TEXT NOT NULL DEFAULT '',      -- 개찰 결과를 메일로 알린 시각(ISO). '' = 아직
+  memo TEXT NOT NULL DEFAULT '',          -- 200자 이내
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  res_open TEXT,                          -- 유찰·취소로 알린 개찰 (saved_bids.res_open 과 같다. migrations/0013_rounds.sql)
+  PRIMARY KEY (sub_id, bid_no)
+) WITHOUT ROWID;
+-- 개찰 결과를 아직 알리지 않은 줄만 담는 부분 색인: 메일 발송 때 장부 전체를 읽지 않는다
+CREATE INDEX IF NOT EXISTS idx_ledger_wait ON ledger(openg_dt) WHERE notified = '';
+CREATE INDEX IF NOT EXISTS idx_ledger_open ON ledger(openg_dt) WHERE res_open <> ''; -- 유찰·취소로 알렸고 뒤의 결과를 기다리는 줄
+
+-- [바로 알림] 휴대폰·PC 바로 알림(웹 푸시)을 켠 기기 (migrations/0012_push.sql). 구독당 5대(코드에서 제한), 브라우저 하나는 한 구독에만 이어진다
+CREATE TABLE IF NOT EXISTS push_subs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sub_id TEXT NOT NULL,
+  endpoint_hash TEXT NOT NULL UNIQUE,     -- endpoint 의 SHA-256
+  endpoint TEXT NOT NULL,                 -- 브라우저가 준 푸시 서비스 주소 (허용 호스트만. src/webpush.js)
+  p256dh TEXT NOT NULL,                   -- 그 브라우저의 공개키 (base64url)
+  auth TEXT NOT NULL,                     -- 그 브라우저의 인증값 (base64url)
+  created_at TEXT NOT NULL,
+  last_ok TEXT,                           -- 마지막으로 푸시 서비스가 받아 준 시각(ISO)
+  fails INTEGER NOT NULL DEFAULT 0        -- 이어진 실패 점수 (잠깐의 오류 1, 거절 5, 성공하면 0). 25점이 되면 더 보내지 않는다
+);
+CREATE INDEX IF NOT EXISTS idx_push_sub ON push_subs(sub_id);
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -221,7 +285,7 @@ CREATE TABLE IF NOT EXISTS settings_secrets (
 -- PC 에이전트 작업 큐
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY,
-  type TEXT NOT NULL,                -- backfill_g2b | fetch_attachments | extract_text | ai_proposal | collect_agency | collect_bidders | compute_stats
+  type TEXT NOT NULL,                -- backfill_g2b | fetch_attachments | extract_text | ai_proposal | ai_summary | collect_agency | collect_bidders | compute_stats
   status TEXT NOT NULL DEFAULT 'queued',
   priority INTEGER NOT NULL DEFAULT 5,
   payload TEXT NOT NULL DEFAULT '{}', result TEXT, result_key TEXT,
@@ -285,3 +349,38 @@ CREATE TABLE IF NOT EXISTS agent_ips (ip TEXT PRIMARY KEY, first_seen TEXT NOT N
 -- 조달청 사용자정보로 회사 정보를 채울 때 얻은 부정당업자 제재 기간 (참가자격 판별의 '바로 막힘'에 쓴다). 대표자 이름은 받지 않는다
 CREATE TABLE IF NOT EXISTS profile_extra (user_id INTEGER PRIMARY KEY, sanction_to TEXT DEFAULT '', sanction_note TEXT DEFAULT '', autofill_at TEXT);
 -- [WS4] end -----------------------------------------------------------------
+
+-- [읽기 비용] begin (migrations/0009_reads.sql 와 같게) -------------------
+-- 최신 차수 확인용(두 번째 차수부터만 담는다), 공고 상세의 '같은 기관의 다른 공고'용
+CREATE INDEX IF NOT EXISTS idx_bids_reord ON bids(no, ord) WHERE ord > '000';
+CREATE INDEX IF NOT EXISTS idx_bids_dminstt ON bids(dminstt);
+-- [읽기 비용] end -------------------
+
+-- [AI 공고 요약] begin (migrations/0014_summary.sql 와 같게) -------------------
+-- 공고번호마다 요약 하나. 모든 구독자가 함께 본다. 차수(bids.id)가 곧 공고 내용의 판이다: 정정되면 새 차수가 생기므로 data_id 와 최신 차수가 다르면 '정정됨'이다
+CREATE TABLE IF NOT EXISTS bid_summaries (
+  bid_no TEXT PRIMARY KEY,
+  bid_id TEXT NOT NULL,                   -- 마지막으로 요청한 차수
+  status TEXT NOT NULL,                   -- queued | done | no_text(원문에서 글자를 읽지 못함) | failed
+  job_id TEXT,                            -- 지금 이 요약을 만드는 작업 (첨부 받기 → 글 뽑기 → 요약으로 넘어갈 때마다 바뀐다)
+  tries INTEGER NOT NULL DEFAULT 1,       -- 이 차수로 만들기 시작한 횟수
+  error TEXT,                             -- 실패한 이유 (관리자용. 사용자 화면에는 정해진 문구만 보인다)
+  requested_at TEXT NOT NULL,
+  done_at TEXT,                           -- 마지막 상태가 정해진 시각 (queued 이면 비어 있다)
+  -- 마지막으로 완성된 요약. 정정 뒤 다시 만드는 동안에도 남아 있다
+  data TEXT, data_id TEXT, data_at TEXT,
+  model TEXT, engine TEXT, files TEXT, truncated INTEGER NOT NULL DEFAULT 0, chars INTEGER NOT NULL DEFAULT 0,
+  missed INTEGER NOT NULL DEFAULT 0       -- 1 = 내려받지 못한 첨부가 있는 채로 만든 요약. 같은 차수로도 다시 요청할 수 있다
+);
+CREATE INDEX IF NOT EXISTS idx_summaries_bid ON bid_summaries(bid_id);
+CREATE INDEX IF NOT EXISTS idx_summaries_wait ON bid_summaries(requested_at) WHERE status = 'queued';
+-- 누가 어느 공고의 요약을 요청했는지 (이용 횟수와 완료 알림). 구독이 지워지면 함께 지운다
+CREATE TABLE IF NOT EXISTS summary_reqs (
+  sub_id TEXT NOT NULL, bid_id TEXT NOT NULL, bid_no TEXT NOT NULL,
+  at TEXT NOT NULL, ym TEXT NOT NULL,     -- 요청한 시각(ISO)과 달(한국 시각 YYYY-MM)
+  used INTEGER NOT NULL DEFAULT 0,        -- 1 = 이 요청으로 새로 만들기 시작함(이용 횟수에 센다). 실패·읽을 글 없음이면 0 으로 되돌린다
+  starts INTEGER NOT NULL DEFAULT 0,      -- 그 달에 새로 만들기 시작한 횟수. 실패해도 되돌리지 않는다 (한 사람이 하루 총량과 비용을 다 쓰지 못하게)
+  PRIMARY KEY (sub_id, bid_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_sumreq_bid ON summary_reqs(bid_id);
+-- [AI 공고 요약] end -------------------

@@ -9,75 +9,15 @@
 // 확인하지 못한 것: 물품·용역의 예비가격 범위, A값 식이 모든 공고문의 식과 같은지(제19조의3 문구에서 옮긴 형태).
 //   → 범위에 기본값을 두지 않고 쓰는 사람이 고르게 하며, A값은 선택 입력이고 넣지 않은 값도 함께 보여 준다.
 // 입력값은 DB 에 쓰지 않는다. 사정률·낙찰가를 짐작하는 기능이 아니다.
-// floorRange · calcRead · calcView 는 /calc.js 에도 글자 그대로 실린다(src/client/calc-js.js).
-//   그래서 세 함수는 바깥 이름을 쓰지 않고, 서로도 부르지 않으며, 안에서 이름 붙은 함수를 만들지 않는다.
+// [기초금액] 공고 행에 나라장터의 기초금액(bssamt)이 있으면 기초금액·범위·하한율·A값을 채우고 결과까지 서버가 그려 보낸다 (고칠 수 있다).
+//   A값은 '적용(Y)'으로 등록된 공고에서만 채운다. 하나라도 모르면 그 칸은 비워 두고 예전처럼 묻는다. 추정가격은 기초금액으로 쓰지 않는다.
+//   사정률 표: 예정가격이 범위 안의 어느 자리에 정해지면 그때 낙찰하한율로 계산한 가장 낮은 금액이 얼마인지. 어디로 정해질지는 추첨이라 말하지 않는다.
+// 계산식은 calc-core.js 에 있다 (메일·서류함·브라우저가 같은 식을 쓴다).
 import { esc, awardGroup, AWARD_LABEL, AWARD_SLUG } from "../util.js";
+import { floorRange, calcRead, calcView, rateTable, rateOf, amount, basisOfBid, basisRaw, netCostApplies, NET_COST_NOTE } from "./calc-core.js";
 import { html } from "../http.js";
 import { page, head } from "../feature-pages.js";
-
-/** 순수 계산. base·a 는 원(정수), lo·hi·rate 는 %(예: -2, 2, 89.745). 잘못된 값이면 null.
- *  소수 오차가 없도록 정수(BigInt)로만 계산한다: 범위는 0.01% 단위, 하한율은 0.001% 단위 */
-export function floorRange(o) {
-  const base = Number(o && o.base), lo = Number(o && o.lo), hi = Number(o && o.hi), rate = Number(o && o.rate), a = Number((o && o.a) || 0);
-  if (!Number.isSafeInteger(base) || base < 1 || base > 1e13) return null;
-  if (!Number.isSafeInteger(a) || a < 0) return null;
-  if (!(lo >= -10 && hi <= 10 && lo <= hi)) return null;
-  if (!(rate > 0 && rate <= 100)) return null;
-  const B = BigInt;
-  const rm = B(Math.round(rate * 1000));
-  if (rm < 1n) return null;
-  const den = 1000000000n; // 10000(범위) × 100000(하한율)
-  const n0 = B(base) * B(10000 + Math.round(lo * 100));
-  const n1 = B(base) * B(10000 + Math.round(hi * 100));
-  const a4 = B(a) * 10000n;
-  if (a > 0 && n0 <= a4) return null; // A값이 예정가격 최저값 이상이면 계산할 수 없다
-  return {
-    a,
-    priceLo: Number(n0 / 10000n),
-    priceHi: Number((n1 + 9999n) / 10000n),
-    floorLo: Number(((n0 - a4) * rm + den - 1n) / den) + a,
-    floorHi: Number(((n1 - a4) * rm + den - 1n) / den) + a,
-    plainLo: Number((n0 * rm + den - 1n) / den),
-    plainHi: Number((n1 * rm + den - 1n) / den),
-  };
-}
-
-/** 폼 글자 값 → { ok:true, args:{base,lo,hi,rate,a}, pm } 또는 { ok:false, err } */
-export function calcRead(raw) {
-  const s = {};
-  for (const k of ["base", "range", "rng", "rate", "a"]) s[k] = String((raw && raw[k]) == null ? "" : raw[k]).trim().slice(0, 40);
-  const baseT = s.base.replace(/[,\s원]/g, ""), aT = s.a.replace(/[,\s원]/g, "");
-  if (!baseT) return { ok: false, err: "기초금액을 넣어 주세요." };
-  if (!/^[0-9]{1,14}$/.test(baseT) || Number(baseT) < 1 || Number(baseT) > 1e13) return { ok: false, err: "기초금액은 원 단위 숫자로 넣어 주세요. 예: 55,000,000" };
-  let pm = 0;
-  if (s.range === "2" || s.range === "3") pm = Number(s.range);
-  else if (s.range === "c") {
-    if (!/^[0-9]{1,2}(\.[0-9]{1,2})?$/.test(s.rng) || Number(s.rng) > 5) return { ok: false, err: "예비가격 범위는 0에서 5 사이 숫자로 넣어 주세요. 예: 2.5" };
-    pm = Number(s.rng);
-  } else return { ok: false, err: "예비가격 범위를 골라 주세요. 공고문이나 나라장터의 기초금액 화면에 적혀 있습니다." };
-  if (!s.rate) return { ok: false, err: "낙찰하한율을 넣어 주세요. 공고문에 적힌 값입니다." };
-  if (!/^[0-9]{1,3}(\.[0-9]{1,3})?$/.test(s.rate) || !(Number(s.rate) > 0 && Number(s.rate) <= 100)) return { ok: false, err: "낙찰하한율은 0보다 크고 100 이하인 숫자로 넣어 주세요. 예: 89.745" };
-  if (aT && !/^[0-9]{1,14}$/.test(aT)) return { ok: false, err: "A값은 원 단위 숫자로 넣어 주세요." };
-  const a = aT ? Number(aT) : 0;
-  if (a > 0 && a * 100 >= Number(baseT) * (100 - pm)) return { ok: false, err: "A값이 예정가격보다 크거나 같습니다. 금액을 다시 확인해 주세요." };
-  return { ok: true, pm, args: { base: Number(baseT), lo: -pm, hi: pm, rate: Number(s.rate), a } };
-}
-
-/** 계산 결과를 화면 글자로 → { price, floor, plain, basis, over }. plain 은 A값을 넣었을 때만 채운다.
- *  over: 하한가 범위의 높은 쪽이 예정가격 범위의 낮은 쪽보다 클 때의 경고 글 (아니면 "") */
-export function calcView(q, r) {
-  if (!q || !q.ok || !r) return null;
-  const w = [r.priceLo, r.priceHi, r.floorLo, r.floorHi, r.plainLo, r.plainHi, q.args.base, r.a];
-  for (let i = 0; i < w.length; i++) w[i] = Number(w[i]).toLocaleString("ko-KR") + "원";
-  const same = q.pm === 0;
-  return {
-    price: same ? w[0] : w[0] + " ~ " + w[1],
-    floor: same ? w[2] : w[2] + " ~ " + w[3],
-    plain: r.a > 0 ? (same ? w[4] : w[4] + " ~ " + w[5]) : "",
-    basis: "계산에 쓴 값: 기초금액 " + w[6] + " · 예비가격 범위 ±" + q.pm + "% · 낙찰하한율 " + q.args.rate + "%" + (r.a > 0 ? " · A값 " + w[7] : ""),
-    over: r.floorHi > r.priceLo ? "하한가 범위의 높은 쪽(" + w[3] + ")이 예정가격 범위의 낮은 쪽(" + w[0] + ")보다 큽니다. 예정가격을 넘는 금액은 낙찰되지 않으므로, 높은 쪽 금액에 맞춰 내면 예정가격이 낮게 정해졌을 때 예정가격 초과가 될 수 있습니다." : "",
-  };
-}
+export { floorRange, calcRead, calcView, rateTable };
 
 export const CALC_NOTE = "참고용입니다. 실제 하한은 개찰 때 정해지는 예정가격 기준이며 공고문이 우선합니다. 넣은 값은 저장하지 않습니다.";
 const RANGE_NOTE = "±2%와 ±3%는 공사 기준입니다(조달청 시설공사 계약업무 처리규정 제9조: 국가계약 ±2%, 지방계약법 적용 공사 ±3%). 물품·용역은 기관마다 다를 수 있어 확인하지 못했습니다. 공고문이나 나라장터의 기초금액 화면에 적힌 범위를 고르세요.";
@@ -104,7 +44,6 @@ export function ruleText(group, raw = {}) {
   return t;
 }
 /** 하한가 계산이 뜻이 있는 공고인가: 하한율이 적혀 있거나, 하한율을 쓰는 낙찰방법일 때 */
-const rateOf = (b) => { const r = Number(b?.lwlt_rate); return r > 0 && r <= 100 ? String(Math.round(r * 1000) / 1000) : ""; };
 export const calcApplies = (b) => !!rateOf(b) || ["quote", "low", "qual"].includes(awardGroup(b?.award_method));
 
 export const CALC_CSS = `
@@ -116,9 +55,20 @@ export const CALC_CSS = `
 .calc-out td{font-variant-numeric:tabular-nums;font-weight:700}
 .calc-rule{margin:0 0 4px}
 .calc-out .disclaimer{font-size:14px;color:var(--ink-3);margin:12px 0 0}
+.calc-out h3{margin:20px 0 4px;font-size:17px}
+.calc-sj{width:100%;border-collapse:collapse;margin:8px 0 0}
+.calc-out .scroll{overflow-x:auto}
+.calc-sj th,.calc-out .calc-sj td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+.calc-sj thead th{font-size:14px;color:var(--ink-3)}
+.calc-sj th:first-child{text-align:left}
+.calc-out .calc-sj td{font-weight:400}.calc-out .calc-sj td:last-child,.calc-sj tr.own th{font-weight:700}
 `;
 
-const outHtml = (v, err) => `<div class="calc-out" id="calc-out" aria-live="polite">
+// 사정률 표 아래위의 고정 글. 예정가격이 어디로 정해질지는 추첨이라고 말로 밝힌다
+const SJ_NOTE = "사정률은 예정가격 ÷ 기초금액입니다. 아래 표는 예정가격이 그 자리에 정해졌을 때 낙찰하한율로 계산한 가장 낮은 금액입니다. 예정가격이 어디로 정해지는지는 개찰 때 예비가격을 추첨해 정하므로 미리 알 수 없고, 이 표도 어느 줄이 맞을지 알려 주지 않습니다.";
+/** 계산 결과. 서버와 /calc.js 가 같은 칸(data-o)을 채운다 */
+// net: 공사에만 있는 순공사원가 98% 기준의 안내를 함께 보일지 (공고를 모르면 보인다: 글이 '공사에는'이라고 밝힌다)
+const outHtml = (v, err, t = null, net = true) => `<div class="calc-out" id="calc-out" aria-live="polite">
     <p class="notice err" data-o="err"${err ? "" : " hidden"}>${esc(err || "")}</p>
     <div data-o="res"${v ? "" : " hidden"}>
       <table class="kv">
@@ -129,37 +79,74 @@ const outHtml = (v, err) => `<div class="calc-out" id="calc-out" aria-live="poli
       <p class="notice warnbox" data-o="over"${v?.over ? "" : " hidden"}>${esc(v?.over || "")}</p>
       <p class="muted" data-o="basis" style="margin:8px 0 0">${esc(v?.basis || "")}</p>
       <p class="muted" style="margin:4px 0 0">원 미만은 올렸습니다. 예정가격이 범위 안에서 높게 정해질수록 하한가도 높아집니다. 범위의 높은 쪽 금액보다 낮게 내면 예정가격에 따라 하한 미달이 될 수 있습니다. 투찰 금액은 예정가격 이하여야 합니다.</p>
+      ${net ? `<p class="notice" id="calc-net">${esc(NET_COST_NOTE)}</p>` : ""}
+      <h3>사정률별 하한 금액</h3>
+      <p class="muted" style="margin:0">${esc(SJ_NOTE)}</p>
+      <p class="notice warnbox" data-o="serr"${t?.err ? "" : " hidden"}>${esc(t?.err || "")}</p>
+      <div class="scroll"><table class="calc-sj"><thead><tr><th scope="col">사정률</th><th scope="col">예정가격이 이 금액이면</th><th scope="col">하한 금액</th></tr></thead>
+        <tbody data-o="rows">${(t?.rows || []).map((x) => `<tr${x.own ? ' class="own"' : ""}><th scope="row">${esc(x.s)}${x.own ? " (직접 넣은 값)" : ""}</th><td>${esc(x.price)}</td><td>${esc(x.bid)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted" style="margin:4px 0 0">예정가격은 원 미만을 버리고, 하한 금액은 원 미만을 올렸습니다.</p>
     </div>
     <p class="disclaimer">${esc(CALC_NOTE)}</p>
   </div>`;
 
-/** 계산 폼 + 결과 칸. b 가 있으면 그 공고의 하한율을 채운다. raw = 폼에 다시 채울 글자 값, v/err = 서버에서 계산한 결과 */
-export function calcForm(b, { raw = {}, v = null, err = "" } = {}) {
-  const fixed = rateOf(b);
+/** 글자 값 → { v, t, err }: 서버에서 계산한 결과. 폼의 GET 과 공고 값 자동 채움이 함께 쓴다 */
+export function calcRun(raw) {
+  const q = calcRead(raw), v = calcView(q, q.ok ? floorRange(q.args) : null);
+  return { v, t: v ? rateTable(q, raw.s) : null, err: v ? "" : q.ok ? "계산할 수 없는 값입니다. 금액을 다시 확인해 주세요." : q.err };
+}
+
+/** 나라장터에 등록된 기초금액 한 줄 (없으면 ""). 자료가 없을 때는 아무 말도 하지 않는다 */
+export function basisFact(b) {
+  const x = basisOfBid(b);
+  if (!x) return "";
+  if (x.multi) return `<p class="notice" id="basis-fact">나라장터에 기초금액이 등록되어 있지만 분류마다 금액이 달라 채우지 않았습니다. 나라장터 원문에서 해당 분류의 기초금액을 확인하세요.</p>`;
+  const a = x.a ? ` · A값 ${amount(x.a)}` : x.aYn === "N" ? " · A값 적용하지 않음" : "";
+  return `<p class="notice" id="basis-fact">나라장터에 등록된 기초금액 <b>${esc(amount(x.amt))}</b>${x.open ? ` · 공개일시 ${esc(x.open)}` : ""}${x.rangeText ? ` · 예비가격 범위 ${esc(x.rangeText)}` : ""}${esc(a)}. 자동으로 옮긴 값이므로 공고문과 다르면 공고문이 우선합니다.${
+    x.aMissing ? "<br><b>이 공고는 A값을 적용한다고 등록되어 있지만 금액을 읽지 못했습니다.</b> 공고문에서 A값을 찾아 넣고 계산하세요. 빼고 계산하면 하한가가 실제보다 낮게 나옵니다."
+    : b.kind === "공사" && !x.aYn ? "<br>이 공고가 A값을 적용하는지는 아직 확인하지 못했습니다. 공고문이 A값을 적었다면 꼭 넣으세요. 빼고 계산하면 하한가가 실제보다 낮게 나옵니다." : ""}</p>`;
+}
+
+/** 계산 폼 + 결과 칸. b 가 있으면 그 공고의 하한율(과 등록된 범위)을 채운다. raw = 폼에 다시 채울 글자 값, v/t/err = 서버에서 계산한 결과 */
+export function calcForm(b, { raw = {}, v = null, t = null, err = "" } = {}) {
+  const fixed = rateOf(b), known = basisOfBid(b);
   const val = (k) => esc(String(raw[k] ?? "").slice(0, 40));
-  const rng = ["2", "3", "c"].includes(raw.range) ? raw.range : "";
+  const own = known?.range || "", rng = ["2", "3", "c"].includes(raw.range) || (own && raw.range === own) ? raw.range : "";
   return `<form class="calc" method="get" action="/tools/bid-calc" data-calc>
     ${b?.id ? `<input type="hidden" name="bid" value="${esc(b.id)}">` : ""}
     <div class="two">
-      <div><label for="calc-base">기초금액 <span class="hint">나라장터 공고의 기초금액 화면에서 확인한 금액</span></label>
+      <div><label for="calc-base">기초금액 <span class="hint">${known?.amt ? "나라장터에 등록된 금액으로 채웠습니다. 공고문과 다르면 고치세요" : "나라장터 공고의 기초금액 화면에서 확인한 금액"}</span></label>
         <span class="unit"><input id="calc-base" name="base" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="55,000,000" value="${val("base")}" required><span aria-hidden="true">원</span></span></div>
       <div><label for="calc-rate">낙찰하한율 <span class="hint">${fixed ? "이 공고에 적힌 값입니다. 공고문과 다르면 고치세요" : "공고문에 적힌 값"}</span></label>
         <span class="unit"><input id="calc-rate" name="rate" type="text" inputmode="decimal" autocomplete="off" maxlength="7" placeholder="89.745" value="${raw.rate != null && raw.rate !== "" ? val("rate") : esc(fixed)}" required><span aria-hidden="true">%</span></span></div>
     </div>
     <p class="muted" style="margin:6px 0 0">추정가격은 부가세를 뺀 금액이라 기초금액과 다릅니다. 추정가격을 넣으면 실제 하한보다 낮게 나올 수 있습니다.</p>
-    <fieldset class="chk"><legend>예비가격 범위 (꼭 고르세요)</legend><div class="ranges">
+    <fieldset class="chk"><legend>예비가격 범위 (꼭 고르세요)</legend><div class="ranges">${own ? `
+      <label class="ck"><input type="radio" name="range" value="${esc(own)}" ${rng === own ? "checked" : ""} required> ${esc(known.rangeText)} <span class="muted">나라장터에 등록된 이 공고의 범위</span></label>` : ""}
       <label class="ck"><input type="radio" name="range" value="2" ${rng === "2" ? "checked" : ""} required> ±2% <span class="muted">국가계약 공사 기준</span></label>
       <label class="ck"><input type="radio" name="range" value="3" ${rng === "3" ? "checked" : ""}> ±3% <span class="muted">지방계약법 적용 공사 기준</span></label>
       <label class="ck"><input type="radio" name="range" value="c" ${rng === "c" ? "checked" : ""}> 직접 넣기 ± <input type="text" name="rng" inputmode="decimal" autocomplete="off" maxlength="5" aria-label="예비가격 범위 직접 넣기 (%)" placeholder="2.5" value="${val("rng")}"> %</label>
       </div><span class="hint">${esc(RANGE_NOTE)}</span></fieldset>
-    <details class="more"${raw.a ? " open" : ""}><summary>공사 A값 넣기 (선택)</summary>
+    <details class="more"${raw.a || known?.aYn === "Y" ? " open" : ""}><summary>공사 A값 넣기 (선택)</summary>
       <label for="calc-a">A값</label>
       <span class="unit"><input id="calc-a" name="a" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="0" value="${val("a")}"><span aria-hidden="true">원</span></span>
       <span class="hint">${esc(A_NOTE)}</span>
     </details>
+    <details class="more"${raw.s ? " open" : ""}><summary>사정률 직접 넣어 보기 (선택)</summary>
+      <label for="calc-s">사정률 <span class="hint">예정가격 ÷ 기초금액. 넣으면 아래 사정률 표에 그 줄이 더해집니다</span></label>
+      <span class="unit"><input id="calc-s" name="s" type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="99.8765" value="${val("s")}"><span aria-hidden="true">%</span></span>
+    </details>
     <p style="margin:16px 0 0"><button class="btn" type="submit">하한가 범위 계산</button></p>
   </form>
-  ${outHtml(v, err)}`;
+  ${outHtml(v, err, t, !b || netCostApplies(b.kind, known?.amt ? (known.amt * (100 + (Number(b.rng_lo) || 0))) / 100 : 0))}`;
+}
+
+/** 공고에 등록된 값으로 채운 폼. 기초금액이 없으면 예전처럼 빈 폼, 다 알면 결과까지, 일부만 알면 아는 칸만 채운다 (모르는 칸은 오류로 적지 않고 비워 둔다) */
+function autoForm(b) {
+  const raw = basisRaw(b);
+  if (!raw) return calcForm(b);
+  const full = raw.range && raw.rate && !basisOfBid(b).aMissing;
+  return calcForm(b, { raw, ...(full ? calcRun(raw) : {}) });
 }
 
 /** 공고 상세에 붙이는 카드: 낙찰방법 한 줄 규칙 + (하한율을 쓰는 공고면) 계산 폼. 낙찰방법도 하한율도 없으면 "" */
@@ -174,7 +161,8 @@ export function calcBox(b, { open = true } = {}) {
   const link = `/tools/bid-calc?bid=${encodeURIComponent(b.id)}`;
   return `<section class="card" id="calc"><h2>${applies ? "투찰 하한가 범위 계산 (참고용)" : "낙찰자는 이렇게 정해집니다"}</h2>
     ${rule}
-    ${applies ? (open ? calcForm(b) : `<p class="links" style="margin:12px 0 0"><a href="${esc(link)}" rel="nofollow">하한가 범위 계산기 열기</a></p>`) : ""}
+ ${applies ? basisFact(b) : ""}
+    ${applies ? (open ? autoForm(b) : `<p class="links" style="margin:12px 0 0"><a href="${esc(link)}" rel="nofollow">하한가 범위 계산기 열기</a></p>`) : ""}
   </section>`;
 }
 
@@ -183,34 +171,30 @@ const BID_ID = /^[A-Za-z0-9가-힣:_.-]{1,80}$/;
 async function toolPage(env, c) {
   const sp = c.url.searchParams;
   const raw = {};
-  for (const k of ["base", "range", "rng", "rate", "a"]) { const v = sp.get(k); if (v != null && v !== "") raw[k] = v.slice(0, 40); }
+  for (const k of ["base", "range", "rng", "rate", "a", "s"]) { const v = sp.get(k); if (v != null && v !== "") raw[k] = v.slice(0, 40); }
   const tried = "base" in raw || "range" in raw;
   let b = null;
   const bid = sp.get("bid") || "";
   if (BID_ID.test(bid)) {
-    try { b = await env.DB.prepare("SELECT id, name, kind, award_method, lwlt_rate, raw FROM bids WHERE id=?").bind(bid).first(); } catch {}
+    try { b = await env.DB.prepare("SELECT id, name, kind, award_method, lwlt_rate, raw, bssamt, bss_open_dt, rng_lo, rng_hi, a_amt, a_yn, bss_at FROM bids WHERE id=?").bind(bid).first(); } catch {}
   }
-  let v = null, err = "";
-  if (tried) {
-    const q = calcRead({ ...raw, rate: raw.rate ?? (b ? rateOf(b) : "") });
-    const r = q.ok ? floorRange(q.args) : null;
-    v = calcView(q, r);
-    if (!v) err = q.ok ? "계산할 수 없는 값입니다. 금액을 다시 확인해 주세요." : q.err;
-  }
+  // 폼을 보낸 것이 아니라 공고에서 막 넘어온 주소(?bid=…)면 등록된 기초금액으로 채워 바로 계산해 둔다
+  const res = tried ? calcRun({ ...raw, rate: raw.rate ?? (b ? rateOf(b) : "") }) : null;
   let bidRaw = {};
   try { bidRaw = JSON.parse(b?.raw || "{}") || {}; } catch {}
   const g = b ? awardGroup(b.award_method) : "";
-  const forBid = b ? `<p class="notice"><a href="/bid/${encodeURIComponent(b.id)}">${esc(String(b.name || "").slice(0, 80))}</a> 공고의 값으로 채웠습니다.${rateOf(b) ? ` 공고에 적힌 낙찰하한율 ${esc(rateOf(b))}%.` : " 이 공고에는 낙찰하한율이 적혀 있지 않습니다."}${b.award_method ? ` ${esc(ruleText(g, bidRaw))}` : ""}</p>` : "";
+  const forBid = b ? `<p class="notice"><a href="/bid/${encodeURIComponent(b.id)}">${esc(String(b.name || "").slice(0, 80))}</a> 공고의 값으로 채웠습니다.${rateOf(b) ? ` 공고에 적힌 낙찰하한율 ${esc(rateOf(b))}%.` : " 이 공고에는 낙찰하한율이 적혀 있지 않습니다."}${b.award_method ? ` ${esc(ruleText(g, bidRaw))}` : ""}</p>${basisFact(b)}` : "";
   const body = `${head("투찰 하한가 범위 계산기", "기초금액과 공고에 적힌 낙찰하한율을 넣으면, 예정가격이 정해질 수 있는 범위에서 투찰 하한가가 얼마부터 얼마까지인지 원 단위로 계산합니다. 로그인 없이 쓸 수 있고 참고용입니다.", '<a href="/">공고 검색</a> › <span>하한가 범위 계산기</span>')}
   <section class="card" id="calc"><h2>계산하기</h2>
     ${forBid}
-    ${calcForm(b, { raw, v, err })}
+    ${res ? calcForm(b, { raw, ...res }) : autoForm(b)}
   </section>
   <section class="card"><h2>어떻게 계산하나요</h2>
     <table class="kv">
       <tr><th scope="row">예정가격 범위</th><td>기초금액 × (1 − 예비가격 범위) ~ 기초금액 × (1 + 예비가격 범위)</td></tr>
       <tr><th scope="row">하한가</th><td>예정가격 × 낙찰하한율 (원 미만 올림)</td></tr>
       <tr><th scope="row">A값을 넣으면</th><td>(예정가격 − A값) × 낙찰하한율 + A값 (원 미만 올림)</td></tr>
+      <tr><th scope="row">사정률별 하한 금액</th><td>예정가격 자리에 기초금액 × 사정률을 넣어 같은 식으로 계산</td></tr>
     </table>
     <p>예정가격은 개찰 때 여러 예비가격 가운데 뽑힌 값의 평균으로 정해지므로 미리 알 수 없습니다. 그래서 하한가를 한 금액이 아니라 범위로 보여 드립니다. 예정가격이 어디로 정해질지는 계산하지 않습니다.</p>
     <p class="muted">${esc(RANGE_NOTE)}</p>

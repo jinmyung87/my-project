@@ -10,23 +10,27 @@
 //   GET  /cal/<cal_token>.ics          서류함 전체 일정 (달력 앱 구독용. 관리 주소와 다른 난수)
 // 쓰기(담기·상태·메모·달력 주소)는 이용 기간(체험 포함)에만 된다. 끝난 뒤에는 읽기와 빼기만 된다.
 // 화면에 나가는 값은 모두 esc() 를 거친다. 공고번호·상태·메모·돌아갈 주소는 정해진 모양만 받는다.
-import { esc, randomId, kstNowStr, dday, won } from "../util.js";
+import { esc, randomId, kstNowStr, dday, won, latestOf, isPractice } from "../util.js";
 import { PRIVATE, SEC, json, html, text, limited } from "../http.js";
 import { layout } from "../layout.js";
 import { formOf, see, subFromCookie, subIdFromCookie, subCookie, subBinding, maskEmail } from "./common.js";
 import { timelineOf, ddayOf, icsOf, eventsOfBid, STATUS, STATUS_KEYS } from "./schedule.js";
 import { savedChecks, cleanChecks, CHECK_CSS } from "./checklist.js";
+import { basisOfBid, basisExtra, amount } from "./calc-core.js";
+import { hasOf } from "../has.js";
+import { hasEncKey } from "../crypto.js";
+import { summaryStates, summaryLine, isNo as isSummaryNo } from "./summary.js";
 
 export const SAVED_MAX = 200, MEMO_MAX = 200;
 const isId = (s) => /^[0-9a-f]{32}$/.test(s || "");
 export const isBidNo = (s) => /^[A-Za-z0-9가-힣_.-]{1,60}$/.test(s || "");
-const isLive = (s) => !!(s && s.confirmed && s.paid_until && Date.parse(s.paid_until) > Date.now());
-const LATEST_B = "NOT EXISTS (SELECT 1 FROM bids n WHERE n.no = b.no AND n.ord > b.ord)";
+export const isLive = (s) => !!(s && s.confirmed && s.paid_until && Date.parse(s.paid_until) > Date.now());
+const LATEST_B = latestOf("b");
 const anchorOf = (no) => `sv-${String(no).replace(/[^A-Za-z0-9_-]/g, "_")}`;
 export const cleanMemo = (v) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, MEMO_MAX);
 
-const subById = async (env, id) => (isId(id) ? await env.DB.prepare("SELECT id, email, confirmed, paid_until, cal_token FROM subs WHERE id=? AND confirmed=1").bind(id).first() : null);
-const latestBid = (env, no) => env.DB.prepare("SELECT id,no,ord,kind,name,org,dminstt,ntce_kind,clse_dt,openg_dt,presmpt,src FROM bids WHERE no=? ORDER BY ord DESC LIMIT 1").bind(no).first();
+export const subById = async (env, id) => (isId(id) ? await env.DB.prepare("SELECT id, email, confirmed, paid_until, cal_token FROM subs WHERE id=? AND confirmed=1").bind(id).first() : null);
+const latestBid = (env, no) => env.DB.prepare("SELECT id,no,ord,kind,name,org,dminstt,ntce_kind,clse_dt,openg_dt,presmpt,bssamt,src FROM bids WHERE no=? ORDER BY ord DESC LIMIT 1").bind(no).first();
 
 const CSS = `
 .sv-list{list-style:none;margin:0;padding:0}
@@ -86,29 +90,48 @@ export function scheduleBox(b, { open = true, canceled = false, save = null, now
   } else if (okNo && !save && open && !canceled) {
     line = `<p class="muted">맞춤 알림을 받고 계시면 메일의 관리 주소를 한 번 연 뒤, 이 화면에서 공고를 서류함에 담을 수 있습니다. 담아 둔 공고는 마감 3일 전과 1일 전에 아침 메일로 다시 알려 드립니다. 처음이라면 <a href="/alerts" rel="nofollow">무료 알림 신청</a></p>`;
   }
+  // [투찰 장부] 마감·개찰 뒤에도 적을 수 있다. 관리 주소를 화면에 적지 않으려고 쿠키로 찾아가는 주소(/ledger)로 보낸다
+  const led = okNo && save?.live && !canceled && !isPractice(b) ? `<a class="btn ghost" href="/ledger?bid=${encodeURIComponent(b.no)}" rel="nofollow" id="ledger-btn">투찰 장부에 적기</a>` : "";
+  // 장부 버튼이 보이면 어느 알림의 장부인지 늘 밝힌다 (마감된 공고에서도: 남의 장부에 내 투찰금액을 적지 않게)
+  const ledWho = led && save.who ? `<p class="muted" id="ledger-who" style="margin:8px 0 0">[투찰 장부에 적기]는 <b>${esc(save.who)}</b> 알림의 투찰 장부로 갑니다. 내 이메일이 아니라면 적지 마세요.</p>` : "";
   const ics = open && !canceled ? `<a class="btn ghost" href="/bid/${encodeURIComponent(b.id)}.ics" rel="nofollow" id="ics-btn">달력에 추가 (.ics 파일)</a>` : "";
   return `<section class="card" id="schedule"><h2>입찰 일정</h2>
     ${line}
     <table class="kv"><tbody>${rows}</tbody></table>
-    ${ics || saveHtml ? `<div class="btns">${ics}${saveHtml}</div>` : ""}
+    ${ics || saveHtml || led ? `<div class="btns">${ics}${saveHtml}${led}</div>` : ""}${ledWho}
     <p class="disclaimer">${esc(SCHEDULE_NOTE)}</p></section>`;
 }
 
 // ---------------------------------------------------------------- 서류함 화면
 const ROW_SQL = `SELECT v.bid_no, v.status, v.memo, v.remind, v.checks, v.created_at AS saved_at,
-  b.id, b.no, b.ord, b.kind, b.name, b.org, b.dminstt, b.ntce_kind, b.clse_dt, b.openg_dt, b.presmpt, b.qual, b.raw, b.src, b.first_seen, b.attach, b.award_method, b.regions
+  b.id, b.no, b.ord, b.kind, b.name, b.org, b.dminstt, b.ntce_kind, b.clse_dt, b.openg_dt, b.presmpt, b.qual, b.raw, b.src, b.first_seen, b.attach, b.award_method, b.regions, b.lwlt_rate, b.bssamt, b.bss_open_dt, b.rng_lo, b.rng_hi, b.a_amt, b.a_yn, b.bss_at,
+  EXISTS (SELECT 1 FROM ledger l WHERE l.sub_id = v.sub_id AND l.bid_no = v.bid_no) AS in_ledger
   FROM saved_bids v LEFT JOIN bids b ON b.no = v.bid_no AND ${LATEST_B}
   WHERE v.sub_id = ? ORDER BY (b.clse_dt IS NULL OR b.clse_dt = '') ASC, b.clse_dt ASC, v.bid_no LIMIT ${SAVED_MAX}`;
 const savedRows = async (env, subId) => (await env.DB.prepare(ROW_SQL).bind(subId).all()).results || [];
 
 const MSG = {
   saved: "서류함에 담았습니다.", removed: "서류함에서 뺐습니다.", updated: "저장했습니다.", checked: "체크 표시를 저장했습니다.",
-  bound: "이제 이 브라우저의 공고 화면 [서류함에 담기] 버튼은 이 서류함에 담습니다.",
+  bound: "이제 이 브라우저의 공고 화면 [서류함에 담기] 버튼은 이 서류함에 담습니다. [투찰 장부에 적기] 버튼과 바로 알림을 눌렀을 때의 화면도 이 알림으로 열립니다.",
   cal: "달력 주소를 새로 만들었습니다. 예전 주소는 더 이상 열리지 않으니, 달력 앱에 새 주소를 다시 넣어 주세요.",
 };
 const GROUPS = ["join", "review", "done", "drop"];
 
-function itemHtml(sub, r, canEdit, now) {
+// [기초금액] 서류함 한 줄: 등록된 기초금액과 하한가 범위(참고용). 자료가 없으면 아무것도 적지 않는다
+function basisHtml(r) {
+  const x = basisOfBid(r);
+  if (!x) return "";
+  if (x.multi) return `<div class="sv-bss muted">기초금액은 분류마다 달라 적지 않았습니다. 나라장터 원문에서 확인하세요.</div>`;
+  const extra = basisExtra(r);
+  return `<div class="sv-bss">기초금액 <b>${esc(amount(x.amt))}</b>${extra ? ` <span class="muted">(${esc(extra)})</span>` : ""}${x.open ? ` <span class="muted">· 공개 ${esc(x.open.slice(5))}</span>` : ""}</div>`;
+}
+/** 담아 둔 공고의 기초금액 알림 안내. 자료가 실제로 들어오고 있을 때만 적는다 (has.basis) */
+const basisHint = (env) => (hasOf(env).basis ? " 담아 둔 공고의 기초금액이 나라장터에 등록되면 다음 메일에서 한 번 알려 드리고, 금액이 바뀌면 다시 알립니다('하루 3번'을 고르셨다면 낮 메일로도 갑니다)." : "");
+
+/** 개찰 결과 알림 안내. 나라장터 낙찰 자료가 실제로 있을 때만 적는다 (has.awards) */
+const resultHint = (env) => (hasOf(env).awards ? " 장부에 적었거나 서류함에서 '참가 예정'·'투찰 완료'로 둔 공고는 나라장터에 낙찰·유찰 결과가 등록되면 다음 메일에서 한 번 알려 드리고, 유찰된 뒤 같은 공고번호의 재입찰이나 재공고로 새 결과가 나오면 다시 알려 드립니다." : "");
+
+function itemHtml(sub, r, canEdit, now, env = null, sums = null) {
   const id = esc(sub.id), no = esc(r.bid_no), a = anchorOf(r.bid_no);
   const unsave = `<form method="post" action="/api/sub/${id}/unsave" class="sv-f"><input type="hidden" name="bid_no" value="${no}"><button class="btn ghost sm">서류함에서 빼기</button></form>`;
   if (!r.id) return `<li id="${a}"><div class="meta">공고번호 ${no}</div><p class="muted" style="margin:4px 0">보관 기간이 지나 공고 내용이 지워졌습니다.${r.memo ? ` 메모: ${esc(r.memo)}` : ""}</p>${unsave}</li>`;
@@ -120,7 +143,7 @@ function itemHtml(sub, r, canEdit, now) {
   const dd = canceled ? "" : dday(r.clse_dt, now);
   const tl = timelineOf(r).filter((t) => ["reg", "begin", "close", "open"].includes(t.k));
   // '담은 뒤 새 차수가 들어왔다'는 사실만 안다 (재공고일 수도 있고, 전후 비교 기록이 없을 수도 있다). 그래서 '정정'이라 단정하지 않고 공고 화면으로만 보낸다
-  const tags = [canceled ? '<b class="sv-x">취소된 공고</b>' : "", corrected ? `<a href="/bid/${encodeURIComponent(r.id)}">담은 뒤 새 차수가 올라옴 · 공고 보기</a>` : "", closed ? "투찰 마감 지남" : ""].filter(Boolean).join(" · ");
+  const tags = [isPractice(r) ? '<b class="sv-x">연습용 공고(가상입찰)</b> · 메일로 알리지 않습니다' : "", canceled ? '<b class="sv-x">취소된 공고</b>' : "", corrected ? `<a href="/bid/${encodeURIComponent(r.id)}">담은 뒤 새 차수가 올라옴 · 공고 보기</a>` : "", closed ? "투찰 마감 지남" : ""].filter(Boolean).join(" · ");
   const edit = canEdit
     ? `<form method="post" action="/api/sub/${id}/status" class="sv-f"><input type="hidden" name="bid_no" value="${no}">
         <label class="sr" for="st-${a}">상태</label><select id="st-${a}" name="status">${STATUS_KEYS.map((k) => `<option value="${k}"${k === r.status ? " selected" : ""}>${STATUS[k]}</option>`).join("")}</select>
@@ -130,13 +153,13 @@ function itemHtml(sub, r, canEdit, now) {
   return `<li id="${a}">
     <div class="meta">${esc(r.kind)} · ${esc(r.dminstt || r.org)} · 공고번호 ${no}${tags ? ` · ${tags}` : ""}</div>
     <a class="sv-name" href="/bid/${encodeURIComponent(r.id)}">${esc(r.name)}</a>
-    <div>${dd ? `<span class="dd${dd === "마감" ? " end" : dd === "오늘 마감" ? " today" : ""}">${esc(dd)}</span> ` : ""}${r.presmpt ? `<span class="muted">추정가격 ${esc(won(r.presmpt))}</span>` : ""}</div>
+    <div>${dd ? `<span class="dd${dd === "마감" ? " end" : dd === "오늘 마감" ? " today" : ""}">${esc(dd)}</span> ` : ""}${r.presmpt ? `<span class="muted">추정가격 ${esc(won(r.presmpt))}</span>` : ""}</div>${basisHtml(r)}
     ${tl.length ? `<ul class="sv-tl">${tl.map((t) => `<li><span>${esc(t.label)}</span> ${esc(t.at.slice(5))}${t.est ? " (추정)" : ""}</li>`).join("")}</ul>` : ""}
     ${canceled ? "" : savedChecks(r, { action: `/api/sub/${sub.id}/checks`, canEdit, anchor: a })}
-    ${edit}${unsave}</li>`;
+    ${edit}${canEdit && !canceled && !isPractice(r) && r.src !== "bizinfo" ? `<p style="margin:8px 0 0"><a href="/manage/${id}/ledger/edit?bid=${encodeURIComponent(r.bid_no)}">${r.in_ledger ? "투찰 장부에 적은 기록 보기" : "투찰 장부에 적기"}</a></p>` : ""}${canEdit ? summaryLine(env, sub.id, r, sums, now) : ""}${unsave}</li>`;
 }
 
-export function savedPage(env, sub, rows, { msg = "", now = new Date(), boundOther = "" } = {}) {
+export function savedPage(env, sub, rows, { msg = "", now = new Date(), boundOther = "", sums = null } = {}) {
   const live = isLive(sub), id = esc(sub.id);
   const origin = (env.ORIGIN || env.SITE_URL || "").replace(/\/$/, "");
   const groups = GROUPS.map((k) => [k, rows.filter((r) => (STATUS[r.status] ? r.status : "review") === k)]).filter(([, list]) => list.length);
@@ -160,16 +183,20 @@ export function savedPage(env, sub, rows, { msg = "", now = new Date(), boundOth
     ${boundOther ? `<div class="notice warnbox" id="bound-other"><p style="margin:0 0 8px">이 브라우저의 공고 화면 [서류함에 담기] 버튼은 지금 <b>다른 알림(${esc(boundOther)})의 서류함</b>에 연결되어 있습니다. 지금 보고 있는 서류함은 <b>${esc(maskEmail(sub.email))}</b> 알림의 것입니다. 링크를 여는 것만으로는 연결을 바꾸지 않습니다.</p>
       <form method="post" action="/api/sub/${id}/bind" style="margin:0"><button class="btn ghost sm" id="bind-btn">이 브라우저에서 이 서류함 쓰기</button></form></div>` : ""}
     ${live ? "" : `<p class="notice warnbox"><b>이용 기간이 끝나 서류함은 읽기만 됩니다.</b> 새로 담기, 상태·메모 변경, 마감 전 다시 알림, 달력 갱신은 이용 기간에만 됩니다. 담아 둔 공고를 빼는 것은 언제든 됩니다. <a href="/manage/${id}#pay-card">연장하기</a></p>`}
-    <p>공고마다 <b>준비서류·확인사항</b>을 펼쳐 항목별로 체크해 둘 수 있습니다(첨부 파일 이름과 공고 등록 항목으로 만든 참고용 목록). 담아 둔 공고는 <b>투찰 마감 3일 전과 1일 전</b>, 그리고 <b>참가자격 등록마감 전날</b>에 아침 메일 맨 위에서 다시 알려 드립니다. '투찰 완료'나 '포기'로 바꾸면 다시 알리지 않습니다. 담아 둔 공고가 정정되거나 취소되면 그것도 아침 메일로 알립니다. 아침 메일을 잠시 멈춘 동안에는 다시 알림도 쉽니다.</p>
+    <p class="muted">이 페이지 주소를 아는 사람은 서류함과 메모를 볼 수 있으니 다른 사람에게 전달하지 마세요.</p>
+    <p class="links" style="margin:10px 0 0"><a href="/manage/${id}/ledger" id="ledger-link">투찰 장부</a>${live && hasEncKey(env) ? ` · <a href="/manage/${id}#push-card" id="push-top">휴대폰·PC 바로 알림</a>` : ""}</p>
+    <details class="more" id="saved-help"${rows.length ? "" : " open"}><summary>쓰는 방법과 주의할 점</summary>
+    <p>공고마다 <b>준비서류·확인사항</b>을 펼쳐 항목별로 체크해 둘 수 있습니다(첨부 파일 이름과 공고 등록 항목으로 만든 참고용 목록). 담아 둔 공고는 <b>투찰 마감 3일 전과 1일 전</b>, 그리고 <b>참가자격 등록마감 전날</b>에 아침 메일 맨 위에서 다시 알려 드립니다. '투찰 완료'나 '포기'로 바꾸면 다시 알리지 않습니다. 담아 둔 공고가 정정되거나 취소되면 그것도 아침 메일로 알립니다. 아침 메일을 잠시 멈춘 동안에는 다시 알림도 쉽니다.${basisHint(env)}</p>
+    <p>투찰한 공고는 <a href="/manage/${id}/ledger">투찰 장부</a>에 내 사정률과 금액을 적어 두고, 개찰 뒤 예정가격·낙찰금액과 비교할 수 있습니다.${resultHint(env)}</p>
+    ${live && hasEncKey(env) ? `<p>담아 둔 공고의 정정·취소${hasOf(env).basis ? "와 기초금액 공개" : ""}는 메일 말고도 <a href="/manage/${id}#push-card" id="push-link">휴대폰·PC 바로 알림</a>으로 받을 수 있습니다.</p>` : ""}
     <ul class="muted">
-      <li>이 페이지 주소도 관리 주소입니다. 주소를 아는 사람은 서류함과 메모를 볼 수 있으니 다른 사람에게 전달하지 마세요.</li>
       <li>메모에는 이름·전화번호 같은 개인정보를 적지 마세요.</li>
       <li>공고번호 기준으로 담기므로 정정으로 차수가 바뀌어도 그대로 남고, 일정은 최신 차수 기준으로 보입니다.</li>
       <li>투찰 마감 후 1년이 지난 공고는 내용이 지워지고, 수신을 중단하면 서류함도 함께 삭제됩니다.</li>
       ${hasEst ? "<li>'(추정)'이 붙은 참가자격 등록마감은 공고에 날짜가 없어 통상 기준(투찰 마감 전날)으로 적은 것입니다. 기관마다 다를 수 있으니 공고문에서 확인하세요.</li>" : ""}
-    </ul>
+    </ul></details>
   </section>
-  ${groups.length ? groups.map(([k, list]) => `<section class="card" data-status="${k}"><h2>${STATUS[k]} <span class="muted">${list.length}건</span></h2><ul class="sv-list">${list.map((r) => itemHtml(sub, r, live, now)).join("")}</ul></section>`).join("")
+  ${groups.length ? groups.map(([k, list]) => `<section class="card" data-status="${k}"><h2>${STATUS[k]} <span class="muted">${list.length}건</span></h2><ul class="sv-list">${list.map((r) => itemHtml(sub, r, live, now, env, sums)).join("")}</ul></section>`).join("")
     : `<section class="card"><p class="muted" style="margin:0">아직 담은 공고가 없습니다. 공고 화면의 [서류함에 담기] 버튼이나 아침 메일의 '서류함에 담기'를 누르면 여기에 쌓입니다. <a href="/">공고 검색으로</a></p></section>`}
   ${calCard}`;
   return page(env, "내 서류함", body);
@@ -178,10 +205,11 @@ export function savedPage(env, sub, rows, { msg = "", now = new Date(), boundOth
 async function savedView(req, env, c, id) {
   const sub = await subById(env, id);
   if (!sub) return html(msgPage(env, "알림을 찾을 수 없습니다", `<p>수신을 중단했거나 이메일 확인 전이거나 주소가 잘못되었습니다. <a href="/alerts">새로 신청하기</a></p><p>관리 주소를 잃어버렸다면 <a href="/recover">관리 주소 다시 받기</a>에서 이메일로 다시 받을 수 있습니다.</p>`), 404, PRIVATE);
-  const rows = await savedRows(env, sub.id);
+  // sums: 담아 둔 공고의 AI 요약 상태 (질의 묶음 한 번. 기능이 꺼져 있으면 null)
+  const [rows, sums] = await Promise.all([savedRows(env, sub.id), isLive(sub) ? summaryStates(env, sub.id) : null]);
   // 이미 다른 알림에 묶인 브라우저에서는 쿠키를 바꾸지 않고, 바꾸는 버튼을 보여 준다 (subBinding)
   const bind = await subBinding(req, env, sub.id);
-  return html(savedPage(env, sub, rows, { msg: c.url.searchParams.get("msg") || "", boundOther: bind.other }), 200, bind.cookie ? { ...PRIVATE, "set-cookie": bind.cookie } : PRIVATE);
+  return html(savedPage(env, sub, rows, { msg: c.url.searchParams.get("msg") || "", boundOther: bind.other, sums }), 200, bind.cookie ? { ...PRIVATE, "set-cookie": bind.cookie } : PRIVATE);
 }
 
 // 메일의 '서류함에 담기' 링크: GET 은 확인 화면만. 실제로 담는 것은 버튼(POST)
@@ -207,7 +235,7 @@ async function saveConfirm(req, env, id, noRaw) {
   return html(msgPage(env, "이 공고를 서류함에 담을까요?", `${head}
     <form method="post" action="/api/sub/${sid}/save"><input type="hidden" name="bid_no" value="${esc(b.no)}">
       <p><button class="btn navy" id="save-confirm">서류함에 담기</button> <a class="btn ghost" href="/bid/${encodeURIComponent(b.id)}">공고 먼저 보기</a></p></form>
-    <p class="muted">담아 두면 투찰 마감 3일 전과 1일 전, 참가자격 등록마감 전날에 아침 메일 맨 위에서 다시 알려 드립니다. ${list}</p>`), 200, hdr);
+    <p class="muted">담아 두면 투찰 마감 3일 전과 1일 전, 참가자격 등록마감 전날에 아침 메일 맨 위에서 다시 알려 드립니다.${basisHint(env)} ${list}</p>`), 200, hdr);
 }
 
 // ---------------------------------------------------------------- 쓰기 (POST)
@@ -247,7 +275,10 @@ async function act(req, env, c, who, op) {
     const o = req.headers.get("origin"), site = (env.SITE_URL || "").replace(/\/$/, "");
     if (!o || (o !== c.url.origin && o !== site)) return fail(403, "페이지를 새로고침한 뒤 다시 시도해 주세요.");
     if (isJson) return json({ ok: true, message: MSG.bound }, 200, { ...PRIVATE, "set-cookie": subCookie(sub.id) });
-    const res = see(`${home}?msg=bound`);
+    // to=ledger|summary: 투찰 장부·AI 요약 화면의 버튼. 보던 화면(적던 공고)으로 돌려보낸다
+    const bidNo = String(body.bid_no ?? "").trim(), led = `/manage/${sub.id}/ledger`;
+    const sm = `/manage/${sub.id}/summary`;
+    const res = see(body.to === "summary" ? (isSummaryNo(bidNo) ? `${sm}?bid=${encodeURIComponent(bidNo)}&r=bound` : sm) : body.to !== "ledger" ? `${home}?msg=bound` : isBidNo(bidNo) ? `${led}/edit?bid=${encodeURIComponent(bidNo)}&msg=bound` : `${led}?msg=bound`);
     res.headers.set("set-cookie", subCookie(sub.id));
     return res;
   }
@@ -271,9 +302,10 @@ async function act(req, env, c, who, op) {
     if (!b || b.src === "bizinfo") return fail(404, "공고를 찾을 수 없습니다.");
     if (b.ntce_kind === "취소공고") return fail(400, "취소된 공고는 서류함에 담지 않습니다.");
     // 개수 제한과 넣기를 한 문장으로 (동시에 눌러도 200건을 넘지 않게). 이미 담긴 공고는 그대로 둔다
-    const r = await env.DB.prepare(`INSERT INTO saved_bids (sub_id, bid_no, status, memo, remind, created_at)
-      SELECT ?1, ?2, 'review', '', 0, ?3 WHERE (SELECT COUNT(*) FROM saved_bids WHERE sub_id=?1) < ${SAVED_MAX}
-      ON CONFLICT(sub_id, bid_no) DO NOTHING`).bind(sub.id, b.no, new Date().toISOString()).run();
+    // bss_for: 담을 때 이미 공개된 기초금액은 화면에 보이므로 '새로 공개'로 알리지 않는다 (뒤에 바뀌면 알린다)
+    const r = await env.DB.prepare(`INSERT INTO saved_bids (sub_id, bid_no, status, memo, remind, created_at, bss_for)
+      SELECT ?1, ?2, 'review', '', 0, ?3, ?4 WHERE (SELECT COUNT(*) FROM saved_bids WHERE sub_id=?1) < ${SAVED_MAX}
+      ON CONFLICT(sub_id, bid_no) DO NOTHING`).bind(sub.id, b.no, new Date().toISOString(), b.bssamt > 0 ? String(b.bssamt) : "").run();
     if (!r.meta.changes && !(await env.DB.prepare("SELECT 1 FROM saved_bids WHERE sub_id=? AND bid_no=?").bind(sub.id, b.no).first()))
       return fail(409, `서류함에는 ${SAVED_MAX}건까지 담을 수 있습니다. 지난 공고를 빼고 다시 담아 주세요.`);
     // 달력 주소는 처음 담을 때 만들어 둔다 (이미 있으면 그대로)

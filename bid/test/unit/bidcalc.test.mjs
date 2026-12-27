@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import worker from "../../src/index.js";
 import { floorRange, calcRead, calcView, ruleText, calcBox, calcApplies, CALC_NOTE } from "../../src/features/bidcalc.js";
+import { NET_COST_NOTE, netCostApplies, basisExtra } from "../../src/features/calc-core.js";
+import { won } from "../../src/util.js";
 import { CALC_JS } from "../../src/client/calc-js.js";
 import { makeEnv, makeCtx } from "./db.mjs";
 
@@ -180,6 +182,21 @@ function seed(env) {
   ins("N1", "청사 설계 제안", "협상에의한계약", null, JSON.stringify({ techAbltEvlRt: "80", bidPrceEvlRt: "20" }));
 }
 const inline = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/type="application\/ld\+json"/.test(m[1]) && !/\bsrc="\/(app|calc)\.js"/.test(m[1])).length;
+
+test("won: only zeros after the decimal point are dropped (10억 is not 1억)", () => {
+  assert.deepEqual([1e9, 2e9, 1e10, 1.1e9, 1e8, 1.5e8, 123456789012, 9.99e7, 3.3e7].map(won), ["10억원", "20억원", "100억원", "11억원", "1억원", "1.5억원", "1234.57억원", "9,990만원", "3,300만원"]);
+});
+
+test("공사: the calculator and the 기초금액 line say that the 98% 순공사원가 rule is not part of the floor; the 사정률 table does not promise a winning amount", async () => {
+  assert.deepEqual([["공사", 1e9], ["공사", 0], ["공사", 9999999999], ["공사", 1e10], ["용역", 1e9], ["물품", 0]].map((x) => netCostApplies(...x)), [true, true, true, false, false, false]);
+  const b = { id: "Q1-000", kind: "공사", lwlt_rate: 89.745, bssamt: 1000000000, bss_at: "x", rng_lo: -3, rng_hi: 3, a_yn: "N", clse_dt: "2099-01-01 10:00:00" };
+  assert.ok(basisExtra(b).includes("순공사원가 98% 기준은 계산하지 않음, 참고용") && !basisExtra({ ...b, kind: "용역" }).includes("순공사원가") && !basisExtra({ ...b, bssamt: 11000000000 }).includes("순공사원가"));
+  assert.ok(calcBox(b).includes(NET_COST_NOTE) && !calcBox({ ...b, kind: "용역" }).includes(NET_COST_NOTE) && !calcBox({ ...b, bssamt: 11000000000 }).includes(NET_COST_NOTE));
+  const env = makeEnv({ vars: { SITE_URL: "http://127.0.0.1:8790", G2B_MOCK: "1", EMAIL_MOCK: "1", PAYAPP_MOCK: "1" } }), ctx = makeCtx();
+  const h = await (await worker.fetch(new Request("http://127.0.0.1:8790/tools/bid-calc?base=1000000000&range=3&rate=89.745"), env, ctx)).text(); await ctx.done();
+  assert.ok(h.includes('id="calc-net"') && h.includes(NET_COST_NOTE), "the public calculator does not know the kind, so it always says it");
+  assert.ok(h.includes("그 자리에 정해졌을 때 낙찰하한율로 계산한 가장 낮은 금액입니다") && !/낙찰될 수 있는 가장 낮은 금액/.test(h));
+});
 
 test("/tools/bid-calc: public and indexable; a query result is computed on the server, noindex and not cached", async () => {
   const env = makeEnv({ vars: VARS });

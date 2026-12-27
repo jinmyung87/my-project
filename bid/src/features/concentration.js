@@ -138,6 +138,8 @@ async function listPage(env, c) {
   return html(page(env, { title, desc: "나라장터 개찰 결과로 본 기관별 낙찰 집중 업체. 단독 응찰, 점유율, 연속 수주로 매긴 점수.", body, canonical: filtered ? "" : "/concentration", noindex: filtered, extraCss: CONC_CSS }), 200, CACHE);
 }
 
+// 한 기관의 행만 읽는다: +run 은 순위용 인덱스(run, score)를 고르지 못하게 하는 표시다.
+// 이 표시가 없으면 SQLite 가 그 인덱스를 골라 모든 기관의 행(수만 건)을 훑는다. 기본 키(org_cd, …)를 타면 그 기관의 몇 줄만 읽는다
 async function orgPage(env, c, code) {
   const crumb = (t) => `<a href="/">공고 검색</a> › <a href="/concentration">수주 집중도</a> › <span>${esc(t)}</span>`;
   const f = await flags(env);
@@ -145,7 +147,7 @@ async function orgPage(env, c, code) {
   const run = await latestRun(env);
   if (!run) return notReady(env, "기관별 수주 집중도", crumb("기관"));
   let rows = [];
-  try { rows = (await env.HIST.prepare("SELECT * FROM concentration WHERE org_cd = ?1 AND run = ?2 ORDER BY score DESC, wins DESC LIMIT 50").bind(code, run).all()).results || []; } catch { rows = []; }
+  try { rows = (await env.HIST.prepare("SELECT * FROM concentration WHERE org_cd = ?1 AND +run = ?2 ORDER BY score DESC, wins DESC LIMIT 50").bind(code, run).all()).results || []; } catch { rows = []; }
   rows = await withoutOptOut(env, rows);
   const orgName = rows.find((r) => r.org)?.org || code;
   const title = `${orgName} 수주 집중도`;
@@ -176,7 +178,7 @@ export async function concentrationBox(env, orgCd) {
   const run = await latestRun(env);
   if (!run) return "";
   let rows = [];
-  try { rows = (await env.HIST.prepare("SELECT * FROM concentration WHERE org_cd = ?1 AND run = ?2 AND score >= 50 ORDER BY score DESC, wins DESC LIMIT 5").bind(orgCd, run).all()).results || []; } catch { return ""; }
+  try { rows = (await env.HIST.prepare("SELECT * FROM concentration WHERE org_cd = ?1 AND +run = ?2 AND score >= 50 ORDER BY score DESC, wins DESC LIMIT 5").bind(orgCd, run).all()).results || []; } catch { return ""; }
   rows = (await withoutOptOut(env, rows)).slice(0, 3);
   if (!rows.length) return "";
   // 공고 상세는 기능 페이지 CSS 를 싣지 않으므로 상자에 필요한 CSS 를 함께 넣는다 (CSP 는 style 을 허락한다)

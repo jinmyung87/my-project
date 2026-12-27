@@ -88,7 +88,7 @@ export async function billingData(env, url) {
       SUM(CASE WHEN confirmed=1 AND paid_until > ?1 AND EXISTS (SELECT 1 FROM orders o WHERE o.sub_id = subs.id AND o.status='paid') THEN 1 ELSE 0 END) paying,
       COUNT(*) n FROM subs`).bind(nowIso).first(), { live: 0, paying: 0, n: 0 });
   const q = String(url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 120);
-  const subs = await safe(env.DB.prepare(`SELECT s.id, s.email, s.confirmed, s.paid_until, s.created_at, EXISTS (SELECT 1 FROM orders o WHERE o.sub_id = s.id AND o.status='paid') paid
+  const subs = await safe(env.DB.prepare(`SELECT s.id, s.email, s.confirmed, s.paid_until, s.created_at, s.freq, EXISTS (SELECT 1 FROM orders o WHERE o.sub_id = s.id AND o.status='paid') paid
     FROM subs s ${q ? "WHERE s.email LIKE ? ESCAPE '\\'" : ""} ORDER BY s.created_at DESC LIMIT 30`).bind(...(q ? [`%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`] : [])).all().then((r) => r.results), []);
   return { month, total, refunded, pending, orders, counts, subs, q };
 }
@@ -105,7 +105,7 @@ export function billingBody(env, url, d, states) {
     : '<tr><td colspan="7" class="muted">아직 결제가 없습니다.</td></tr>';
   const subRows = d.subs.length ? d.subs.map((s) => {
     const live = s.confirmed && s.paid_until && Date.parse(s.paid_until) > Date.now();
-    return `<tr><td>${esc(s.email)}</td><td>${s.confirmed ? (live ? `<span class="st ok">${s.paid ? "유료" : "체험"} 이용 중</span>` : '<span class="st">끝남</span>') : '<span class="st warn">메일 확인 전</span>'}</td><td>${dt(s.paid_until)}</td><td>${dt(s.created_at)}</td>
+    return `<tr><td>${esc(s.email)}</td><td>${s.confirmed ? (live ? `<span class="st ok">${s.paid ? "유료" : "체험"} 이용 중</span>` : '<span class="st">끝남</span>') : '<span class="st warn">메일 확인 전</span>'}${Number(s.freq) === 3 ? ' <span class="muted">하루 3번</span>' : ""}</td><td>${dt(s.paid_until)}</td><td>${dt(s.created_at)}</td>
       <td>${s.confirmed ? `<form class="inline" method="post" action="/admin/api/billing">${csrfField(env)}<input type="hidden" name="op" value="extend"><input type="hidden" name="id" value="${esc(s.id)}"><input name="days" value="30" size="3" inputmode="numeric" aria-label="연장 일수">일 <button class="btn xs">기간 더하기</button></form>` : '<span class="muted">메일 확인 뒤 조정</span>'}
       ${live ? `<form class="inline" method="post" action="/admin/api/billing" data-confirm="${esc(s.email)} 의 이용 기간을 지금 끝낼까요?">${csrfField(env)}<input type="hidden" name="op" value="end"><input type="hidden" name="id" value="${esc(s.id)}"><button class="btn xs danger">지금 끝내기</button></form>` : ""}</td></tr>`; }).join("")
     : `<tr><td colspan="5" class="muted">${d.q ? "찾는 이메일이 없습니다." : "아직 신청이 없습니다."}</td></tr>`;

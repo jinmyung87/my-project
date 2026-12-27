@@ -1,7 +1,7 @@
 // 작업 반복기 (명세 3.2 Polling, Crash).
 // - hello: 시작할 때와 5분마다. 409(update required)면 UpdateRequired → agent.mjs 가 종료 코드 3 으로 끝낸다.
 // - 비밀값: 시작할 때와 6시간마다 (메모리에만). .env 의 ANTHROPIC_API_KEY 가 있으면 그것이 먼저.
-// - claim: 15초마다, 일이 없으면 60초까지 늘린다. 동시에 MAX_CONCURRENCY(2)개, ai_proposal 은 1개까지.
+// - claim: 15초마다, 일이 없으면 60초까지 늘린다. 동시에 MAX_CONCURRENCY(2)개, AI 작업(ai_proposal·ai_summary)은 합쳐서 1개까지.
 // - 작업마다 30초 하트비트. 응답이 cancel 이면 AbortController 로 멈춘다.
 // - 끝나면 complete, 오류면 fail(retryable). 취소면 아무것도 보내지 않는다. 작업 폴더는 항상 지운다.
 import { mkdirSync, rmSync } from "node:fs";
@@ -19,6 +19,7 @@ import { PROMPT_DIR } from "./prompts.mjs";
 export class UpdateRequired extends Error { constructor() { super("Worker 가 공용 코드 갱신을 요구합니다 (update required). update.ps1 을 실행해 주세요."); } }
 
 const NEEDS_SHARED = new Set(["backfill_g2b", "collect_agency", "collect_bidders"]);
+const AI_TYPES = new Set(["ai_proposal", "ai_summary"]);
 
 export class Agent {
   /**
@@ -102,10 +103,10 @@ export class Agent {
 
   /** 지금 받을 수 있는 작업 종류 */
   wantTypes() {
-    const busyAi = [...this.running.values()].some((r) => r.type === "ai_proposal");
+    const busyAi = [...this.running.values()].some((r) => AI_TYPES.has(r.type));
     return Object.keys(this.handlers).filter((t) => {
       if (NEEDS_SHARED.has(t) && !this.o.shared) return false;
-      if (t === "ai_proposal" && (busyAi || this.settings.ai_enabled === false || this.settings.ai_enabled === "0")) return false;
+      if (AI_TYPES.has(t) && (busyAi || this.settings.ai_enabled === false || this.settings.ai_enabled === "0")) return false;
       return true;
     });
   }
@@ -153,6 +154,7 @@ export class Agent {
       } finally { beating = false; }
     }, cfg.HEARTBEAT_MS);
     const t0 = Date.now();
+    let spent = 0; // 처리기가 끝난 뒤(complete 보고 실패 등)에도 비용을 잃지 않게 적어 둔다
     log.info("job", `시작 ${job.type} ${job.id}`, job.payload);
     try {
       mkdirSync(workDir, { recursive: true });
@@ -166,20 +168,27 @@ export class Agent {
         defender: this.o.defender || ((f) => defenderScan(f)),
       };
       const out = (await handler(ctx)) || {};
+      spent = Number(out.cost_usd) || 0;
       if (canceled || ac.signal.aborted) throw new CancelError();
       await api.complete(job.id, { result: out.result ?? null, result_key: out.result_key ?? null, cost_usd: Number(out.cost_usd) || 0 });
       log.info("job", `완료 ${job.type} ${job.id} (${Math.round((Date.now() - t0) / 1000)}초)`);
       return { ok: true, out };
     } catch (e) {
+      const cost = Number(e.cost_usd) || spent; // AI 를 부른 뒤 실패한 작업의 비용도 월 예산에 들어가야 한다
       if (this.stopped && !canceled) {
         // 에이전트를 끄는 중: 다시 줄 수 있게 알린다 (안 알려도 10분 뒤 Worker 가 되돌린다)
-        try { await api.fail(job.id, "에이전트 종료로 중단", true); } catch {}
+        try { await api.fail(job.id, "에이전트 종료로 중단", true, cost); } catch {}
         return { ok: false, stopped: true };
       }
-      if (e instanceof CancelError || canceled) { log.warn("job", `취소됨 ${job.type} ${job.id}`); return { ok: false, canceled: true }; }
+      if (e instanceof CancelError || canceled) {
+        log.warn("job", `취소됨 ${job.type} ${job.id}`);
+        // 취소된 작업은 보고하지 않는다. 이미 쓴 비용이 있을 때만 알린다 (Worker 는 409 로 답하지만 비용은 더해 둔다)
+        if (cost > 0) { try { await api.fail(job.id, "취소됨", false, cost); } catch {} }
+        return { ok: false, canceled: true };
+      }
       const retryable = e instanceof JobError ? e.retryable : true;
       log.error("job", `실패 ${job.type} ${job.id}: ${e.message}`);
-      try { await api.fail(job.id, e.message, retryable); } catch (e2) { log.warn("job", `fail 보고 실패: ${e2.message}`); }
+      try { await api.fail(job.id, e.message, retryable, cost); } catch (e2) { log.warn("job", `fail 보고 실패: ${e2.message}`); }
       return { ok: false, error: e.message };
     } finally {
       clearInterval(hb);

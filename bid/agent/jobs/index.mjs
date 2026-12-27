@@ -6,6 +6,7 @@ import { collectAgency } from "./agency.mjs";
 import { collectBidders } from "./bidders.mjs";
 import { computeStats } from "./stats.mjs";
 import { aiProposal } from "./proposal.mjs";
+import { aiSummary } from "./summary.mjs";
 
 export const HANDLERS = Object.freeze({
   backfill_g2b: backfillG2b,
@@ -15,6 +16,7 @@ export const HANDLERS = Object.freeze({
   collect_bidders: collectBidders,
   compute_stats: computeStats,
   ai_proposal: aiProposal,
+  ai_summary: aiSummary,
 });
 
 export const JOB_TYPES = Object.keys(HANDLERS);

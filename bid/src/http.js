@@ -22,6 +22,7 @@ export const isLocal = (url) => LOCAL_HOSTS.includes(url.hostname);
 // form-action 에는 SITE_URL 도 넣는다: 확인·멈추기 폼의 303 이동이 SITE_URL 로 가므로, 접속한 주소와 다를 때 브라우저가 막지 않게 한다.
 // 공개 페이지에는 Cloudflare 웹 분석(방문 통계) 스크립트 하나만 더 허락한다. Cloudflare 가 응답에 자동으로 끼워 넣으므로
 // 막으면 모든 페이지에 콘솔 오류가 남는다. 로그인·관리 페이지(캐시 금지)는 'self' 만 두고, 끼워 넣기 자체를 no-transform 으로 막는다.
+// [바로 알림] 홈 화면 정보(/manifest.webmanifest)는 모든 페이지에서 'self' 만. 서비스 워커(/sw.js)는 켜는 단추가 있는 캐시 금지 페이지에서만 등록할 수 있다.
 export const CF_BEACON = { script: "https://static.cloudflareinsights.com", connect: "https://cloudflareinsights.com" };
 export const isPrivate = (res) => (res.headers.get("cache-control") || "").includes("private");
 export function cspFor(env, res) {
@@ -31,7 +32,7 @@ export function cspFor(env, res) {
   if (env.ADSENSE_CLIENT && !priv) return `object-src 'none'; base-uri 'none'; ${formAction}; frame-ancestors 'none'`;
   const script = priv ? "'self'" : `'self' ${CF_BEACON.script}`;
   const connect = priv ? "'self'" : `'self' ${CF_BEACON.connect}`;
-  return `default-src 'none'; script-src ${script}; style-src 'unsafe-inline'; img-src 'self' data:; connect-src ${connect}; ${formAction}; base-uri 'none'; frame-ancestors 'none'`;
+  return `default-src 'none'; script-src ${script}; worker-src ${priv ? "'self'" : "'none'"}; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src ${connect}; ${formAction}; base-uri 'none'; frame-ancestors 'none'`;
 }
 
 // ---------------------------------------------------------------- 목(mock) 안전장치
@@ -58,6 +59,7 @@ export function bodyCap(p, m = "POST") {
   if (p === "/api/agent/files") return { max: 95 * 1024 * 1024, stream: true };      // PUT, content-length 필수(411)
   if (p === "/api/agent/rows") return { max: 2 * 1024 * 1024, stream: false };
   if (p.startsWith("/api/agent/proposal/")) return { max: 1024 * 1024, stream: false };
+  if (/^\/api\/agent\/bids\/[^/]+\/summary$/.test(p)) return { max: 256 * 1024, stream: false }; // PUT, AI 공고 요약 (한글 글자당 3바이트)
   if (p.startsWith("/api/agent/")) return { max: 64 * 1024, stream: false };
   if (p === "/admin/api/prompts" || p.startsWith("/admin/api/prompts/")) return { max: 256 * 1024, stream: false }; // 프롬프트 본문은 16KB 를 넘을 수 있다
   if (p.startsWith("/admin/api/")) return { max: 16 * 1024, stream: false };

@@ -8,7 +8,7 @@
 // 크론이 meta 'agency_fields:<src>' 에 키 이름만(값 없이) 남긴다.
 import { SOURCE_HOSTS, isAllowedAttachUrl } from "./urls.js";
 import { str, num, normDt, normDate, stripPersonal, digits } from "./normalize.js";
-import { shortRegion, REGIONS } from "./region.js";
+import { sidosOf, REGIONS } from "./region.js";
 
 export { SOURCE_HOSTS };
 export const AGENCY_SOURCES = ["lh", "d2b", "kogas", "kwater", "self", "bizinfo"];
@@ -175,4 +175,4 @@ export const enabledSources = (v) => [...new Set(String(v || "").split(/[\s,]+/)
 export const fieldNames = (items) => [...new Set((items || []).slice(0, 5).flatMap((it) => Object.keys(stripPersonal(it || {}))))].sort().slice(0, 60);
 
 // 지역 문자열 → 시/도 약칭 목록 (CSV 제한지역목록 등)
-export const sidoList = (s) => [...new Set(String(s || "").split(/[,/|]/).map((x) => shortRegion(x)).filter((x) => REGIONS.includes(x)))];
+export const sidoList = (s) => [...new Set(String(s || "").split(/[,/|]/).flatMap((x) => sidosOf(x)).filter((x) => REGIONS.includes(x)))];

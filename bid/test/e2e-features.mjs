@@ -14,7 +14,7 @@ const TOKEN = process.env.AGENT_TOKEN || "test-agent-token";
 const SECRET = process.env.SESSION_SECRET || "dev-session-secret";
 let passed = 0;
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
-const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/\s*\n\s*/g, " ").replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
+const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`node node_modules/wrangler/bin/wrangler.js d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/\s*\n\s*/g, " ").replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q, db) => { for (let i = 0; ; i++) { try { return sqlOnce(q, db); } catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 const browser = () => client((u, i) => fetch(u, i), BASE);
 const kst = (d = new Date()) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
@@ -26,7 +26,9 @@ const inlineJs = (t) => [...t.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/ty
   + [...t.matchAll(/<[a-zA-Z][^>]*>/g)].filter((m) => /\son[a-z]+\s*=/i.test(m[0].replace(/"[^"]*"|'[^']*'/g, '""'))).length;
 const strictCsp = (res) => { const c = res.headers.get("content-security-policy") || ""; return c.includes("default-src 'none'") && /script-src 'self'( https:\/\/static\.cloudflareinsights\.com)?;/.test(c) && c.includes("frame-ancestors 'none'"); };
 const inert = (t) => !t.includes("<script>alert(1)") && !t.includes("<img src=x onerror");
-const cron = async (c) => { await fetch(`${BASE}/__scheduled?cron=${encodeURIComponent(c)}`); await new Promise((r) => setTimeout(r, 2000)); };
+const cron1 = async (c) => { await fetch(`${BASE}/__scheduled?cron=${encodeURIComponent(c)}`); await new Promise((r) => setTimeout(r, 2000)); };
+// 아침 일은 실행 하나의 몫이 차면 5분 뒤 실행이 이어받는다 (src/morning.js). 손으로 부르는 식 뒤에 배포된 식을 한 번 더 부른다 (다 끝났으면 아무 일도 하지 않는다)
+const cron = async (c) => { await cron1(c); if (c === "0 22 * * *") await cron1("*/5 22 * * *"); };
 const agent = (p, body, method = "POST", extra = {}) => fetch(BASE + p, { method, redirect: "manual", headers: { authorization: `Bearer ${TOKEN}`, "x-agent-id": "e2ef-pc", ...(body && typeof body === "object" && !(body instanceof Uint8Array) ? { "content-type": "application/json" } : {}), ...extra }, body: body == null ? undefined : body instanceof Uint8Array || typeof body === "string" ? body : JSON.stringify(body) });
 
 // ---------------------------------------------------------------- 준비
@@ -127,6 +129,11 @@ const mb = sql("SELECT subject, html FROM outbox WHERE to_email='e2ef-b@example.
 ok(ma && / · (사전규격|유찰·재공고) \d+건$/.test(ma.subject), `linked sub: subject ends with the first section (${ma?.subject})`);
 ok(ma.html.includes("사전규격") && ma.html.includes("유찰·재공고") && inert(ma.html), "linked sub: 사전규격 and 유찰·재공고 sections, escaped");
 ok(!ma.html.includes("해운대구"), "elig=1 hides the bid the company cannot enter");
+{
+  const am = JSON.parse(sql("SELECT v FROM meta WHERE k='morning'")[0].v), n = sql("SELECT COUNT(*) AS n FROM outbox")[0].n;
+  await cron1("*/5 22 * * *");
+  ok(am.mail.end === 1 && am.report === "ok" && am.clean === "ok" && am.top === "ok" && am.lock === 0 && sql("SELECT COUNT(*) AS n FROM outbox")[0].n === n, "morning: mails, report and cleanup are done and noted; a later run of the same morning sends nothing");
+}
 ok(mb && !/사전규격|유찰·재공고/.test(mb.subject) && !mb.html.includes("사전규격") && mb.html.includes("해운대구"), "email-only sub keeps the old format");
 
 // ---------------------------------------------------------------- 4) 경쟁사·업체·계약 만료
@@ -220,6 +227,192 @@ if (probe.headers.get("x-rows-read") != null) {
     ok(rr <= n, `read budget ${p}: ${rr} rows <= ${n}`);
   }
 } else console.log("skip - read budget (server has no DEBUG_ROWS_READ=1)");
+
+// ---------------------------------------------------------------- [낮 발송] 받는 횟수 고르기, 낮 12시·16시 크론
+{
+  const DID = "e2ef" + "d".repeat(28), OID = "e2ef" + "0".repeat(28);
+  const af = await (await guest.get("/alerts")).text();
+  ok(af.includes("<legend>받는 횟수</legend>") && af.includes('name="freq" value="1" checked') && af.includes("하루 3번 (아침 7시 + 낮 12시·오후 4시, 새 소식이 있을 때만)") && !/실시간/.test(af), "/alerts form: 받는 횟수, once a day by default");
+  // 지난 메일을 방금(5초 전) 받은 구독: 앞에서 넣은 E2EF 공고는 이미 받은 것이 되고, 아래에서 넣는 공고만 새 공고가 된다
+  const until2 = new Date(Date.now() + 10 * 864e5).toISOString(), justNow = new Date(Date.now() - 5000).toISOString();
+  sql(`INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent) VALUES ('${DID}','e2ef-d@example.com','E2EF',1,'${until2}','${created}','${justNow}');
+    INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent) VALUES ('${OID}','e2ef-o@example.com','E2EF',1,'${until2}','${created}','${justNow}');`);
+  const sv = await fetch(`${BASE}/api/sub/${DID}`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ keywords: "E2EF", detail: 1, freq: 3 }) });
+  const bad = await fetch(`${BASE}/api/sub/${OID}`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ keywords: "E2EF", detail: 1, freq: 9 }) });
+  ok(sv.status === 200 && bad.status === 200 && sql(`SELECT freq FROM subs WHERE id='${DID}'`)[0].freq === 3 && sql(`SELECT freq FROM subs WHERE id='${OID}'`)[0].freq === 1, "manage save: freq 3 stored, any other value becomes 1");
+  const mg = await (await guest.get(`/manage/${DID}`)).text();
+  ok(mg.includes('name="freq" value="3" checked') && mg.includes("받는 횟수: 하루 3번") && mg.includes('id="freq-next"') && mg.includes("그다음 발송(아침 7시·낮 12시·오후 4시) 때 보내드립니다"), "manage page shows the current choice");
+  ok(af.includes("다음 발송(오후 4시 또는 다음 날 아침 7시)으로 넘어갈 수 있습니다") && mg.includes("알림 메일(아침·낮)을 30일 쉽니다") && !mg.includes("아침 메일만"), "form says a daytime mail can move to the next slot; pause wording covers daytime mails too");
+  const appjs = await (await guest.get("/app.js")).text();
+  ok(appjs.includes('$("freq-now")'), "app script updates the status line after a save");
+  sql(`INSERT INTO bids (id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,category,ntce_dt,clse_dt,regions,licenses,first_seen,updated_at,src,attach) VALUES ${bid("E2EF9-000", "E2EF 낮에 올라온 청소 용역", "")}`.replace(`'${T}','${T}','g2b'`, `'${kst()}','${kst()}','g2b'`));
+  await cron("0 3,7 * * *");
+  const dm = sql("SELECT subject, html FROM outbox WHERE to_email='e2ef-d@example.com' ORDER BY id");
+  ok(dm.length === 1 && dm[0].subject.startsWith("[입찰알리미 낮 소식] E2EF 낮에 올라온 청소 용역") && dm[0].html.includes("마감 임박 알림과 서류함 일정은 아침 7시 메일") && !dm[0].html.includes("48시간") && inert(dm[0].html), `day mail: new notice only, marked as a daytime mail (${dm[0]?.subject})`);
+  ok(sql("SELECT COUNT(*) AS n FROM outbox WHERE to_email LIKE 'e2ef%' AND subject LIKE '[입찰알리미 낮 소식]%'")[0].n === 1, "once-a-day subs get no daytime mail");
+  const st = sql(`SELECT last_sent, day_sent FROM subs WHERE id='${DID}'`)[0];
+  ok(st.last_sent === justNow && !!st.day_sent, "day send writes day_sent and leaves last_sent (morning) alone");
+  await cron("0 3,7 * * *");
+  ok(sql("SELECT COUNT(*) AS n FROM outbox WHERE to_email='e2ef-d@example.com'")[0].n === 1, "nothing new at the next slot: no second mail");
+  sql(`DELETE FROM bids WHERE id='E2EF9-000'; DELETE FROM subs WHERE id IN ('${DID}','${OID}');`);
+}
+
+// ---------------------------------------------------------------- [읽기 비용·지역·연습용] 합쳐진 시·도, 가상입찰, 세어 둔 건수
+{
+  const M = "전남광주통합특별시", rows = [["E2EFR1-000", "E2EF 통합시 전체 청소", M], ["E2EFR2-000", "E2EF 광산구 청소", M + " 광산구"], ["E2EFR3-000", "E2EF 목포시 청소", M + " 목포시"], ["E2EFR4-000", "E2EF 경기 광주시 청소", "경기도 광주시"], ["E2EFP1-000", "(가상입찰) E2EF 연습 청소", ""]];
+  sql(`INSERT INTO bids (id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,category,ntce_dt,clse_dt,regions,licenses,first_seen,updated_at,src,attach) VALUES ${rows.map(([id, name, r]) => bid(id, name, r)).join(",")}`);
+  const ids = (h) => rows.map(([id]) => id).filter((id) => h.includes(`/bid/${id}`)).join();
+  const find = async (r) => ids(await (await guest.get(`/?q=E2EF&region=${encodeURIComponent(r)}`)).text());
+  ok(await find("광주") === "E2EFR1-000,E2EFR2-000" && await find("전남") === "E2EFR1-000,E2EFR3-000" && await find("경기") === "E2EFR4-000", "merged region: 광산구 -> 광주, 목포시 -> 전남, whole region -> both; 경기도 광주시 is 경기");
+  const gu = await (await guest.get("/bid/E2EFR2-000")).text(), whole = await (await guest.get("/bid/E2EFR1-000")).text();
+  ok(gu.includes(`href="/region/${encodeURIComponent("광주")}"`) && whole.includes(`href="/region/${encodeURIComponent("광주")}"`) && whole.includes(`href="/region/${encodeURIComponent("전남")}"`), "detail page links to the right region lists");
+  const pr = await guest.get("/bid/E2EFP1-000"), ph = await pr.text();
+  ok(pr.status === 200 && ph.includes("연습용 공고(가상입찰)입니다") && /<meta name="robots" content="noindex/.test(ph) && strictCsp(pr), "practice notice: reachable, labelled, noindex");
+  const pages = await Promise.all(["/?q=E2EF", "/?sort=clse", "/alerts?q=E2EF", "/sitemap-bids-1.xml"].map(async (p) => (await guest.get(p)).text()));
+  ok(pages.every((h) => !h.includes("E2EFP1-000")) && pages[0].includes("E2EFR2-000") && pages[3].includes("E2EFR2-000"), "practice notice is in no list, sample or sitemap");
+  await cron("7 * * * *");
+  const counts = JSON.parse(sql("SELECT v FROM meta WHERE k='counts'")[0].v).n;
+  const land = await (await guest.get(`/region/${encodeURIComponent("광주")}`)).text();
+  ok(counts["r:광주"][0] > 0 && land.includes(`${counts["r:광주"][0].toLocaleString("ko-KR")}건`), "region page shows the count the hourly cron stored");
+  const long = await guest.get("/?q=" + encodeURIComponent("가나다라마바사아자차카타파하거너더러"));
+  ok(long.status === 200, "an 18-letter search word is not an error");
+  sql("DELETE FROM bids WHERE id LIKE 'E2EFR%' OR id LIKE 'E2EFP%'");
+}
+
+// ---------------------------------------------------------------- [기초금액] 매시 25분 수집, 계산기 자동 채움, 사정률 표, 서류함 알림
+{
+  sql("DELETE FROM meta WHERE k LIKE 'basis!_%' ESCAPE '!' OR k LIKE 'svc:basis!_%' ESCAPE '!'");
+  const n0 = sql("SELECT COUNT(*) AS n FROM bids")[0].n;
+  await cron("25 * * * *");
+  const sv = sql("SELECT k, v FROM meta WHERE k LIKE 'svc:basis!_%' ESCAPE '!'");
+  ok(sv.length === 4 && sv.every((r) => JSON.parse(r.v).state === "ok"), `basis cron: four operations recorded (${sv.map((r) => r.k).join()})`);
+  ok(sql("SELECT COUNT(*) AS n FROM bids")[0].n === n0, "basis cron adds no notices");
+  const BID9 = "e2ef" + "b".repeat(28), until = new Date(Date.now() + 10 * 864e5).toISOString(), now5 = new Date(Date.now() - 5000).toISOString();
+  sql(`INSERT INTO bids (id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,category,ntce_dt,clse_dt,regions,licenses,first_seen,updated_at,src,attach) VALUES ${bid("E2EFB1-000", "E2EF 기초금액 청소 용역", "")};
+    UPDATE bids SET award_method='적격심사제', lwlt_rate=87.745 WHERE id='E2EFB1-000';
+    INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent,freq) VALUES ('${BID9}','e2ef-bss@example.com','E2EF없는말',1,'${until}','${now5}','${now5}',3);`);
+  const before = await (await guest.get("/bid/E2EFB1-000")).text();
+  ok(before.includes("data-calc") && !before.includes("basis-fact") && !/name="range"[^>]*checked/.test(before), "no base amount yet: the calculator asks as before");
+  const saved = await fetch(`${BASE}/api/sub/${BID9}/save`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ bid_no: "E2EFB1" }) });
+  ok(saved.status === 200, "notice saved");
+  sql("UPDATE bids SET bssamt=110000000, bss_open_dt='2026-12-08 14:00:00', rng_lo=-3, rng_hi=3, bss_at='x' WHERE id='E2EFB1-000'");
+  const FLOOR = "93,623,915원 ~ 99,415,085원"; // 110,000,000 × 97%·103% × 87.745%
+  const br = await guest.get("/tools/bid-calc?bid=E2EFB1-000"), bh = await br.text();
+  ok(bh.includes("나라장터에 등록된 기초금액 <b>110,000,000원</b>") && bh.includes(`<td data-o="floor">${FLOOR}</td>`) && bh.includes('<th scope="row">100%</th>') && inlineJs(bh) === 0 && strictCsp(br), "calculator opened from a notice: filled in and computed on the server");
+  const own = await (await guest.get("/tools/bid-calc?bid=E2EFB1-000&base=110000000&range=n%3A-3%3A3&rate=87.745&s=99.8765")).text();
+  ok(own.includes("99.8765% (직접 넣은 값)") && own.includes("추첨"), "typed 사정률 works without scripts");
+  await cron("0 3,7 * * *"); await cron("0 3,7 * * *");
+  const bm = sql("SELECT subject, html FROM outbox WHERE to_email='e2ef-bss@example.com'");
+  ok(bm.length === 1 && bm[0].subject === "[입찰알리미 낮 소식] 기초금액 공개 · E2EF 기초금액 청소 용역" && bm[0].html.includes(`(하한가 범위 ${FLOOR}, 참고용)`) && inert(bm[0].html), `base amount announced once (${bm.map((x) => x.subject).join(" / ")})`);
+  ok((await (await guest.get(`/manage/${BID9}/saved`)).text()).includes("기초금액 <b>110,000,000원</b>"), "saved list shows the base amount");
+  sql(`DELETE FROM saved_bids WHERE sub_id='${BID9}'; DELETE FROM subs WHERE id='${BID9}'; DELETE FROM bids WHERE id='E2EFB1-000';`);
+}
+
+// ---------------------------------------------------------------- [투찰 장부] 적기, 계산, 비교, CSV, 개찰 결과 메일 한 번, 만료, 삭제
+{
+  const BID10 = "e2ef" + "c".repeat(28), until = new Date(Date.now() + 10 * 864e5).toISOString(), now5 = new Date(Date.now() - 5000).toISOString(), OPENED = kst(new Date(Date.now() - 864e5));
+  sql(`DELETE FROM ledger WHERE sub_id='${BID10}';
+    INSERT INTO bids (id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,category,ntce_dt,clse_dt,regions,licenses,first_seen,updated_at,src,attach) VALUES ${bid("E2EFL1-000", "E2EF 장부 도로 정비 공사", "")};
+    UPDATE bids SET kind='공사', lwlt_rate=89.745, bssamt=55000000, rng_lo=-3, rng_hi=3, a_yn='N', bss_at='x', openg_dt='${OPENED}' WHERE id='E2EFL1-000';
+    INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent,freq) VALUES ('${BID10}','e2ef-l@example.com','E2EF없는말',1,'${until}','${now5}','${now5}',3);`);
+  const lg = browser(), post = (p, f, origin = BASE) => fetch(`${BASE}/api/sub/${BID10}/${p}`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin }, body: new URLSearchParams({ bid_no: "E2EFL1", base: "55,000,000", rng_lo: "-3", rng_hi: "3", rate: "89.745", ...f }).toString() });
+  await lg.get(`/manage/${BID10}`);
+  const lb = await (await lg.get("/bid/E2EFL1-000")).text();
+  ok(lb.includes('id="ledger-btn"') && !lb.includes(BID10), "bid page links to the ledger without showing the manage address");
+  const er = await lg.get(`/manage/${BID10}/ledger/edit?bid=E2EFL1`), eh = await er.text();
+  ok(er.status === 200 && eh.includes('value="55,000,000"') && eh.includes('value="89.745"') && /id="lg-my_s"[^>]*value=""/.test(eh) && eh.includes("noindex") && /no-store/.test(er.headers.get("cache-control")) && inlineJs(eh) === 0 && strictCsp(er), "ledger form: filled from the notice, my own cells left empty");
+  ok(eh.includes('id="ledger-who"') && eh.includes("e2***@example.com") && !eh.includes("e2ef-l@example.com") && !eh.includes('id="bound-other"') && eh.includes("순공사원가"), "ledger form says whose ledger it is (masked) and names the 98% rule for 공사");
+  const OTHER = "e2ef" + "9".repeat(28);
+  sql(`INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent) VALUES ('${OTHER}','zz-other@example.com','E2EF없는말',1,'${until}','${now5}','${now5}');`);
+  const oh = await (await fetch(`${BASE}/manage/${BID10}/ledger`, { headers: { cookie: `__Host-m=${OTHER}` } })).text();
+  ok(oh.includes('id="bound-other"') && oh.includes("zz***@example.com") && oh.includes('name="to" value="ledger"') && !oh.includes(OTHER), "a browser bound to another alert is told on the ledger page and can switch");
+  sql(`DELETE FROM subs WHERE id='${OTHER}'`);
+  ok((await post("ledger", { my_s: "99.8765" }, "https://evil.example")).status === 403, "ledger write from another site refused");
+  ok((await post("ledger", { my_s: "abc" })).status === 400, "bad 사정률 refused");
+  ok((await post("ledger", { my_s: "99.8765", memo: XSS })).status === 303 && sql(`SELECT my_amt FROM ledger WHERE sub_id='${BID10}'`)[0].my_amt === 49298791, "사정률 typed, amount computed on the server");
+  const lh = await (await lg.get(`/manage/${BID10}/ledger`)).text();
+  ok(lh.includes("49,298,791원") && inert(lh) && inlineJs(lh) === 0 && !/실시간|예측|추천/.test(lh), "ledger list renders, memo escaped");
+  // 유찰 뒤 재입찰이 진행 중이면 유찰로 알리지 않고, 재입찰의 낙찰 결과가 나오면 알린다
+  sql(`INSERT INTO awards (id,no,ord,kind,name,openg_dt,prtcpt_n,winner_bizno,winner_nm,amt,rate,status,updated_at) VALUES ('E2EFL1-000-0-000','E2EFL1','000','공사','E2EF 장부','${OPENED}',1,'','',NULL,NULL,'nobid','${now5}'),('E2EFL1-000-0-001','E2EFL1','000','공사','E2EF 장부','${OPENED}',31,'','',NULL,NULL,'opened','${now5}');`, "bid-hist");
+  await cron("0 3,7 * * *");
+  ok(sql("SELECT COUNT(*) AS n FROM outbox WHERE to_email='e2ef-l@example.com'")[0].n === 0 && sql(`SELECT result FROM ledger WHERE sub_id='${BID10}'`)[0].result === "", "유찰 with a running 재입찰 is not told as the result");
+  sql("UPDATE awards SET status='awarded', winner_bizno='9990001111', winner_nm='E2EF낙찰건설', amt=49500000, rate=89.837 WHERE id='E2EFL1-000-0-001'", "bid-hist");
+  await cron("0 3,7 * * *"); await cron("0 3,7 * * *");
+  const lm = sql("SELECT subject, html FROM outbox WHERE to_email='e2ef-l@example.com'");
+  ok(lm.length === 1 && lm[0].subject.includes("개찰 결과 · E2EF 장부") && lm[0].html.includes("낙찰금액 49,500,000원") && inert(lm[0].html), `opening result mailed once (${lm.map((x) => x.subject).join(" / ")})`);
+  await post("ledger", { my_s: "99.8765", my_amt: "49,298,791", win_amt: "49,500,000", bidders: "31", plan_price: "55,100,000" });
+  const lr = sql(`SELECT result, result_src, win_amt FROM ledger WHERE sub_id='${BID10}'`)[0];
+  ok(lr.result === "under" && lr.result_src === "g2b" && lr.win_amt === 49500000, "result filled from the award row; 예정가격 typed by hand gives 하한 미달");
+  ok((await (await lg.get(`/manage/${BID10}/ledger?r=under`)).text()).includes("실제 사정률 <b>100.1818%</b>"), "actual 사정률 shown");
+  const cr = await lg.get(`/manage/${BID10}/ledger.csv`), cb = Buffer.from(await cr.arrayBuffer());
+  ok(cr.status === 200 && cb[0] === 0xef && cb[1] === 0xbb && cb.toString("utf8").includes("49298791") && /attachment/.test(cr.headers.get("content-disposition")) && /no-store/.test(cr.headers.get("cache-control")), "CSV with BOM downloads");
+  sql(`UPDATE subs SET paid_until='2026-01-01T00:00:00.000Z' WHERE id='${BID10}'`);
+  ok((await post("ledger", { my_s: "99" })).status === 403 && (await lg.get(`/manage/${BID10}/ledger`)).status === 200 && (await lg.get(`/manage/${BID10}/ledger.csv`)).status === 200, "expired: view and download only");
+  await fetch(`${BASE}/unsubscribe/${BID10}`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: "" });
+  ok(sql(`SELECT COUNT(*) AS n FROM ledger WHERE sub_id='${BID10}'`)[0].n === 0, "unsubscribe deletes the ledger");
+  sql(`DELETE FROM ledger WHERE sub_id='${BID10}'; DELETE FROM subs WHERE id='${BID10}'; DELETE FROM bids WHERE id='E2EFL1-000';`);
+  sql("DELETE FROM awards WHERE id LIKE 'E2EFL%'", "bid-hist");
+}
+
+// ---------------------------------------------------------------- [바로 알림] 기기 켜기·지우기·시험, 매시 25분 발송(밤에는 쉼), 화면 파일, 삭제
+{
+  const BID11 = "e2ef" + "d".repeat(28), until = new Date(Date.now() + 10 * 864e5).toISOString(), hourAgo = new Date(Date.now() - 3600e3).toISOString();
+  sql(`DELETE FROM push_subs WHERE sub_id='${BID11}'; DELETE FROM outbox WHERE to_email LIKE 'push:%'; DELETE FROM meta WHERE k='push_cursor'; DELETE FROM rl WHERE k LIKE 'push%';
+    INSERT INTO bids (id,no,ord,kind,name,org,dminstt,ntce_kind,contract_method,presmpt,category,ntce_dt,clse_dt,regions,licenses,first_seen,updated_at,src,attach) VALUES ${bid("E2EFW1-000", "E2EF 바로알림표 청소 용역", "")};
+    INSERT INTO subs (id,email,keywords,confirmed,paid_until,created_at,last_sent) VALUES ('${BID11}','e2ef-w@example.com','바로알림표',1,'${until}','${hourAgo}','${hourAgo}');`);
+  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const dev = { endpoint: `https://fcm.googleapis.com/fcm/send/e2ef-${Date.now()}`, p256dh: Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url"), auth: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url") };
+  const pb = browser(), post = (op, d, origin = BASE) => fetch(`${BASE}/api/sub/${BID11}/${op}`, { method: "POST", redirect: "manual", headers: { "content-type": "application/json", origin }, body: JSON.stringify(d) });
+  const pr = await pb.get(`/manage/${BID11}`), ph = await pr.text();
+  ok(ph.includes('id="push-card"') && /data-key="[\w-]{87}"/.test(ph) && ph.includes("보통 한 시간 안에") && inlineJs(ph) === 0 && strictCsp(pr) && /worker-src 'self'/.test(pr.headers.get("content-security-policy")) && !/실시간|예측|추천/.test(ph), "manage page offers push notices (needs APP_ENC_KEY)");
+  const sw = await guest.get("/sw.js"), mf = await guest.get("/manifest.webmanifest"), ic = await guest.get("/icon-192.png");
+  ok(sw.status === 200 && /javascript/.test(sw.headers.get("content-type")) && (await mf.json()).icons.length === 2 && ic.headers.get("content-type") === "image/png", "service worker, web manifest and icon are served");
+  ok((await post("push", dev, "https://evil.example")).status === 403 && (await post("push", { ...dev, endpoint: "https://127.0.0.1/hook/aaaaaaaa" })).status === 400 && (await post("push", { ...dev, auth: "AAAA" })).status === 400, "other origins, unknown push hosts and bad keys refused");
+  const on = await post("push", dev);
+  ok(on.status === 200 && (on.headers.get("set-cookie") || "").startsWith(`__Host-m=${BID11};`) && (await on.json()).bound === false && sql(`SELECT COUNT(*) AS n FROM push_subs WHERE sub_id='${BID11}'`)[0].n === 1, "device registered");
+  ok((await post("push-test", {})).status === 200, "test notice accepted");
+  sql(`UPDATE subs SET push_mark='${hourAgo}' WHERE id='${BID11}'`);
+  await cron("25 * * * *"); await cron("25 * * * *");
+  const hour = new Date(Date.now() + 9 * 3600e3).getUTCHours(), night = hour >= 21 || hour < 7;
+  const pm = sql("SELECT subject, html FROM outbox WHERE to_email LIKE 'push:%' ORDER BY id"), mark = sql(`SELECT push_mark, last_sent FROM subs WHERE id='${BID11}'`)[0];
+  ok(pm[0]?.subject === "시험 알림" && (night ? pm.length === 1 && mark.push_mark === hourAgo : pm.length === 2 && pm[1].subject === "새 공고 1건" && JSON.parse(pm[1].html).u === "/bid/E2EFW1-000" && mark.push_mark > hourAgo), `hourly push: ${night ? "quiet at night, the mark stays" : "one notice, once"} (${pm.map((x) => x.subject).join(" / ")})`);
+  ok(mark.last_sent === hourAgo && !pm.some((x) => x.html.includes(BID11)), "mail state untouched; the manage address is not in the message");
+  const go = await pb.get(`/manage?since=${Math.floor(Date.parse(hourAgo) / 60e3)}`);
+  ok(go.status === 303 && go.headers.get("location").startsWith(`/manage/${BID11}?since=`) && (await browser().get("/manage")).status === 404, "/manage resolves the subscription through the cookie only");
+  ok((await (await pb.get(go.headers.get("location").split("#")[0])).text()).includes('id="fresh"'), "opened from a notice: what came in since is listed first");
+  ok((await (await pb.get(`/manage/${BID11}/saved`)).text()).includes(`/manage/${BID11}#push-card`), "saved page links to the push section");
+  await fetch(`${BASE}/unsubscribe/${BID11}`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: "" });
+  ok(sql(`SELECT COUNT(*) AS n FROM push_subs WHERE sub_id='${BID11}'`)[0].n === 0, "unsubscribe deletes the devices");
+  sql(`DELETE FROM subs WHERE id='${BID11}'; DELETE FROM bids WHERE id='E2EFW1-000'; DELETE FROM outbox WHERE to_email LIKE 'push:%';`);
+}
+
+// ---------------------------------------------------------------- 키워드 "청소"는 "청소년"에 걸리지 않는다
+{
+  sql(`INSERT OR REPLACE INTO bids (id, no, ord, kind, name, org, ntce_kind, ntce_dt, clse_dt, src, first_seen, updated_at) VALUES ('E2EFY1-000', 'E2EFY1', '000', '용역', '청소년수련관 프로그램 운영 e2efy', '조달청', '등록공고', '${T}', '${SOON}', 'g2b', '${T}', '${NOWISO}'), ('E2EFY2-000', 'E2EFY2', '000', '용역', '청소년센터 청소 용역 e2efy', '조달청', '등록공고', '${T}', '${SOON}', 'g2b', '${T}', '${NOWISO}')`);
+  const list = async (q) => await (await fetch(`${BASE}/?q=${encodeURIComponent(q)}`)).text();
+  const c = await list("청소 e2efy"), y = await list("청소년 e2efy");
+  ok(!c.includes("/bid/E2EFY1-000") && c.includes("/bid/E2EFY2-000") && c.includes('id="kw-hint"'), "search 청소 skips notices that only say 청소년 and says so");
+  ok(y.includes("/bid/E2EFY1-000") && y.includes("/bid/E2EFY2-000") && !y.includes('id="kw-hint"'), "search 청소년 finds both");
+  sql("DELETE FROM bids WHERE id LIKE 'E2EFY%'");
+}
+
+// ---------------------------------------------------------------- AI 공고 요약: 모든 상태의 화면 (가짜 자료 /__mock/summaries)
+{
+  sql("DELETE FROM settings WHERE k = 'ai_monthly_budget_usd'"); // 앞의 예산 검사가 남긴 값. 예산을 다 쓰면 횟수 안내보다 예산 안내가 먼저 나온다
+  const r0 = await fetch(`${BASE}/__mock/summaries`);
+  ok(r0.status === 200, "mock summaries created on my PC");
+  const LIVE = "5a".repeat(16), FULL = "5b".repeat(16), GONE = "5c".repeat(16);
+  const view = async (sub, i) => { const r = await fetch(`${BASE}/manage/${sub}/summary?bid=MOCKSUM${i}`, { redirect: "manual" }); return { r, h: await r.text() }; };
+  for (const [i, id] of ["summary-ask", "summary-wait", "summary-wait", "summary-label", "summary-stale", "summary-notext", "summary-failed", "summary-failed", "summary-block", "summary-block", "summary-block"].entries()) {
+    const { r, h } = await view(LIVE, i + 1);
+    ok(r.status === 200 && h.includes(`id="${id}"`) && inert(h) && inlineJs(h) === 0 && strictCsp(r) && /no-store/.test(r.headers.get("cache-control")) && h.includes("noindex") && !/실시간|예측|추천/.test(h), `summary page state ${i + 1}: ${id}`);
+  }
+  ok((await view(FULL, 1)).h.includes("다 쓰셨습니다"), "monthly limit reached -> plain message");
+  ok((await view(GONE, 4)).h.includes('id="summary-expired"'), "expired alert sees the upgrade line only");
+  const go = await fetch(`${BASE}/summary?bid=MOCKSUM4`, { redirect: "manual", headers: { cookie: `__Host-m=${LIVE}` } });
+  ok(go.status === 303 && go.headers.get("location") === `/manage/${LIVE}/summary?bid=MOCKSUM4`, "/summary follows the cookie");
+  sql(`DELETE FROM summary_reqs WHERE sub_id IN ('${LIVE}','${FULL}','${GONE}'); DELETE FROM subs WHERE id IN ('${LIVE}','${FULL}','${GONE}'); DELETE FROM bid_summaries WHERE bid_no LIKE 'MOCKSUM%'; DELETE FROM bids WHERE no LIKE 'MOCKSUM%'; DELETE FROM settings WHERE k='feat_summary'`);
+}
 
 sql(`DELETE FROM settings WHERE k IN ('ai_enabled','ai_engine','ai_monthly_budget_usd'); DELETE FROM jobs; DELETE FROM agents;`);
 console.log(`\nAll ${passed} feature checks passed.`);

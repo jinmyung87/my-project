@@ -84,24 +84,26 @@ export class ApiEngine {
     this.parallel = 4;
   }
 
-  /** → { text, cost_usd, usage, model, stop_reason } */
-  async run({ model, system, context, instruction, signal, timeoutMs = 20 * 60 * 1000 }) {
+  /** → { text, cost_usd, usage, model, stop_reason }. effort·maxTokens 를 주지 않으면 전과 같다 (엔진 기본 effort, 64000) */
+  async run({ model, system, context, instruction, signal, timeoutMs = 20 * 60 * 1000, effort, maxTokens }) {
     if (!this.key) throw new EngineError("auth", "Anthropic API 키가 없습니다 (/admin/keys 에 넣어 주세요)");
-    let last;
+    let last, spent = 0; // 끊기거나 취소된 호출에도 요금이 든다: 시도마다 더해 마지막 결과나 오류에 싣는다
+    const bill = (e) => (spent > 0 ? Object.assign(e, { cost_usd: spent }) : e);
     for (let attempt = 1; attempt <= this.maxTries; attempt++) {
-      try { return await this.once({ model, system, context, instruction, signal, timeoutMs }); }
+      try { const r = await this.once({ model, system, context, instruction, signal, timeoutMs, effort, maxTokens }); return { ...r, cost_usd: r.cost_usd + spent }; }
       catch (e) {
-        last = e;
-        if (signal?.aborted) throw new EngineError("aborted", "취소됨");
-        if (!(e instanceof EngineError) || !e.retryable || attempt === this.maxTries) throw e;
+        last = e; spent += Number(e?.cost_usd) || 0;
+        if (signal?.aborted) throw bill(new EngineError("aborted", "취소됨"));
+        if (!(e instanceof EngineError) || !e.retryable || attempt === this.maxTries) throw bill(e);
         await this.sleep(Math.min(60000, 5000 * 2 ** (attempt - 1)));
+        if (signal?.aborted) throw bill(new EngineError("aborted", "취소됨"));
       }
     }
-    throw last;
+    throw bill(last);
   }
 
-  async once({ model, system, context, instruction, signal, timeoutMs }) {
-    const { body, headers } = buildRequest({ model, system, context, instruction, effort: this.effort });
+  async once({ model, system, context, instruction, signal, timeoutMs, effort = this.effort, maxTokens }) {
+    const { body, headers } = buildRequest({ model, system, context, instruction, effort, maxTokens });
     const sig = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let res;
     try {
@@ -129,9 +131,9 @@ export class ApiEngine {
       }
       foldEvents(parseSse(rest + "\n\n").events, acc);
     } catch (e) {
-      if (e instanceof EngineError) throw e;
-      if (signal?.aborted) throw new EngineError("aborted", "취소됨");
-      throw new EngineError("network", `API 스트림이 끊겼습니다: ${e.message}`, { retryable: true });
+      // 여기까지 읽은 사용량만큼은 요금이 들었다 (입력은 첫 이벤트에, 출력은 그때까지 알려 온 만큼)
+      const err = e instanceof EngineError ? e : signal?.aborted ? new EngineError("aborted", "취소됨") : new EngineError("network", `API 스트림이 끊겼습니다: ${e.message}`, { retryable: true });
+      throw Object.assign(err, { cost_usd: costOf(acc.model || body.model, acc.usage) });
     }
     const cost = costOf(acc.model || body.model, acc.usage);
     if (acc.stop_reason === "refusal") throw Object.assign(new EngineError("refusal", "AI 가 이 요청의 처리를 거절했습니다"), { cost_usd: cost });

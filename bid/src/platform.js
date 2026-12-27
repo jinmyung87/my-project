@@ -34,6 +34,12 @@ export const SETTING_DEFAULTS = {
   backfill_years: "3",
   agency_sources: "",
   attach_hosts_extra: "",
+  // [AI 공고 요약] 다른 기능과 달리 처음에는 꺼져 있다 (돈이 드는 기능이라 운영자가 켜야 한다)
+  feat_summary: "0",
+  ai_summary_model: "claude-haiku-5-5", // 제안서 모델(ai_model)과 따로 고른다
+  summary_monthly: "30",       // 구독 하나가 한 달에 새로 만들 수 있는 요약 (유료)
+  summary_trial_monthly: "5",  // 같은 값, 무료 체험 중
+  summary_daily: "100",        // 서비스 전체가 하루에 새로 만드는 요약
   retain_days: "180",          // 마감된 공고를 지우기까지의 날수 (30~365). src/collect/retention.js
 };
 export async function getSettings(env, keys = Object.keys(SETTING_DEFAULTS)) {

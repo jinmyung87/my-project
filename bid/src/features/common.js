@@ -2,7 +2,7 @@
 // 표·바인딩이 없으면 빈 값으로 넘어간다 (예외를 던지지 않는다).
 import { parseProfile } from "./eligibility.js";
 import { getSettings } from "../platform.js";
-import { FEATURES, featureKey } from "../admin-settings.js";
+import { FEATURES, featureKey, featureDefault } from "../admin-settings.js";
 import { allowedHosts } from "../collect/urls.js";
 import { enabledSources } from "../collect/agency.js";
 import { SEC, PRIVATE, json, parseCookies, serializeCookie } from "../http.js";
@@ -36,7 +36,7 @@ export async function watchesOf(env, userId) {
 export async function flags(env) {
   const keys = [...Object.keys(FEATURES).map(featureKey), "agency_sources", "attach_hosts_extra", "ai_enabled"];
   const s = await getSettings(env, keys);
-  const on = (name) => s[featureKey(name)] !== "0";
+  const on = (name) => (s[featureKey(name)] || featureDefault(name)) !== "0";
   return { on, s, hosts: allowedHosts(enabledSources(s.agency_sources), s.attach_hosts_extra), sources: enabledSources(s.agency_sources) };
 }
 
@@ -93,24 +93,24 @@ export async function formOf(req) {
 // DEBUG_ROWS_READ=1 이고 SITE_URL 이 내 PC 일 때만 index.js 가 켠다. env.DB·HIST·HISTB 를 감싸 meta.rows_read 를 더한다.
 // first() 는 결과 meta 를 주지 않으므로 all() 로 바꿔 부른다 (D1 의 first 도 같은 질의를 끝까지 돌린다).
 export function meterEnv(env) {
-  let total = 0;
+  let total = 0, calls = 0; // calls: D1 질의 수 (batch 하나 = 1번. 무료 요금제의 실행당 50번 한도와 같은 셈법)
   const add = (m) => { total += Number(m?.rows_read) || 0; };
   const wrapStmt = (st) => ({
     _inner: st,
     bind: (...a) => wrapStmt(st.bind(...a)),
-    all: async () => { const r = await st.all(); add(r.meta); return r; },
-    run: async () => { const r = await st.run(); add(r.meta); return r; },
-    raw: (...a) => st.raw(...a),
-    first: async (col) => { const r = await st.all(); add(r.meta); const row = r.results?.[0] ?? null; return col ? (row ? row[col] ?? null : null) : row; },
+    all: async () => { calls++; const r = await st.all(); add(r.meta); return r; },
+    run: async () => { calls++; const r = await st.run(); add(r.meta); return r; },
+    raw: (...a) => { calls++; return st.raw(...a); },
+    first: async (col) => { calls++; const r = await st.all(); add(r.meta); const row = r.results?.[0] ?? null; return col ? (row ? row[col] ?? null : null) : row; },
   });
   const wrapDb = (d) => ({
     prepare: (sql) => wrapStmt(d.prepare(sql)),
-    batch: async (stmts) => { const rs = await d.batch(stmts.map((s) => s?._inner ?? s)); for (const r of rs) add(r?.meta); return rs; },
+    batch: async (stmts) => { calls++; const rs = await d.batch(stmts.map((s) => s?._inner ?? s)); for (const r of rs) add(r?.meta); return rs; },
     exec: (sql) => d.exec(sql),
     dump: () => d.dump?.(),
   });
   for (const n of ["DB", "HIST", "HISTB"]) if (env[n] && typeof env[n].prepare === "function") env[n] = wrapDb(env[n]);
-  return { total: () => total };
+  return { total: () => total, calls: () => calls };
 }
 
 // ---------------------------------------------------------------- 유료(이용 중) 회원 확인

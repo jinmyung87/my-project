@@ -1,5 +1,7 @@
 // fetch_attachments {bid_id, proposal_id?} : 첨부를 안전하게 내려받아 R2 att/<bid>/<sno>.<ext> 와 로컬 보관소에 둔다.
 // extract_text {bid_id, proposal_id?}      : 첨부·사용자 업로드에서 글을 뽑아 rfp.md 를 만들고 R2 txt/<bid>/rfp.md 에 둔다.
+// 둘 다 payload 에 summary:true 가 와도 된다 (AI 공고 요약용 묶음이라는 표시). extract_text 는 이때 받지 못한 첨부를 한 번 더 받아 보고, 그래도 읽을 글이 없으면
+// '글자를 읽지 못함'이 아니라 '내려받지 못한 첨부가 있습니다'로 알린다 (Worker 는 앞의 것만 끝난 답으로 본다. src/summaries.js 의 failSummary).
 // 첨부 목록: Worker 의 공고 정보(GET /api/agent/bids/:id, 아직 없으면 null) → 로컬 목록 → 조달청 첨부 API.
 // R2 가 없거나(503) 쓰기가 거절되면 로컬 보관소만으로 이어 간다 (Free 요금제에서 R2 미설정 허용).
 import { createHash } from "node:crypto";
@@ -38,16 +40,19 @@ export function pickAttachItems(items) {
 export async function attachList(ctx, bidId) {
   const { api, job, log } = ctx;
   const st = store(ctx.dataDir);
+  let bid = null, lost = null; // lost: 잠깐의 오류로 공고 정보를 읽지 못함 (공고가 없으면 bidGet 이 null 을 준다)
+  try { bid = await api.bidGet(bidId, job.id); } catch (e) { lost = e; log.warn("attach", `공고 정보 읽기 실패: ${e.message}`); }
+  // 다른 길로도 목록을 얻지 못했는데 '첨부 없음'으로 끝내면 되돌릴 수 없다 → 나중에 다시 한다
+  const none = (from) => { if (lost) throw new JobError(`공고 정보를 받지 못했습니다: ${lost.message}`, { retryable: true }); return { list: [], from }; };
   try {
-    const bid = await api.bidGet(bidId, job.id);
     if (bid?.attach) { const l = typeof bid.attach === "string" ? JSON.parse(bid.attach) : bid.attach; if (Array.isArray(l) && l.length) return { list: l, from: "worker" }; }
-  } catch (e) { log.warn("attach", `공고 정보 읽기 실패: ${e.message}`); }
+  } catch (e) { log.warn("attach", `공고 정보의 첨부 목록이 깨졌습니다: ${e.message}`); }
   const man = readJson(st.manifest(bidId));
   if (man?.list?.length) return { list: man.list.map((x) => ({ n: x.name, u: x.url })), from: "local" };
   // 조달청 첨부 API (공고번호로 조회, inqryDiv=2) [verify 오퍼레이션 이름·필드]
   const sh = ctx.shared;
   const key = g2bKey(ctx);
-  if (!sh || !key || bidId.includes(":")) return { list: [], from: "none" };
+  if (!sh || !key || bidId.includes(":")) return none("none");
   const [no, ord = "000"] = bidId.split("-");
   const base = sh.client.baseOf("bid");
   const ops = [sh.specs.opName("bid", "attach"), "getBidPblancListInfoEorderAtchFileInfo02", "getBidPblancListPPIFnlRfpIssAtchFileInfo02"].filter(Boolean);
@@ -63,7 +68,7 @@ export async function attachList(ctx, bidId) {
     }
   }
   const seen = new Set();
-  return { list: list.filter((x) => !seen.has(x.u) && seen.add(x.u)), from: "g2b" };
+  return list.length ? { list: list.filter((x) => !seen.has(x.u) && seen.add(x.u)), from: "g2b" } : none("g2b");
 }
 
 /** 파일 이름 → 확장자 (없으면 Content-Disposition, 그래도 없으면 내용으로) */
@@ -83,7 +88,8 @@ export async function tryPut(ctx, key, buf) {
   catch (e) { ctx.warnOnce(`r2:${e.status || 0}`, `파일 저장소(R2)에 올리지 못했습니다 (${e.status || e.message}). 로컬 보관소만 씁니다.`); return null; }
 }
 
-export async function fetchAttachments(ctx, { inline = false } = {}) {
+/** keepGood: 앞서 제대로 받아 둔 파일은 다시 받지 않는다 (못 받은 것만 다시 받아 볼 때) */
+export async function fetchAttachments(ctx, { keepGood = false } = {}) {
   const { job, api, log } = ctx;
   const bidId = String(job.payload?.bid_id || "");
   if (!/^[A-Za-z0-9:_-]{1,64}$/.test(bidId)) throw new JobError("잘못된 공고 id");
@@ -92,6 +98,9 @@ export async function fetchAttachments(ctx, { inline = false } = {}) {
   mkdirSync(dir, { recursive: true });
   const { list, from } = await attachList(ctx, bidId);
   const hosts = attachHosts(ctx);
+  // 앞서 받아 둔 같은 주소의 파일 (내용이 그때 그대로일 때만)
+  const old = new Map((readJson(st.manifest(bidId))?.list || []).filter((x) => x?.url && x.file && x.sha256).map((x) => [x.url, x]));
+  const earlier = (u) => { const x = old.get(u); try { const buf = x && existsSync(x.file) ? readFileSync(x.file) : null; return buf && sha256(buf) === x.sha256 ? { buf, type: x.ext } : null; } catch { return null; } };
   const items = [];
   const rows = [];
   let k = 0;
@@ -99,22 +108,28 @@ export async function fetchAttachments(ctx, { inline = false } = {}) {
     k++;
     if (ctx.signal?.aborted) throw new JobError("취소됨");
     const it = { sno: k, name: String(a.n || `첨부 ${k}`).slice(0, 200), url: String(a.u || ""), ext: "", status: "new", error: null, size: null, sha256: null, file: null, file_key: null };
-    try {
+    const keep = async ({ buf, type }) => {
+      it.ext = type; it.size = buf.length; it.sha256 = sha256(buf); it.status = "fetched"; it.error = null;
+      it.file = join(dir, `${k}.${type}`);
+      writeFileSync(it.file, buf);
+      it.file_key = await tryPut(ctx, `att/${bidId}/${k}.${type}`, buf);
+    };
+    const had = keepGood && earlier(it.url);
+    if (had) await keep(had);
+    else try {
       ctx.progress(`첨부 ${k}/${Math.min(list.length, MAX_FILES)} 내려받는 중`);
       const r = await fetchGuarded(it.url, { allowHosts: hosts, maxBytes: MAX_BYTES, ...(ctx.netOpts || {}) });
       const ext = extFor(it.name, r.contentDisposition, r.buf);
       const mg = checkMagic(r.buf, ext || "bin");
       if (!ext || !mg.ok) { it.status = mg.error === "not a file" ? "failed" : "blocked"; it.error = mg.error === "not a file" ? "failed: not a file" : mg.error || "허용되지 않은 파일 형식"; }
-      else {
-        it.ext = mg.type; it.size = r.buf.length; it.sha256 = sha256(r.buf); it.status = "fetched";
-        it.file = join(dir, `${k}.${mg.type}`);
-        writeFileSync(it.file, r.buf);
-        it.file_key = await tryPut(ctx, `att/${bidId}/${k}.${mg.type}`, r.buf);
-      }
+      else await keep({ buf: r.buf, type: mg.type });
     } catch (e) {
       it.status = e instanceof GuardError && ["host", "scheme", "private", "url", "ip", "port", "cred"].includes(e.code) ? "blocked" : "failed";
       it.error = `${e.code || "error"}: ${String(e.message).slice(0, 200)}`;
     }
+    // 이번에 받지 못했어도 앞서 받아 둔 같은 파일이 있으면 그것을 쓴다
+    const again = it.status === "failed" ? earlier(it.url) : null;
+    if (again) { log.warn("attach", `${it.name}: 다시 받지 못해(${it.error}) 앞서 받은 파일을 씁니다`); await keep(again); }
     items.push(it);
     rows.push({ bid_id: bidId, sno: k, name: it.name, url: it.status === "blocked" ? "" : it.url, ext: it.ext, size: it.size, sha256: it.sha256, file_key: it.file_key, status: it.status, error: it.error });
   }
@@ -144,6 +159,33 @@ export async function uploadsOf(ctx, pid, info) {
   return out;
 }
 
+/**
+ * 공고 첨부(사용자 업로드는 빼고)에서 글을 뽑는다. 우선순위 순.
+ * → { parts, rows, lost } (rows 는 attachments 표에 쓸 행. 쓰는 것은 부르는 쪽이 한다. lost 는 받지 못해 읽어 보지도 못한 첨부의 이름)
+ */
+export async function extractBidParts(ctx, bidId, man, exDir) {
+  mkdirSync(exDir, { recursive: true });
+  const opts = { python: ctx.cfg.PYTHON || "", timeoutMs: ctx.cfg.EXTRACT_TIMEOUT_MS, rssLimitMb: ctx.cfg.RSS_LIMIT_MB, signal: ctx.signal };
+  const parts = [], rows = [], lost = (man?.list || []).filter((x) => x.status === "failed" && !x.file_key).map((x) => x.name);
+  const list = [...(man?.list || [])].filter((x) => x.status === "fetched" || x.status === "extracted" || x.file_key).sort((a, b) => priority(a.name) - priority(b.name));
+  for (const it of list) {
+    if (ctx.signal?.aborted) throw new JobError("취소됨");
+    let buf = null;
+    if (it.file && existsSync(it.file)) buf = readFileSync(it.file);
+    else if (it.file_key) buf = await ctx.api.getFile(it.file_key, ctx.job.id).catch(() => null);
+    if (!buf) { lost.push(it.name); rows.push({ bid_id: bidId, sno: it.sno, name: it.name, url: it.url || "", status: "failed", error: "파일을 찾지 못했습니다" }); continue; }
+    ctx.progress(`첨부 ${it.sno} 읽는 중`);
+    const r = await extractAttachment(buf, { name: it.name, ext: it.ext, sno: it.sno, dir: exDir, ...opts });
+    parts.push(...(r.parts.length ? r.parts : [{ name: it.name, status: r.status, text: "", chars: 0, error: r.error }])); // 열지도 못한 첨부도 이유를 남긴다
+    const chars = r.parts.filter((p) => p.status === "extracted").reduce((s, p) => s + (p.chars || 0), 0);
+    rows.push({ bid_id: bidId, sno: it.sno, name: it.name, url: it.url || "", status: r.status, error: r.error ? String(r.error).slice(0, 300) : null, chars: chars || null });
+  }
+  return { parts, rows, lost };
+}
+
+/** 글(rfp.md)에 든 것과 못 든 것: { v, missed: 받지 못한 첨부가 있음, files: [{ n, s: 상태 }] }. ZIP 은 안에 든 파일마다 한 줄 (이름은 "묶음.zip › 안쪽 파일"), 받지 못한 첨부는 s 가 lost. 사용자가 올린 파일은 넣지 않는다 */
+export const notesOf = (parts, lost) => ({ v: 1, missed: lost.length > 0, files: [...parts.filter((p) => !p.upload), ...lost.map((name) => ({ name, status: "lost" }))].slice(0, 200).map((p) => ({ n: String(p.name).slice(0, 200), s: p.status })) });
+
 export async function extractText(ctx) {
   const { job, api, log } = ctx;
   const bidId = String(job.payload?.bid_id || "");
@@ -151,7 +193,9 @@ export async function extractText(ctx) {
   if (!/^[A-Za-z0-9:_-]{1,64}$/.test(bidId)) throw new JobError("잘못된 공고 id");
   const st = store(ctx.dataDir);
   let man = readJson(st.manifest(bidId));
-  if (!man) { log.info("extract", `${bidId}: 첨부 목록이 없어 먼저 내려받습니다`); await fetchAttachments(ctx, { inline: true }); man = readJson(st.manifest(bidId)) || { list: [] }; }
+  const forSummary = job.payload?.summary === true;
+  if (!man) { log.info("extract", `${bidId}: 첨부 목록이 없어 먼저 내려받습니다`); await fetchAttachments(ctx); man = readJson(st.manifest(bidId)) || { list: [] }; }
+  else if (forSummary && man.list?.some((x) => x.status === "failed")) { log.info("extract", `${bidId}: 받지 못한 첨부를 다시 받아 봅니다`); await fetchAttachments(ctx, { keepGood: true }); man = readJson(st.manifest(bidId)) || man; }
   const exDir = join(ctx.workDir, "extract");
   mkdirSync(exDir, { recursive: true });
   const opts = { python: ctx.cfg.PYTHON || "", timeoutMs: ctx.cfg.EXTRACT_TIMEOUT_MS, rssLimitMb: ctx.cfg.RSS_LIMIT_MB, signal: ctx.signal };
@@ -179,33 +223,28 @@ export async function extractText(ctx) {
   }
 
   // 2) 공고 첨부 (우선순위 순)
-  const list = [...(man.list || [])].filter((x) => x.status === "fetched" || x.status === "extracted" || x.file_key).sort((a, b) => priority(a.name) - priority(b.name));
-  for (const it of list) {
-    if (ctx.signal?.aborted) throw new JobError("취소됨");
-    let buf = null;
-    if (it.file && existsSync(it.file)) buf = readFileSync(it.file);
-    else if (it.file_key) buf = await api.getFile(it.file_key, job.id).catch(() => null);
-    if (!buf) { rows.push({ bid_id: bidId, sno: it.sno, name: it.name, url: it.url || "", status: "failed", error: "파일을 찾지 못했습니다" }); continue; }
-    ctx.progress(`첨부 ${it.sno} 읽는 중`);
-    const r = await extractAttachment(buf, { name: it.name, ext: it.ext, sno: it.sno, dir: exDir, ...opts });
-    parts.push(...r.parts);
-    const chars = r.parts.filter((p) => p.status === "extracted").reduce((s, p) => s + (p.chars || 0), 0);
-    rows.push({ bid_id: bidId, sno: it.sno, name: it.name, url: it.url || "", status: r.status, error: r.error ? String(r.error).slice(0, 300) : null, chars: chars || null });
-  }
+  const bidDocs = await extractBidParts(ctx, bidId, man, exDir);
+  parts.push(...bidDocs.parts);
+  rows.push(...bidDocs.rows);
 
   const { md, truncated, docs } = buildRfpMd(parts);
   if (!docs) {
     if (rows.length) await api.rows(job.id, "attachments", rows).catch(() => {});
+    // 받지 못한 것이 있으면 '읽을 글이 없음'이라고 할 수 없다. 잠깐의 오류일 수 있으니 나중에 다시 해 본다
+    if (forSummary && (bidDocs.lost.length || !man.list?.length)) throw new JobError(`내려받지 못한 첨부가 있습니다 (${man.list?.length ? `${man.list.length}개 중 ${bidDocs.lost.length}개` : "첨부 목록 없음"})`, { retryable: true, code: "download" });
     throw new JobError(`${NEED_UPLOAD}. (읽을 수 있는 문서가 없습니다${notes.length ? ": " + notes.join("; ") : ""})`, { code: "no_text" });
   }
   mkdirSync(join(st.rfp(bidId), ".."), { recursive: true });
   writeFileSync(st.rfp(bidId), md, "utf8");
+  const about = notesOf(parts, bidDocs.lost);
+  writeJson(st.notes(bidId), about);
   if (pid) {
     mkdirSync(st.propDir(pid), { recursive: true });
     copyFileSync(st.rfp(bidId), join(st.propDir(pid), "rfp.md"));
     writeJson(join(st.propDir(pid), "link.json"), { bid_id: bidId, at: new Date().toISOString(), notes });
   }
   const textKey = await tryPut(ctx, `txt/${bidId}/rfp.md`, Buffer.from(md, "utf8"));
+  if (textKey) await tryPut(ctx, `txt/${bidId}/rfp.json`, Buffer.from(JSON.stringify(about), "utf8"));
   for (const r of rows) if (r.status === "extracted") r.text_key = textKey;
   if (rows.length) { try { await api.rows(job.id, "attachments", rows); } catch (e) { log.warn("extract", `attachments 행 쓰기 실패: ${e.message}`); } }
   return { result: { bid_id: bidId, docs, chars: md.length, truncated, text_key: textKey, notes }, result_key: textKey };

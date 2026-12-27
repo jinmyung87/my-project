@@ -12,7 +12,7 @@ const ym = (d) => kst(d).slice(0, 7);
 // [출시 5] 서류함(saved_bids)에 담긴 공고는 보관 기간이 지나도 남긴다. 다만 마감 후 SAVED_KEEP_DAYS 일이 지나면 담겨 있어도 지운다 (?3)
 export const SAVED_KEEP_DAYS = 365;
 const OLD_BIDS = "SELECT id FROM bids WHERE clse_dt <> '' AND clse_dt < ?1 AND (clse_dt < ?3 OR no NOT IN (SELECT bid_no FROM saved_bids)) ORDER BY clse_dt, id LIMIT ?2";
-const CHILDREN = ["bid_licenses", "bid_regions", "bid_events", "attachments"];
+const CHILDREN = ["bid_licenses", "bid_regions", "bid_events", "attachments", "bid_summaries", "summary_reqs"];
 
 // 마감된 공고를 지우기까지의 날수 (설정 retain_days). 원문(raw)을 30일에 비우므로 그보다 짧게는 두지 않는다
 export const RETAIN_DEFAULT = 180, RETAIN_MIN = 30, RETAIN_MAX = 365;
@@ -22,7 +22,7 @@ export function retainDaysOf(v) {
   return s && Number.isInteger(n) && n >= RETAIN_MIN && n <= RETAIN_MAX ? n : RETAIN_DEFAULT;
 }
 
-export async function runRetention(env, now = new Date(), { limit = 5000, daily = false, retainDays = RETAIN_DEFAULT } = {}) {
+export async function runRetention(env, now = new Date(), { limit = 5000, daily = false, retainDays = RETAIN_DEFAULT, extra = [] } = {}) {
   const out = {};
   const step = async (name, fn) => {
     try { out[name] = await fn(); } catch (e) { out[name] = `error: ${String(e?.message || e).slice(0, 120)}`; }
@@ -40,8 +40,11 @@ export async function runRetention(env, now = new Date(), { limit = 5000, daily 
     ["prespecs", "DELETE FROM prespecs WHERE id IN (SELECT id FROM prespecs WHERE rcpt_dt <> '' AND rcpt_dt < ?1 LIMIT ?2)", [kst(ago(now, 180)), limit]],
     ["orderplans", "DELETE FROM orderplans WHERE id IN (SELECT id FROM orderplans WHERE order_ym <> '' AND order_ym < ?1 LIMIT ?2)", [ym(ago(now, 366)), limit]],
     ["sessions", "DELETE FROM sessions WHERE id_hash IN (SELECT id_hash FROM sessions WHERE expires_at < ?1 LIMIT ?2)", [now.toISOString(), limit]],
-    ["jobs", "DELETE FROM jobs WHERE id IN (SELECT id FROM jobs WHERE (status='done' AND finished_at < ?1) OR (status IN ('failed','canceled') AND COALESCE(finished_at, created_at) < ?2) LIMIT ?3)",
+    ["jobs", "DELETE FROM jobs WHERE id IN (SELECT id FROM jobs WHERE (status='done' AND finished_at < CASE WHEN type IN ('ai_proposal','ai_summary') THEN ?2 ELSE ?1 END) OR (status IN ('failed','canceled') AND COALESCE(finished_at, created_at) < ?2) LIMIT ?3)",
       [ago(now, 30).toISOString(), ago(now, 90).toISOString(), limit]],
+    // [AI 공고 요약] 48시간 넘게 기다렸거나 마감된 요청을 끝내고 이용 횟수를 돌려준다 (같은 batch 라 질의 수는 그대로)
+    // 문장은 부르는 쪽(cron.js)이 준다: 이 폴더는 PC 에이전트와 함께 쓰므로 밖의 모듈을 불러오지 않는다
+    ...extra,
     ["api_usage", "DELETE FROM api_usage WHERE day IN (SELECT DISTINCT day FROM api_usage WHERE day < ?1 LIMIT 20)", [kst(ago(now, 400)).slice(0, 10)]],
     ["proposals", "DELETE FROM proposals WHERE id IN (SELECT id FROM proposals WHERE created_at < ?1 LIMIT ?2)", [ago(now, 365).toISOString(), Math.min(limit, 500)]],
   ];
@@ -54,7 +57,14 @@ export async function runRetention(env, now = new Date(), { limit = 5000, daily 
 
   if (!daily) return out;
   // 하루 한 번: 다른 정리(예전 cleanup 등)로 공고만 지워져 남은 자식 행
-  for (const t of CHILDREN) await step(`orphan_${t}`, () => run(DB, `DELETE FROM ${t} WHERE bid_id IN (SELECT c.bid_id FROM ${t} c LEFT JOIN bids b ON b.id = c.bid_id WHERE b.id IS NULL LIMIT ?1)`, limit));
+  // 표가 늘어도 질의 수가 늘지 않게 한 번의 batch 로 보낸다. 표가 없어 실패하면 하나씩 다시 한다
+  const orphan = (t) => `DELETE FROM ${t} WHERE bid_id IN (SELECT c.bid_id FROM ${t} c LEFT JOIN bids b ON b.id = c.bid_id WHERE b.id IS NULL LIMIT ?1)`;
+  try {
+    const res = await DB.batch(CHILDREN.map((t) => DB.prepare(orphan(t)).bind(limit)));
+    CHILDREN.forEach((t, i) => { out[`orphan_${t}`] = Number(res[i]?.meta?.changes || 0); });
+  } catch {
+    for (const t of CHILDREN) await step(`orphan_${t}`, () => run(DB, orphan(t), limit));
+  }
   const H = env.HIST && typeof env.HIST.prepare === "function" ? env.HIST : null;
   if (H) {
     const y5 = ago(now, 5 * 365 + 1);

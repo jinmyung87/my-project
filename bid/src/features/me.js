@@ -5,7 +5,7 @@
 //   POST /api/me/watch              관심 등록·해제 (kw | company | org | cat)
 //   POST /api/me/sub                연결된 메일 구독의 구역·참가자격 거르기
 // 폼은 모두 _csrf 를 싣고, 끝나면 303 으로 /me?ok=… 또는 ?err=… 로 돌아간다.
-import { esc } from "../util.js";
+import { esc, kwHas } from "../util.js";
 import { REGIONS } from "../collect/region.js";
 import { newPrespecs, eventsSince, EVENT_LABEL, companyByCid } from "../collect/read.js";
 import { callPage, NotEnabledError, QuotaError } from "../collect/g2b-client.js";
@@ -209,7 +209,7 @@ async function mePage(req, env, c) {
   if (kws.length) {
     const since = kstNow(new Date(Date.now() - 7 * 864e5));
     const [pre, ev] = await Promise.all([f.on("prespec") ? newPrespecs(env, since, 50) : [], f.on("rebid") ? eventsSince(env, new Date(Date.now() - 7 * 864e5).toISOString(), ["nobid", "rebid", "renotice"], 50) : []]);
-    const hit = (t) => kws.some((k) => k.split(/\s+/).every((w) => t.toLowerCase().includes(w)));
+    const hit = (t) => kws.some((k) => k.split(/\s+/).every((w) => kwHas(t.toLowerCase(), w)));
     feed = [
       ...pre.filter((x) => hit(`${x.name} ${x.dminstt || ""}`)).map((x) => ({ at: x.first_seen, k: "사전규격", t: x.name, sub: x.dminstt || x.org, href: "" })),
       ...ev.filter((x) => x.name && hit(`${x.name} ${x.dminstt || ""}`)).map((x) => ({ at: String(x.at).replace("T", " ").slice(0, 16), k: EVENT_LABEL[x.type] || x.type, t: x.name, sub: x.dminstt || x.org, href: `/bid/${encodeURIComponent(x.bid_id)}` })),

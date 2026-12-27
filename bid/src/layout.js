@@ -411,7 +411,7 @@ const ldJson = (obj) => `<script type="application/ld+json">${JSON.stringify(obj
 //   extraCss  이 페이지에만 붙일 CSS (시안 A 의 변수 --ink, --seal 등을 그대로 쓴다)
 //   scripts   같은 출처 스크립트 경로 목록 (예: ["/me.js"]). "/" 로 시작하는 경로만 받는다. 인라인 스크립트는 쓰지 않는다 (CSP script-src 'self')
 // 로그인한 사람(env.USER)이 있으면: 광고 없음, 머리말에 내 정보·관리 링크, <body data-csrf> 에 CSRF 토큰
-export function layout(env, { title, desc = "", body, canonical = "", noindex = false, ads = true, jsonld = null, extraCss = "", scripts = [] }) {
+export function layout(env, { title, desc = "", body, canonical = "", noindex = false, ads = true, jsonld = null, extraCss = "", scripts = [], manifest = "/manifest.webmanifest" }) {
   const user = env.USER || null;
   if (user) ads = false;
   const b = bizInfo(env), origin = env.ORIGIN || "";
@@ -429,7 +429,7 @@ export function layout(env, { title, desc = "", body, canonical = "", noindex = 
 ${url ? `<link rel="canonical" href="${esc(url)}"><meta property="og:url" content="${esc(url)}">` : ""}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}
 <meta property="og:type" content="website"><meta property="og:site_name" content="입찰알리미"><meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">${origin ? `<meta property="og:image" content="${esc(origin)}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ""}
-<meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="manifest" href="${esc(manifest)}">
 ${env.NAVER_VERIFY ? `<meta name="naver-site-verification" content="${esc(env.NAVER_VERIFY)}">` : ""}${env.GOOGLE_VERIFY ? `<meta name="google-site-verification" content="${esc(env.GOOGLE_VERIFY)}">` : ""}
 <style>${CSS}${extraCss}</style><script src="/app.js" defer></script>${scriptTags(scripts)}${adsTag}${jsonld ? ldJson(jsonld) : ""}</head><body${user?.csrf ? ` data-csrf="${esc(user.csrf)}"` : ""}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>

@@ -16,6 +16,13 @@ export function hwpxFixture() {
   ]);
 }
 
+/** 줄마다 문단 하나인 HWPX */
+export function hwpxLines(lines) {
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const sec = `<?xml version="1.0" encoding="UTF-8"?><hs:sec xmlns:hs="s" xmlns:hp="p">${lines.map((l) => `<hp:p><hp:run><hp:t>${esc(l)}</hp:t></hp:run></hp:p>`).join("\n")}</hs:sec>`;
+  return writeZip([{ name: "mimetype", data: "application/hwp+zip", store: true }, { name: "Contents/section0.xml", data: sec }]);
+}
+
 function rec(tag, level, data) {
   const h = Buffer.alloc(4);
   h.writeUInt32LE((tag & 0x3ff) | ((level & 0x3ff) << 10) | (data.length << 20));

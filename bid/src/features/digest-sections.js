@@ -5,7 +5,7 @@
 //   eligFilter(ctx, sub, bids)    회사 정보(로그인 프로필, 없으면 구독에 적은 면허·시군구)로 판별하고, sub.elig=1 이면 '참가 어려움' 공고를 뺀다
 //   lightCtx(env, now)            [출시 2] 판별만 할 때 쓰는 가벼운 준비 (구역 자료를 읽지 않는다)
 // 모든 글자는 esc() 를 거친다. 공개 거부(company_optout) 업체는 관심 업체 구역에서 빼고, 계약 상대 이름은 가린다.
-import { esc, won, kstNowStr } from "../util.js";
+import { esc, won, kstNowStr, isPractice, kwHas } from "../util.js";
 import { newPrespecs, newOrderplans, eventsSince, expiringContracts, childrenFor, EVENT_LABEL } from "../collect/read.js";
 import { hasBinding } from "../platform.js";
 import { judge, VERDICT_LABEL, profileFromSub, whyOf } from "./eligibility.js";
@@ -30,7 +30,7 @@ const split = (s) => String(s || "").split(",").map((x) => x.trim().toLowerCase(
 /** 구독 키워드(+관심 키워드)로 거르는 함수. 키워드가 하나도 없으면 아무것도 고르지 않는다 */
 export function matcher(keywords, extra = []) {
   const kws = [...split(keywords), ...extra.map((x) => String(x).toLowerCase())].map((k) => k.split(/\s+/).filter(Boolean)).filter((k) => k.length);
-  return (text) => kws.length > 0 && kws.some((ws) => ws.every((w) => String(text || "").toLowerCase().includes(w)));
+  return (text) => kws.length > 0 && kws.some((ws) => ws.every((w) => kwHas(String(text || "").toLowerCase(), w)));
 }
 
 /** 재입찰 예상 구역에서 이 구독이 볼 기간의 시작(이 날짜 '다음'부터). 처음 받는 구독은 "" (오늘부터 30일 전체) */
@@ -121,7 +121,7 @@ export function sectionsFor(ctx, sub, origin = "") {
     out.push(block("plan", "발주계획", l, (x) => row(`${esc(x.kind)} · ${esc(x.org)}`, esc(x.name), "", `발주 예정 <b>${esc(x.order_ym || "-")}</b>${x.amount ? ` · ${esc(won(x.amount))}` : ""}${x.method ? ` · ${esc(x.method)}` : ""}`), origin));
   }
   if (on.has("rebid") && ctx.f.on("rebid")) {
-    const l = ctx.events.filter((x) => x.at > lastIso && x.name && kindOk(x.kind) && hit(`${x.name} ${x.dminstt} ${x.org}`));
+    const l = ctx.events.filter((x) => x.at > lastIso && x.name && !isPractice(x) && kindOk(x.kind) && hit(`${x.name} ${x.dminstt} ${x.org}`));
     out.push(block("rebid", "유찰·재공고", l, (x) => row(`<b style="color:#b3141f">${esc(EVENT_LABEL[x.type] || x.type)}</b> · ${esc(x.dminstt || x.org)}`, esc(x.name), `${origin}/bid/${encodeURIComponent(x.bid_id)}${tag}`, `${x.detail ? `${esc(String(x.detail).slice(0, 80))} · ` : ""}${x.clse_dt ? `마감 ${esc(String(x.clse_dt).slice(0, 16))}` : ""}`), origin));
   }
   if (on.has("expiry") && ctx.f.on("expiry")) {

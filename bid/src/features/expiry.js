@@ -1,7 +1,7 @@
 // [WS4] 계약 만료·재입찰 예상 (명세 5.5). /expiring 은 로그인한 사람만, 색인 제외.
 // 계약 끝나는 날(end_dt)·재입찰 예상일(rebid_dt = 끝나는 날 45일 전)·추정 정도(conf)는 WS1 수집기가 정한다.
 // 여기서는 남은 날과 표시 글만 만든다 (rebidInfo 는 순수 함수, expiry.test.mjs).
-import { esc, won } from "../util.js";
+import { esc, won, kwHas } from "../util.js";
 import { expiringContracts } from "../collect/read.js";
 import { hasBinding } from "../platform.js";
 import { requireUser } from "../auth.js";
@@ -46,7 +46,7 @@ async function expiringPage(req, env, c) {
     body = `${head("계약 만료 예정")}<p class="notice">과거 계약 자료를 아직 연결하지 않았습니다. 자료가 준비되면 이 화면에 나옵니다.</p>`;
   } else {
     let rows = await expiringContracts(env, addDays(today, -15), addDays(today, days), 200);
-    if (q) { const k = q.toLowerCase(); rows = rows.filter((r) => `${r.name} ${r.org}`.toLowerCase().includes(k)); }
+    if (q) { const k = q.toLowerCase(); rows = rows.filter((r) => kwHas(`${r.name} ${r.org}`.toLowerCase(), k)); }
     const hidden = await optedOut(env, rows.map((r) => r.corp_bizno));
     const tr = rows.slice(0, 100).map((r) => {
       const i = rebidInfo(r, today);

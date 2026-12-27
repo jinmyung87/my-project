@@ -238,12 +238,31 @@ test("requeueStale: 10 min without heartbeat -> queued; exhausted -> failed", as
   assert.equal(job(env, a.id).status, "running");
   assert.deepEqual(await J.requeueStale(env, at(16)), { requeued: 1, failed: 0 });
   const r = job(env, a.id);
-  assert.equal(r.status, "queued"); assert.equal(r.claimed_by, null); assert.equal(r.run_after, at(16).toISOString());
+  assert.equal(r.status, "queued"); assert.equal(r.claimed_by, "pc1", "kept on purpose: whose late cost report to accept"); assert.equal(r.run_after, at(16).toISOString());
   assert.deepEqual(await J.heartbeat(env, a.id, "pc1", null, at(17)), { ok: false, cancel: true }, "old agent is told to stop");
   assert.equal((await J.complete(env, a.id, "pc1", {}, at(17))).ok, false, "old agent can no longer complete it");
   assert.equal((await J.claim(env, "pc2", ["backfill_g2b"], at(17))).attempts, 2);
   // 테이블이 없어도 던지지 않는다
   assert.deepEqual(await J.requeueStale({ DB: openD1([]) }, at(1)), { requeued: 0, failed: 0 });
+});
+
+test("late AI cost: a job taken back for silence still gets the cost its last agent reports, once", async () => {
+  const env = makeEnv(), cost = (id) => job(env, id).cost_usd, late = (id, who, c, m) => J.fail(env, id, who, { error: "취소됨", retryable: false, cost_usd: c }, at(m));
+  const add = async (n, max) => (await J.enqueue(env, { type: "extract_text", payload: { bid_id: `R${n}-000` }, max_attempts: max }, T0)).id;
+  const a = await add(1, 2), b = await add(2, 1);
+  for (let i = 0; i < 2; i++) await J.claim(env, "pc1", ["extract_text"], at(0));
+  assert.deepEqual(await J.requeueStale(env, at(11)), { requeued: 1, failed: 1 });
+  for (const id of [a, b]) {
+    assert.equal((await late(id, "pc2", 9, 12)).ok, false); assert.ok(!cost(id), "not from another agent");
+    for (let i = 0; i < 2; i++) assert.equal((await late(id, "pc1", 0.3, 12 + i)).ok, false, "the agent still hears that the job is no longer its own");
+    assert.equal(cost(id), 0.3, "added once");
+  }
+  assert.deepEqual([job(env, a).status, job(env, b).status], ["queued", "failed"], "the status does not change");
+  // 다른 에이전트가 다시 가져간 뒤의 비용은 그 에이전트의 것만 받는다. 스스로 실패를 알린 작업에는 더하지 않는다
+  await J.claim(env, "pc2", ["extract_text"], at(20));
+  await late(a, "pc1", 5, 21); assert.equal(cost(a), 0.3);
+  await J.fail(env, a, "pc2", { error: "끝", retryable: false, cost_usd: 0.2 }, at(22));
+  await late(a, "pc2", 0.2, 23); assert.equal(cost(a), 0.5);
 });
 
 test("ROW_SCOPE / checkRows: scope, forced src, agency prefix, attachment bid", async () => {
@@ -301,6 +320,20 @@ test("checkAgentHealth: none/ok/late/down, one alert per day, meta saved, no thr
   const saved = JSON.parse(env.DB.q("SELECT v FROM meta WHERE k='agent_health'")[0].v);
   assert.equal(saved.state, "down"); assert.equal(saved.agents, undefined);
   assert.equal((await J.checkAgentHealth({ DB: openD1([]) }, at(1))).state, "unknown");
+});
+
+test("checkAgentHealth: an agent refused for its code hash is 'old', not 'ok', and is reported", async () => {
+  const env = makeEnv(), good = "a".repeat(64), bad = "b".repeat(64);
+  await J.enqueue(env, BF, T0);
+  env.DB.q("INSERT INTO agents (id, host, version, code_hash, last_seen) VALUES ('pc1', 'HOST', '1.0', ?, ?)", bad, at(60).toISOString());
+  assert.equal((await J.checkAgentHealth(env, at(61))).state, "ok", "no hash registered: nothing to compare");
+  env.DB.q("INSERT INTO settings (k, v, updated_at) VALUES ('agent_code_hash', ?, 't')", good);
+  const h = await J.checkAgentHealth(env, at(62));
+  assert.deepEqual([h.state, h.alerted, h.agents.length], ["old", true, 1]);
+  assert.match(env.DB.q("SELECT msg FROM logs WHERE area='agent' ORDER BY rowid DESC")[0].msg, /코드 해시가 등록된 값과 달라/);
+  assert.equal((await J.checkAgentHealth({ ...env, AGENT_CODE_HASH: bad.toUpperCase() }, at(62))).state, "ok", "the environment value comes first");
+  env.DB.q("INSERT INTO agents (id, host, version, code_hash, last_seen) VALUES ('pc2', 'HOST2', '1.0', ?, ?)", good, at(61).toISOString());
+  assert.equal((await J.checkAgentHealth(env, at(62))).state, "ok", "another agent can still take the work");
 });
 
 test("works on the migrated DB (0001 + 0002) as well", async () => {

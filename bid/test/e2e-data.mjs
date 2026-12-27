@@ -11,7 +11,7 @@ let passed = 0;
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 const sqlOn = (db, q) => {
   for (let i = 0; ; i++) {
-    try { return JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results; }
+    try { return JSON.parse(execSync(`node node_modules/wrangler/bin/wrangler.js d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results; }
     catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); }
   }
 };

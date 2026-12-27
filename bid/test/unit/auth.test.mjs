@@ -223,6 +223,29 @@ test("settings: write needs re-auth within 10 minutes; engine/cli auth stored; a
   assert.match((await cl.form("/admin/api/settings", { ...body, _csrf: csrf2 })).headers.get("location"), /reauth=1/);
 });
 
+test("AI 공고 요약: 설정을 끄거나 켜거나 키를 지우면 안내 표시(meta 'has')가 매시 작업을 기다리지 않고 바로 바뀐다", async () => {
+  const { env, cl } = setup();
+  env.DB.q("INSERT INTO agents (id, host, version, caps, last_seen) VALUES ('pc', 'PC', '1', '[\"ai_summary\"]', ?)", new Date().toISOString());
+  await login(cl, "kakao", "900001", { reauth: true, next: "/admin/settings" });
+  const csrf = await cl.csrf("/admin/settings"), shown = () => JSON.parse(env.DB.q("SELECT v FROM meta WHERE k='has'")[0]?.v || "{}");
+  const secret = async (op, o = {}) => (await cl.form("/admin/api/secrets", { _csrf: csrf, op, name: "ANTHROPIC_API_KEY", ...o })).headers.get("location");
+  const save = async (o) => { const r = await cl.form("/admin/api/settings", { _csrf: csrf, ai_enabled: "1", feat_summary: "1", ai_engine: "api", summary_trial_monthly: "5", summary_daily: "100", ai_monthly_budget_usd: "50", ...o }); assert.equal(r.headers.get("location"), "/admin/settings?ok=saved"); return shown(); };
+  assert.equal((await save({})).summary, false, "아직 키가 없다");
+  assert.equal(await secret("set", { value: "sk-ant-api03-unit-key-0001", agent_readable: "1" }), "/admin/keys?ok=saved");
+  assert.equal(shown().summary, true, "키를 넣자마자");
+  const page = async () => (await cl.get("/alerts")).text();
+  assert.ok((await page()).includes("AI 공고 요약은 무엇인가요?"));
+  assert.equal((await save({ feat_summary: "0" })).summary, false, "끄자마자");
+  assert.ok(!(await page()).includes("AI 공고 요약은 무엇인가요?"), "이 서버의 보관 값도 바로 버린다");
+  assert.equal((await save({})).summary, true);
+  assert.equal((await save({ summary_daily: "0" })).summary, false, "하루 한도 0");
+  assert.deepEqual([(await save({ summary_trial_monthly: "0" })).summary, shown().summary_paid], [true, true], "체험만 0");
+  assert.equal((await save({ ai_enabled: "0" })).summary, false);
+  assert.equal((await save({})).summary, true);
+  assert.equal(await secret("delete"), "/admin/keys?ok=deleted");
+  assert.equal(shown().summary, false, "키를 지우자마자");
+});
+
 test("keys: save needs re-auth, page shows only last4, delete and agent-readable toggle", async () => {
   const { env, cl } = setup();
   await login(cl, "kakao", "900001");

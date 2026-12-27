@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS settings_secrets (
 
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY,
-  type TEXT NOT NULL,                -- backfill_g2b | fetch_attachments | extract_text | ai_proposal | collect_agency | collect_bidders | compute_stats
+  type TEXT NOT NULL,                -- backfill_g2b | fetch_attachments | extract_text | ai_proposal | ai_summary | collect_agency | collect_bidders | compute_stats
   status TEXT NOT NULL DEFAULT 'queued',
   priority INTEGER NOT NULL DEFAULT 5,
   payload TEXT NOT NULL DEFAULT '{}', result TEXT, result_key TEXT,
@@ -323,7 +323,7 @@ There are two crons only, both dispatched by `src/collect/cron.js`. **Every coll
 | hour % 3 == 0 | **prespecs** `getPublicPrcureThngInfo{Thng,Servc,Cnstwk,Frgcpt}` | `cur_prespec` |
 | hour == 21 (06:00 KST) | **orderplans** `getOrderPlanSttusList*` (last 2 days; `orderBgnYm` = this month, `orderEndYm` = +12 months **[verify max window]**). **contracts** `getCntrctInfoList*` (last 2 days). Enqueue PC jobs: `collect_bidders`, `collect_agency`, `compute_stats` (last 2 months), and `fetch_attachments` (≤ 50/day, bids matching any watch/profile keyword). | `cur_plan`, `cur_cntrct` |
 | every hour | `retention` slices, `requeueStale()`, `jobs.checkAgentHealth(env)` | — |
-| `0 22 * * *` (07:00 KST) | **digest and daily report only** | — |
+| `*/5 22 * * *` (07:00–07:55 KST) | **sync, then digest, daily report and cleanup only**, shared out over the runs within the per-run limits (`src/morning.js`) | meta `morning` |
 
 **`collect_bidders` selection (fits the scsbid quota).** The development key allows about 1,000 scsbid calls a day. The Worker uses about 150 of those, and yesterday's openings alone would need about 1,300. So the daily job collects bidders only for:
 1. bids whose org or category is in any user's watches or profile;
@@ -345,6 +345,7 @@ After a 운영계정 is approved, the admin raises the cap and the job fills unc
 | `collect_agency` | LH, D2B, KOGAS, K-water, 자체전자조달 CSV (15159273), 기업마당. |
 | `compute_stats` | Rebuilds `stats_month` and `companies` for the affected months. |
 | `ai_proposal` | See 3.6. |
+| `ai_summary` | payload `{bid_id}`. Notice summary for subscribers (`src/summaries.js`). Given out only while `ai_enabled` and `feat_summary` are on, the monthly budget is not used up, and the agent runs no other AI job. A summary job (from `fetch_attachments` on) whose notice was corrected or canceled while it waited is canceled at claim. |
 
 **Backfill ("데이터 쌓기 시작").**
 - On `/admin/data` the admin picks the years: default 3, max 5.
@@ -449,8 +450,9 @@ agent/
 | `POST /api/agent/rows` | `{job_id, table, rows ≤200}`. **`job_id` must be claimed by this agent.** The table must be in the job type's scope (`ROW_SCOPE`), for example: `backfill_g2b` → HIST `notices/awards/contracts`, DB `bids` (rows forced `src='g2b'`), `prespecs`, `orderplans`; `collect_bidders` → HISTB `bidders/bidder_coverage`, DB `bid_events`; `collect_agency` → DB `bids` (with `src` ∈ enabled agency sources and an id prefix matching `src`); `compute_stats` → HIST `stats_month/companies`; `fetch_attachments`/`extract_text` → DB `attachments` (bid in payload only). `attach`/`files` URLs are re-checked against the allowlist. Body cap 2 MB. |
 | `PUT /api/agent/files?key=` | **Requires `content-length` (else 411)**, ≤ 95 MB, piped through `FixedLengthStream(len)` into R2. Key regexes: `^(att\|txt)/[A-Za-z0-9:_-]{1,64}/([0-9]{1,3}\|rfp)\.[a-z0-9]{1,5}$` with the bid belonging to the claimed job's payload; `^prop/[a-f0-9]{32}/[a-z0-9_-]{1,40}\.(docx\|md\|xlsx\|hwpx)$` with the proposal belonging to the claimed job. The agent always sends a Buffer, so the length is set. |
 | `GET /api/agent/files?key=` | Same regexes, plus `^upl/[a-f0-9]{32}/[0-9]{1,2}\.[a-z0-9]{1,5}$` for the claimed proposal's uploads. |
-| `POST /api/agent/jobs/:id/complete` | `{result, result_key, cost_usd}`. **Follow-up jobs come only from the fixed `NEXT` table** (`fetch_attachments → extract_text → ai_proposal(preview)` when the payload carries a `proposal_id`). Type and payload in `result` are ignored. |
-| `POST /api/agent/jobs/:id/fail` | `{error, retryable}` → backoff requeue or `failed`. |
+| `POST /api/agent/jobs/:id/complete` | `{result, result_key, cost_usd}`. **Follow-up jobs come only from the fixed `NEXT` table** (`fetch_attachments → extract_text → ai_proposal(preview)` when the payload carries a `proposal_id`, `→ ai_summary` when it carries `summary:true`). Type and payload in `result` are ignored. |
+| `POST /api/agent/jobs/:id/fail` | `{error, retryable, cost_usd?}` → backoff requeue or `failed`. `cost_usd` is added to the job, so failed AI calls count towards the monthly budget. |
+| `PUT /api/agent/bids/:id/summary` | `{job_id, status:'done'\|'no_text', v:1, data, model, engine, files, truncated, missed, chars}`. `missed:true` = an attachment could not be downloaded: the summary can be asked for again, and `no_text` is stored as `failed`. Only for a running `ai_summary` job of this agent and this notice (else 409; 410 when the notice is gone). The Worker checks and clamps everything again. |
 | `POST /api/agent/quota` | `{service, op, n}` → `{granted}`. |
 | `GET /api/agent/secrets` | (`AGENT_SECRETS_TOKEN`) → only `agent_readable=1` secrets plus `G2B_SERVICE_KEY`. Sent with `cache-control: no-store`. Every call is logged with time, IP and country. **The first fetch from a new IP emails the admin.** The agent never logs response bodies. |
 | `POST /api/agent/proposal/:id` | `{status, stage, preview?, files?, cost_usd?, error?}`. Only for a proposal whose job is claimed by this agent. `preview` is validated against the step schemas and stored as data (rendered with `textContent`, 4.1). |

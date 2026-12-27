@@ -1,11 +1,13 @@
 // 서버 렌더링 HTML (검색엔진에 잘 잡히도록 공고·분류·지역마다 정적 URL)
-import { esc, won, dday, kstNowStr, KIND_LIST, REGIONS, shortRegion, bizInfo, iga, AWARD_LABEL, AWARD_KEYS, AWARD_SLUG, cleanMethods, LIC_MAX } from "./util.js";
+import { esc, won, dday, kstNowStr, KIND_LIST, REGIONS, sidosOf, isPractice, bizInfo, iga, AWARD_LABEL, AWARD_KEYS, AWARD_SLUG, cleanMethods, LIC_MAX, kwHas, kwExcept } from "./util.js";
 import { bidRowHtml } from "./alerts.js";
 import { layout } from "./layout.js";
 import { SRC_LABEL, EVENT_LABEL } from "./collect/read.js";
 import { hasOf } from "./has.js";
 import { CALC_CSS } from "./features/bidcalc.js";
 import { CHECK_CSS } from "./features/checklist.js";
+import { basisOfBid } from "./features/calc-core.js";
+import { pushOn, PUSH_WHEN, DEAD_DAYS as PUSH_DEAD_DAYS } from "./features/push.js";
 
 // layout() 은 src/layout.js 로 옮겼다 (WS0). 예전 import 경로를 위해 다시 내보낸다
 export { layout };
@@ -57,7 +59,7 @@ export function bidListItem(b, badge = "") {
     <span class="bid-kind">${esc(b.kind)}</span>
     <div class="bid-main">
       <div class="t">${src}${esc(b.name)}${badge}</div>
-      <div class="meta">${esc(b.dminstt || b.org)}${b.contract_method ? ` · ${esc(b.contract_method)}` : ""}${b.ntce_kind && b.ntce_kind !== "등록공고" ? ` · <b>${esc(b.ntce_kind)}</b>` : ""}${b.category ? ` · ${esc(b.category)}` : ""}</div>
+      <div class="meta">${esc(b.dminstt || b.org)}${b.contract_method ? ` · ${esc(b.contract_method)}` : ""}${b.ntce_kind && b.ntce_kind !== "등록공고" ? ` · <b>${esc(b.ntce_kind)}</b>` : ""}${b.category ? ` · ${esc(b.category)}` : ""}${b.bssamt > 0 ? ` · 기초금액 ${won(b.bssamt)}` : ""}</div>
     </div>
     <div class="bid-reg"><span class="lbl">참가 지역 </span>${b.regions ? esc(b.regions) : "제한 없음"}</div>
     <div class="bid-amt"><span class="lbl">추정가격 </span><b>${won(b.presmpt)}</b></div>
@@ -73,16 +75,21 @@ const priceLine = (price, payDays = 30, trial = 7) => `${trial}일 무료 · 카
 const termsList = (price, payDays = 30, trial = 7) => `<ul class="terms-l" aria-label="요금 조건">${priceLine(price, payDays, trial).split(" · ").map((t) => `<li>${t}</li>`).join("")}</ul>`;
 
 // 이용 방법: 결재란 모양. [제목, 도장 글자, 설명]
+/** 목록 머리 아래 한 줄: 검색어가 비켜 간 낱말을 알린다 ("청소" → "청소년"만 든 공고는 뺐음). 그런 낱말이 없으면 "" (키워드 규칙은 collect/keyword.js) */
+export function kwHint(q) {
+  const ex = [...new Set(String(q || "").split(/\s+/).filter(Boolean).slice(0, 4).flatMap(kwExcept))];
+  return ex.length ? `<p class="muted" id="kw-hint">${ex.map((x) => `'${esc(x)}'만 들어 있는 공고는 뺐습니다. <a href="/?q=${encodeURIComponent(x)}" rel="nofollow">${esc(x)} 공고 찾기</a>`).join(" ")}</p>` : "";
+}
 const howSteps = (steps) => `<ol class="gyeoljae">${steps.map(([h, mark, p], i) => `<li><h3 class="gj-h"><span>${i + 1}</span>${h}</h3><div class="gj-box"><span class="dojang" aria-hidden="true">${mark}</span></div><p class="gj-p">${p}</p></li>`).join("")}</ol>`;
 
 // 첫 화면 무대에 올릴 공고 고르기 (순수 함수): 목록의 최근 공고 가운데, 자주 찾는 업종 키워드 하나로 갈리는 묶음을 찾는다.
 // 맞는 공고(hits)는 공고명에 키워드가 있는 것, 조건 밖(outs)은 공고명·분류·기관명 어디에도 키워드가 없는 것만 쓴다 (알림 기준과 어긋나지 않게).
 export function pickStage(rows) {
   const pool = rows.slice(0, 16);
-  const has = (b, k) => [b.name, b.category, b.dminstt, b.org].some((v) => String(v || "").includes(k));
+  const has = (b, k) => [b.name, b.category, b.dminstt, b.org].some((v) => kwHas(String(v || ""), k));
   let pick = null;
   for (const k of SEED_KEYWORDS) {
-    const hits = pool.filter((b) => String(b.name || "").includes(k)).slice(0, 2);
+    const hits = pool.filter((b) => kwHas(String(b.name || ""), k)).slice(0, 2);
     if (!hits.length) continue;
     const outs = pool.filter((b) => !has(b, k)).slice(0, 6);
     if (outs.length < 3) continue;
@@ -102,17 +109,17 @@ function sampleStage() {
       s("용역", "가로수 전정 및 병해충 방제 용역", "○○구", 85000000), s("공사", "○○초등학교 외벽 도장공사", "○○교육청", 310000000), s("물품", "사무용 노트북 구매", "○○공사", 72500000)] };
 }
 
+/** 제목에서 키워드 자리를 칠한다. 검색과 같은 규칙으로 고르고, 비켜 갈 낱말('청소년' 속의 '청소')은 같은 길이의 빈칸으로 바꾼 글에서 자리를 찾는다 */
+export function markKw(name, kws) {
+  const low = name.toLowerCase(), k = kws.map((x) => String(x).toLowerCase()).find((x) => x && kwHas(low, x));
+  const i = k && low.length === name.length ? kwExcept(k).reduce((h, x) => h.replaceAll(x, " ".repeat(x.length)), low).indexOf(k) : -1;
+  return i < 0 ? esc(name) : `${esc(name.slice(0, i))}<span class="kw">${esc(name.slice(i, i + k.length))}</span>${esc(name.slice(i + k.length))}`;
+}
 function heroStage(rows) {
   const st = pickStage(rows) || sampleStage();
   const { kws, hits, outs } = st;
   const total = hits.length + outs.length;
-  const mark = (name) => {
-    const k = kws.find((x) => name.includes(x));
-    if (!k) return esc(name);
-    const i = name.indexOf(k);
-    return `${esc(name.slice(0, i))}<span class="kw">${esc(k)}</span>${esc(name.slice(i + k.length))}`;
-  };
-  const sheet = (b, cls, hit) => `<div class="sheet ${hit ? "hit" : "out"} ${cls}"><span class="k">${esc(b.kind || "")}</span><p class="t">${hit ? mark(b.name || "") : esc(b.name || "")}</p><p class="o">${esc(b.dminstt || b.org || "")}</p>${b.presmpt ? `<p class="a">${won(b.presmpt)}</p>` : ""}${hit ? sealHtml(b.clse_dt) : ""}</div>`;
+  const sheet = (b, cls, hit) => `<div class="sheet ${hit ? "hit" : "out"} ${cls}"><span class="k">${esc(b.kind || "")}</span><p class="t">${hit ? markKw(b.name || "", kws) : esc(b.name || "")}</p><p class="o">${esc(b.dminstt || b.org || "")}</p>${b.presmpt ? `<p class="a">${won(b.presmpt)}</p>` : ""}${hit ? sealHtml(b.clse_dt) : ""}</div>`;
   const hitCls = hits.length === 1 ? ["s9"] : ["s7", "s8"];
   const kwText = kws.map(esc).join(", ");
   const cap = st.sample
@@ -250,7 +257,7 @@ export function homePage(env, { q, kind, region, category, sort, page, rows, tot
   <section class="sec" id="list">
     <div class="listhead"><h2>${ev ? `최근 30일 ${esc(subject)} 공고` : isRegion ? `${esc(region)} 업체 참가 가능 공고` : filtered ? `${esc(subject)} 진행 중 공고` : "진행 중인 공고"}</h2>
       <span class="muted">${total ? `${n(total)}건 중 ${n(from)}–${n(to)}` : "0건"}${filtered ? ` · <a href="/">조건 초기화</a>` : ""}</span>${total ? sortNav : ""}</div>
-    ${rows.length ? bidList(rows, deco) : empty}
+    ${kwHint(q)}${rows.length ? bidList(rows, deco) : empty}
     ${rows.length ? `<div class="ledger-foot">${SEAL_KEY}</div>` : ""}
     ${pager}
   </section>
@@ -334,9 +341,16 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
   let raw = {};
   try { raw = JSON.parse(b.raw || "{}"); } catch {}
   const row = (k, v) => (v ? `<tr><th scope="row">${k}</th><td>${v}</td></tr>` : "");
-  const open = state === "open";
+  const open = state === "open", basis = basisOfBid(b);
+  // 가상입찰(연습용) 공고: 화면은 열어 두되 맨 위에 밝히고 색인하지 않는다. 목록·건수·메일·sitemap 에는 나오지 않는다 (util.js isPractice)
+  const practice = isPractice(b);
+  const practiceNote = practice ? '<div class="notice err" id="practice"><b>연습용 공고(가상입찰)입니다.</b> 입찰 방법을 연습하도록 올라온 공고로, 실제 계약으로 이어지지 않습니다. 이 사이트의 공고 목록과 알림 메일에는 나오지 않습니다. 자세한 내용은 나라장터 원문을 확인하세요. <a href="/">진행 중인 공고 보기</a></div>' : "";
   const regionLinks = b.regions
-    ? b.regions.split(",").map((r) => { const s = shortRegion(r); return REGIONS.includes(s) ? `<a href="/region/${encodeURIComponent(s)}">${esc(r.trim())}</a>` : esc(r.trim()); }).join(", ")
+    ? b.regions.split(",").map((r) => {
+      // 합쳐진 시·도 전체(전남광주통합특별시)는 광주와 전남 두 목록에 다 나오므로 링크도 둘이다
+      const t = esc(r.trim()), list = sidosOf(r).filter((s) => REGIONS.includes(s)), link = (s, label) => `<a href="/region/${encodeURIComponent(s)}">${label}</a>`;
+      return list.length === 1 ? link(list[0], t) : list.length ? `${t} (${list.map((s) => link(s, s)).join(" · ")})` : t;
+    }).join(", ")
     : "제한 없음(원문 확인)";
   const alertsHref = b.category ? `/alerts?q=${encodeURIComponent(b.category)}` : "/alerts";
   const banner = {
@@ -360,7 +374,7 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
   </section>`;
   const body = `
   <nav class="crumb" aria-label="현재 위치"><a href="/">공고 검색</a> › <a href="/kind/${encodeURIComponent(b.kind)}">${esc(b.kind)}</a>${b.category ? ` › <a href="/c/${encodeURIComponent(b.category)}">${esc(b.category)}</a>` : ""} › <span>${esc(b.name.slice(0, 30))}</span></nav>
-  ${banner}${X.banner}
+  ${practiceNote}${banner}${X.banner}
   <section class="card">
     <div class="meta">${X.src ? `<span class="src-tag">${esc(X.src.label)}</span>` : ""}<a class="tag" href="/kind/${encodeURIComponent(b.kind)}">${esc(b.kind)}</a>${esc(b.ntce_kind)} · 공고번호 ${esc(b.no)}-${esc(b.ord)}</div>
     <h1>${esc(b.name)}</h1>
@@ -368,7 +382,7 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
     <div class="sum">${sum}</div>
     <p class="btns">${X.src ? (X.src.url ? `<a class="btn navy" href="${esc(X.src.url)}" target="_blank" rel="noopener nofollow">기관 원문 보기<span class="sr"> (새 창)</span> <span aria-hidden="true">↗</span></a>` : "") : /^https?:\/\//i.test(b.url || "")
       ? `<a class="btn navy" href="${esc(b.url)}" target="_blank" rel="noopener nofollow">나라장터 원문 공고 보기<span class="sr"> (새 창)</span> <span aria-hidden="true">↗</span></a>`
-      : `<a class="btn navy" href="https://www.g2b.go.kr" target="_blank" rel="noopener nofollow">나라장터에서 공고번호 ${esc(b.no)} 검색<span class="sr"> (새 창)</span> <span aria-hidden="true">↗</span></a>`}${open ? ` <a class="btn ghost" href="${esc(alertsHref)}" rel="nofollow">비슷한 공고 알림 받기</a>` : ""}${X.ai ? ` ${X.ai}` : ""} <button type="button" class="btn ghost" id="share" data-done="주소를 복사했습니다">공유</button></p>
+      : `<a class="btn navy" href="https://www.g2b.go.kr" target="_blank" rel="noopener nofollow">나라장터에서 공고번호 ${esc(b.no)} 검색<span class="sr"> (새 창)</span> <span aria-hidden="true">↗</span></a>`}${open ? ` <a class="btn ghost" href="${esc(alertsHref)}" rel="nofollow">비슷한 공고 알림 받기</a>` : ""}${X.ai ? ` ${X.ai}` : ""}${X.sum ? ` ${X.sum}` : ""} <button type="button" class="btn ghost" id="share" data-done="주소를 복사했습니다">공유</button></p>
   </section>
   ${X.elig}
   ${X.sched}
@@ -379,6 +393,8 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
       ${row("공고기관", esc(b.org))}
       ${row("수요기관", esc(b.dminstt))}
       ${row("추정가격", b.presmpt ? `${n(b.presmpt)}원 (${won(b.presmpt)})` : "")}
+      ${row("기초금액", basis ? (basis.multi ? "분류마다 다름 (나라장터 원문 확인)" : `${n(basis.amt)}원${basis.open ? ` <span class="muted">(${esc(basis.open)} 공개, 나라장터 등록값)</span>` : ""}`) : "")}
+      ${row("예비가격 범위", basis?.rangeText ? `기초금액의 ${esc(basis.rangeText)}` : "")}
       ${row("배정예산", b.budget ? `${n(b.budget)}원` : "")}
       ${row("계약방법", esc(b.contract_method))}
       ${row("낙찰방법", esc(b.award_method))}
@@ -404,13 +420,14 @@ export function bidPage(env, b, related, { state, latestId, relatedOrg = [], ext
   const crumbs = env.ORIGIN ? { "@context": "https://schema.org", "@type": "BreadcrumbList",
     itemListElement: steps.map(([t, href], i) => ({ "@type": "ListItem", position: i + 1, name: t, ...(href ? { item: env.ORIGIN + href } : {}) })) } : null;
   return layout(env, {
-    title: `${b.name} - ${org} ${b.kind} 입찰공고 | 입찰알리미`,
-    desc: [`${org} ${b.kind} 입찰공고`, b.presmpt ? `추정가격 ${won(b.presmpt)}` : "", b.clse_dt ? `입찰마감 ${b.clse_dt.slice(0, 16)}` : "", b.contract_method, b.regions ? `참가 지역 ${b.regions}` : ""].filter(Boolean).join(" · "),
+    title: `${practice ? "[연습용] " : ""}${b.name} - ${org} ${b.kind} 입찰공고 | 입찰알리미`,
+    desc: [practice ? "연습용 공고(가상입찰)" : "", `${org} ${b.kind} 입찰공고`, b.presmpt ? `추정가격 ${won(b.presmpt)}` : "", b.clse_dt ? `입찰마감 ${b.clse_dt.slice(0, 16)}` : "", b.contract_method, b.regions ? `참가 지역 ${b.regions}` : ""].filter(Boolean).join(" · "),
     body, jsonld: crumbs,
     // [출시 4] 하한가 범위 계산 카드가 있으면 그 화면 스크립트와 CSS 만 더 싣는다
     ...(X.calc ? { scripts: ["/calc.js"] } : {}), extraCss: (X.calc ? CALC_CSS : "") + (X.check ? CHECK_CSS : ""),
     // 정정 전 차수는 최신 차수를 대표 주소로, 취소 공고와 마감 후 30일이 지난 공고는 색인 제외
-    canonical: state === "canceled" || stale ? "" : `/bid/${encodeURIComponent(latestId)}`, noindex: state === "canceled" || stale,
+    // 연습용 공고도 색인 제외
+    canonical: state === "canceled" || stale || practice ? "" : `/bid/${encodeURIComponent(latestId)}`, noindex: state === "canceled" || stale || practice,
   });
 }
 
@@ -506,12 +523,18 @@ export const APP_JS = String.raw`(() => {
       }
       const data = { email: f.get("email"), keywords: f.get("keywords"), excludes: f.get("excludes"), kinds: f.getAll("kinds").join(","),
         region: f.get("region"), min_amt: min * 1e4, max_amt: max * 1e4,
-        detail: 1, methods: f.getAll("methods").join(","), sigungu: f.get("sigungu") || "", lic: f.get("lic") || "", lic_complete: f.get("lic_complete") ? 1 : 0, elig: f.get("elig") ? 1 : 0 };
+        detail: 1, methods: f.getAll("methods").join(","), sigungu: f.get("sigungu") || "", lic: f.get("lic") || "", lic_complete: f.get("lic_complete") ? 1 : 0, elig: f.get("elig") ? 1 : 0, freq: f.get("freq") === "3" ? 3 : 1 };
       btn.disabled = true; btn.textContent = "처리 중…";
       const r = await fetch(form.dataset.action, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).then((r) => r.json()).catch(() => ({}));
       let out = r.message || r.error || "연결에 문제가 있습니다. 잠시 후 다시 시도해 주세요.";
       if (r.ok && r.preview != null) out += "<br>지금 조건에 맞는 진행 중 공고: <b>" + Number(r.preview) + "건</b>" + (r.preview === 0 ? " (키워드를 넓히면 더 많은 공고를 받을 수 있습니다)" : "");
       say(r.ok ? (isNew ? "warnbox" : "ok") : "err", out);
+      // 관리 페이지: 저장한 받는 횟수를 위쪽 상태 줄에도 바로 반영한다 (새로고침 전까지 예전 값이 보이지 않게)
+      const fnow = $("freq-now"), fnext = $("freq-next"), fck = form.querySelector('input[name="freq"]:checked');
+      if (r.ok && !isNew && fck) {
+        if (fnow) fnow.textContent = "받는 횟수: " + fck.parentNode.textContent.trim();
+        if (fnext) fnext.textContent = fnext.getAttribute("data-n" + (data.freq === 3 ? 3 : 1)) || fnext.textContent;
+      }
       btn.textContent = label;
       if (r.ok && isNew) { btn.className = "btn ghost"; btn.textContent = "메일이 안 왔나요? 다시 보내기"; setTimeout(() => { btn.disabled = false; }, 30000); } else btn.disabled = false;
     };
@@ -537,6 +560,55 @@ export const APP_JS = String.raw`(() => {
     m.className = "notice err"; m.textContent = r.error || "연결에 문제가 있습니다. 잠시 후 다시 시도해 주세요."; pay.disabled = false; pay.textContent = label;
   };
 
+  // 휴대폰·PC 바로 알림 (관리 페이지). 알림 권한은 [이 기기에서 켜기]를 누른 뒤에만 묻는다. 서비스 워커도 그때 처음 등록한다
+  const pu = $("push");
+  if (pu) (async () => {
+    const m = $("push-msg"), no = $("push-no"), onBtn = $("push-on"), offBtn = $("push-off"), box = (id, v) => { $(id).hidden = !v; };
+    const say = (cls, t) => { m.className = "notice " + cls; m.textContent = t; };
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext)) { no.textContent = ios ? no.dataset.ios : no.dataset.no; no.hidden = false; return; }
+    const post = (path, d) => fetch(pu.dataset.api + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) }).then((r) => r.json()).catch(() => ({}));
+    const back = (q) => { location.replace(pu.dataset.back + "?push=" + q + "&r=" + Date.now() + "#push-card"); };
+    const NET = "연결에 문제가 있습니다. 잠시 후 다시 시도해 주세요.", DENIED = "이 브라우저에서 이 사이트의 알림이 차단되어 있습니다. 브라우저 설정에서 알림을 허용으로 바꾼 뒤 이 페이지를 새로고침해 주세요.";
+    const key = Uint8Array.from(atob(pu.dataset.key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const hex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
+    // 서버의 열쇠가 바뀌었으면 예전 열쇠로 켠 것은 쓸 수 없다
+    const sameKey = (s) => { const k = s.options && s.options.applicationServerKey; if (!k) return true; const a = new Uint8Array(k); return a.length === key.length && a.every((x, i) => x === key[i]); };
+    let cur = null;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      cur = reg ? await reg.pushManager.getSubscription() : null;
+    } catch (e) {}
+    const li = cur && sameKey(cur) ? document.querySelector('[data-dev="' + (await hex(cur.endpoint)).slice(0, 16) + '"]') : null;
+    if (li) li.querySelector("[data-me]").textContent = "(지금 이 기기)";
+    box("push-offbox", !!li); box("push-onbox", !li || !!li.querySelector(".warn"));
+    if (Notification.permission === "denied") say("warnbox", DENIED);
+    onBtn.onclick = async () => {
+      const label = onBtn.textContent;
+      onBtn.disabled = true; onBtn.textContent = "켜는 중…"; say("", "");
+      try {
+        const p = await Notification.requestPermission();
+        if (p !== "granted") { say("warnbox", p === "denied" ? DENIED : "알림을 허용해야 켤 수 있습니다. 단추를 다시 누르고 [허용]을 골라 주세요."); return; }
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        await navigator.serviceWorker.ready;
+        let s = await reg.pushManager.getSubscription();
+        if (s && !sameKey(s)) { await s.unsubscribe(); s = null; }
+        if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const j = s.toJSON(), r = await post("", { endpoint: s.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+        if (r.ok) { back((r.moved ? "moved" : "on") + (r.bound ? "&b=1" : "")); return; }
+        say("err", r.error || NET);
+      } catch (e) { say("err", "이 브라우저에서 알림을 켜지 못했습니다. 비공개(시크릿) 창이면 일반 창에서 다시 시도해 주세요."); }
+      finally { onBtn.disabled = false; onBtn.textContent = label; }
+    };
+    offBtn.onclick = async () => {
+      offBtn.disabled = true;
+      const r = await post("-del", { endpoint: cur.endpoint });
+      if (!r.ok) { say("err", r.error || NET); offBtn.disabled = false; return; }
+      try { await cur.unsubscribe(); } catch (e) {}
+      back("off");
+    };
+  })();
+
   // 공유 버튼 (공고 상세): 휴대폰은 기본 공유 창, 그 밖에는 주소 복사. 공유 주소에는 출처 표시(src=share)를 붙인다
   const share = $("share");
   if (share) share.onclick = async () => {
@@ -553,7 +625,18 @@ export const APP_JS = String.raw`(() => {
 })();
 `;
 
-export function subForm(s = {}, action = "subscribe", trial = 7, { lics = [] } = {}) {
+// [낮 발송] 받는 횟수 고르기의 글 (신청 폼·관리 페이지 공통). 낮 메일은 새 소식(새 공고·정정·취소, 서류함 공고의 기초금액)이 있을 때만 가고, 분 단위 시각을 약속하지 않는다
+export const FREQ_LABEL = { 1: "하루 1번 (아침 7시)", 3: "하루 3번 (아침 7시 + 낮 12시·오후 4시, 새 소식이 있을 때만)" };
+export const FREQ_HINT = "낮 메일은 지난 메일 뒤에 조건에 맞는 새 공고(정정·취소 포함)가 있을 때만 보냅니다. 마감 임박 알림과 서류함 일정은 아침 7시 메일에만 들어갑니다. 발송 시각은 몇 분쯤 늦어질 수 있습니다. 받는 분이 많은 날에는 낮 메일이 다음 발송(오후 4시 또는 다음 날 아침 7시)으로 넘어갈 수 있습니다.";
+// [기초금액] 기초금액이 실제로 수집되고 있을 때만 덧붙인다 (has.basis)
+export const BASIS_HINT = "서류함에 담은 공고의 기초금액이 새로 등록되거나 바뀌면 새 공고가 없어도 그 소식으로 낮 메일이 갑니다.";
+// [투찰 장부] 나라장터 낙찰 자료가 실제로 있을 때만 덧붙인다 (has.awards)
+export const RESULT_HINT = "투찰 장부에 적었거나 서류함에서 '참가 예정'·'투찰 완료'로 둔 공고의 낙찰·유찰 결과가 등록되어도 그 소식으로 낮 메일이 갑니다.";
+/** 받는 횟수 안내 뒤에 붙는 글: 지금 실제로 되는 것만 */
+const freqMore = (h) => `${h.basis ? ` ${BASIS_HINT}` : ""}${h.awards ? ` ${RESULT_HINT}` : ""}`;
+// 관리 페이지 상태 줄의 끝 문장 (저장한 뒤 화면에서 바로 바꿀 수 있게 두 가지를 모두 넣어 둔다)
+export const FREQ_NEXT = { 1: "조건에 맞는 새 공고가 올라오면 그다음 아침 7시에 보내드립니다", 3: "조건에 맞는 새 공고가 올라오면 그다음 발송(아침 7시·낮 12시·오후 4시) 때 보내드립니다" };
+export function subForm(s = {}, action = "subscribe", trial = 7, { lics = [], has = {} } = {}) {
   const kinds = (s.kinds || "물품,용역,공사").split(",");
   const sub = action === "subscribe";
   // [출시 2] 상세 조건: 낙찰방법 묶음, 시·군·구, 보유 면허. 값이 있으면 펼쳐서 보여 준다
@@ -572,6 +655,12 @@ export function subForm(s = {}, action = "subscribe", trial = 7, { lics = [] } =
     <label class="ck"><input type="checkbox" name="elig" value="1" ${s.elig ? "checked" : ""}> <span>'참가 어려움'으로 판별된 공고는 메일에서 빼기</span></label></p>
     <p class="muted" style="margin:4px 0 0">시·군·구나 면허를 적으면 메일의 공고마다 '참가 가능해 보임 · 확인 필요 · 참가 어려움'과 이유를 붙입니다. 면허가 맞지 않는 공고는 '전부 적었습니다'에 체크한 경우에만 '참가 어려움'으로 보고, 아니면 '확인 필요'로 표시합니다. 실적·신용등급·직접생산·시공능력은 판별하지 않습니다. 공고에 등록된 정보로 만든 참고용이므로 입찰 전에 공고문 원문을 꼭 확인하세요.</p>
   </details>`;
+  // [낮 발송] 받는 횟수: 1 = 아침 7시만(기본), 3 = 아침 7시 + 낮 12시·오후 4시. 낮 메일은 새 공고가 있을 때만 간다고 적는다
+  const f3 = Number(s.freq) === 3;
+  const freq = `<fieldset class="chk" id="freq"><legend>받는 횟수</legend>
+      <label class="ck"><input type="radio" name="freq" value="1" ${f3 ? "" : "checked"}> ${FREQ_LABEL[1]}</label><br>
+      <label class="ck"><input type="radio" name="freq" value="3" ${f3 ? "checked" : ""}> ${FREQ_LABEL[3]}</label>
+      <span class="hint">${FREQ_HINT}${freqMore(has)}</span></fieldset>`;
   // 신청 폼에서는 선택 항목(제외 키워드·구분·금액)을 접어 두고, 값이 미리 채워져 있으면 펼쳐서 보여 준다
   const narrowed = !!(s.excludes || s.min_amt || s.max_amt || (s.kinds && s.kinds !== "물품,용역,공사"));
   const extra = `    <label for="excludes">제외 키워드 <span class="hint">이 단어가 들어간 공고는 빼고 보냅니다 (선택)</span></label>
@@ -593,6 +682,7 @@ export function subForm(s = {}, action = "subscribe", trial = 7, { lics = [] } =
     <label for="region">우리 회사 소재지 <span class="hint">다른 지역 업체만 참가할 수 있는 공고를 빼고 보냅니다</span></label>
     <select id="region" name="region">${["", ...REGIONS].map((r) => `<option value="${r}" ${r === (s.region || "") ? "selected" : ""}>${r || "선택 안 함 (전체 공고 받기)"}</option>`).join("")}</select>
     ${sub ? `<label for="email">받을 이메일 <span class="req" aria-hidden="true">*</span></label><input id="email" name="email" type="email" required autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" placeholder="you@company.com">` : ""}
+    ${freq}
     ${sub ? `<details class="more"${narrowed ? " open" : ""}><summary>더 좁히기: 제외 키워드 · 구분 · 금액 (선택)</summary>${extra}</details>` : ""}
     ${detail}
     ${sub ? `<p style="margin:12px 0 0"><label class="ck"><input type="checkbox" id="agree" required> <span><a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의합니다 (필수)</span></label><br>
@@ -612,19 +702,31 @@ export function quickLinks(env) {
 
 // /alerts '받는 것'. 지금 되는 것만 적는다. 항목을 빼거나 바꿀 때는 이 표만 고친다 (HTML 그대로 들어가므로 고정 문구만)
 //   need: 이 값이 있으면 hasOf(env)[need] 가 참일 때만 보인다 (자료가 비어 있는 동안에는 약속하지 않는다)
+//   withBasis: 기초금액 자료가 실제로 있을 때(has.basis) html 대신 쓰는 글
+// [AI 공고 요약] 횟수 안내만 바꿔 쓴다 (무료 체험의 한도가 0 이면 whenPaid)
+const SUM_GET = (limit) => `<b>AI 공고 요약</b>: 첨부 파일을 읽어 참가 자격·낼 서류·일정·금액·평가 방법으로 정리하고, 항목마다 원문 문장을 같이 표시. 마감 전이고 첨부가 있는 공고에서 요청할 수 있고 ${limit} (AI가 만든 참고용, 투찰 전 공고문 확인)`;
+const PUSH_GET = (basis) => `<b>휴대폰·PC 바로 알림</b>: 관리 페이지에서 켠 기기에 새 공고·정정·취소${basis ? "와 서류함 공고의 기초금액 공개" : ""}를 화면 알림으로 표시. 공고를 받아 온 뒤 보통 한 시간 안에 알리고, 밤 9시부터 아침 7시까지는 모아서 아침에 발송`;
 export const ALERT_GETS = [
   { html: "물품·용역·공사 나라장터 공고를 <b>매시간 수집</b>" },
   { html: "키워드·제외어·금액·지역제한으로 걸러 <b>우리 회사 것만</b>" },
   { html: "<b>마감 48시간 전</b> 한 번 더 알림" },
+  { html: "원하면 <b>하루 3번 받기</b>: 아침 7시에 더해 낮 12시·오후 4시에도 받기. 낮 메일은 조건에 맞는 새 공고(정정·취소 포함) 같은 새 소식이 있을 때만 발송" },
   { html: "<b>낙찰방법·보유 면허·시·군·구</b> 조건으로 낼 수 있는 공고만 받기. 공고마다 참가자격 판별 결과와 이유를 함께 표시 (참고용, 공고문 우선)" },
   { html: "<b>정정·취소 알림</b>: 받은 공고가 정정되면 마감·금액·첨부처럼 바뀐 항목을 전후로 비교해 알리고, 취소된 공고도 알림" },
   { html: "<b>관심공고 서류함</b>: 담아 둔 공고의 입찰 일정, 달력 구독, 마감 3일·1일 전 다시 알림" },
+  { html: "<b>투찰 장부</b>: 내 사정률과 투찰금액을 적어 두고, 개찰 뒤 예정가격·낙찰금액을 적으면 실제 사정률·실제 하한과 비교. 지난 기록 요약과 엑셀용 파일(CSV) 내려받기 (참고용)" },
+  { html: "<b>개찰 결과 알림</b>: 장부에 적었거나 서류함에서 '참가 예정'·'투찰 완료'로 둔 공고의 낙찰·유찰 결과가 나라장터에 등록되면 다음 메일에서 한 번 알리고, 장부의 빈칸을 채움. 유찰된 뒤 같은 공고번호의 재입찰·재공고 결과도 알림", need: "awards" },
+  { html: PUSH_GET(false), withBasis: PUSH_GET(true), need: "push" },
+  { html: SUM_GET("한 달 요청 횟수에 한도가 있음"), whenPaid: SUM_GET("한 달 요청 횟수에 한도가 있음. 새 요청은 이용권을 결제한 뒤부터 되고, 무료 체험 중에는 이미 만들어진 요약만 볼 수 있음"), need: "summary" },
   { html: "<b>준비서류·확인사항 목록</b>: 첨부 파일 이름과 공고에 등록된 자격 항목으로 만든 목록 (참고용, 공고문 우선)" },
   { html: "공고 상세의 <b>투찰 하한가 범위 계산기</b>: 기초금액을 넣으면 공고에 적힌 하한율로 계산 (누구나 무료, 참고용)" },
+  { html: "<b>기초금액 자동 채움과 공개 알림</b>: 나라장터에 기초금액이 등록된 공고는 하한가 계산기에 금액·예비가격 범위를 채워 두고, 서류함에 담은 공고는 기초금액이 등록되거나 바뀌면 다음 메일에서 알림 (참고용, 공고문 우선)", need: "basis" },
   { html: '로그인 없이 메일 링크로 조건 변경·수신 중단. 관리 주소를 잃어버리면 <a href="/recover">이메일로 다시 받기</a>' },
   { html: '계정에 연결하면 <b>발주기관 분석</b> 전체: 상위 수주 업체, 최근 개찰 결과, <a href="/agencies">경쟁 적은 기관 찾기</a>', need: "agencies" },
 ];
-export const alertGets = (env) => ALERT_GETS.filter((g) => !g.need || hasOf(env)[g.need] === true).map((g) => `<li>${g.html}</li>`).join("\n      ");
+//   push: 자료가 아니라 서버 준비(암호화 키)에 달린 기능이라 pushOn 으로 본다
+const gotNeed = (env, need) => (need === "push" ? pushOn(env) : hasOf(env)[need] === true);
+export const alertGets = (env) => ALERT_GETS.filter((g) => !g.need || gotNeed(env, g.need)).map((g) => `<li>${g.withBasis && hasOf(env).basis ? g.withBasis : g.whenPaid && hasOf(env).summary_paid ? g.whenPaid : g.html}</li>`).join("\n      ");
 
 export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "", kwCount = 0, lics = [] }) {
   // 키워드를 달고 들어온 경우(/alerts?q=청소): 그 키워드의 진행 중 공고가 있을 때만 제목·안내·예시를 키워드에 맞춘다
@@ -651,7 +753,9 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
     ["무료 체험이 끝나면 자동으로 결제되나요?", `아니요. 카드 정보를 받지 않으므로 자동결제가 없습니다. ${trialDays}일 뒤 직접 결제하지 않으면 알림만 멈추고 요금은 청구되지 않습니다.`],
     ["어떤 공고가 오나요?", "나라장터에 올라오는 물품·용역·공사 입찰공고 가운데, 입력한 키워드가 공고명·분류·수요기관명에 들어 있고 금액·지역 조건에 맞는 공고만 보냅니다."],
     ["지역 조건은 어떻게 쓰이나요?", "우리 회사 소재지를 고르면, 다른 지역 업체만 참가할 수 있는 지역제한 공고를 빼고 보냅니다. 지역 제한이 없는 공고는 그대로 받습니다."],
-    ["메일은 언제 오나요?", "조건에 맞는 새 공고나 마감이 가까운 공고가 있는 날 아침 7시에 한 번 옵니다. 둘 다 없는 날은 보내지 않습니다. 이미 보내드린 공고는 마감 48시간 안에 들어온 날 아침에 한 번 더 알려드립니다."],
+    ["메일은 언제 오나요?", "조건에 맞는 새 공고나 마감이 가까운 공고가 있는 날 아침 7시에 한 번 옵니다. 둘 다 없는 날은 보내지 않습니다. 이미 보내드린 공고는 마감 48시간 안에 들어온 날 아침에 한 번 더 알려드립니다. 받는 횟수를 '하루 3번'으로 고르면 낮 12시와 오후 4시 무렵에도, 지난 메일 뒤에 조건에 맞는 새 공고(정정·취소 포함)가 있을 때만 한 번씩 더 보냅니다. 발송 시각은 몇 분쯤 늦어질 수 있습니다. 아침 메일은 7시부터 차례로 보내므로 받는 분이 많은 날에는 8시 무렵에 도착할 수도 있습니다. 받는 분이 많은 날에는 낮 메일이 다음 발송(오후 4시 또는 다음 날 아침 7시)으로 넘어갈 수 있습니다." + freqMore(hasOf(env))],
+    ...(pushOn(env) ? [["휴대폰 알림으로도 받을 수 있나요?", `네. 메일의 관리 페이지에서 [이 기기에서 켜기]를 누르면 앱 설치 없이 휴대폰이나 PC 화면의 알림으로 받습니다. ${PUSH_WHEN} 메일은 그대로 가고, 기기는 5대까지 켤 수 있습니다. 아이폰·아이패드(iOS 16.4 이상)는 관리 페이지를 홈 화면에 추가한 뒤 그 아이콘으로 열어야 켤 수 있습니다.`]] : []),
+    ...(hasOf(env).summary ? [["AI 공고 요약은 무엇인가요?", "공고에 붙은 첨부 파일을 AI가 읽고 참가 자격, 낼 서류, 일정, 금액 등으로 나눠 정리한 것입니다. 항목마다 근거가 된 원문 문장과 파일 이름을 같이 보여 드립니다. 공고 화면의 [AI 요약 보기·요청]을 누르면 되고, 보통 몇 분, 만드는 프로그램이 꺼져 있을 때는 더 오래 걸립니다. 한 달에 요청할 수 있는 횟수에는 한도가 있으며 남은 횟수는 요청 화면에 나옵니다." + (hasOf(env).summary_paid ? " 새 요청은 이용권을 결제한 뒤부터 되고, 무료 체험 중에는 이미 만들어진 요약만 볼 수 있습니다." : "") + " AI가 만든 글이라 틀릴 수 있으니 투찰 전에 공고문 원문을 확인하세요."]] : []),
     ["조건을 바꾸거나 그만 받으려면요?", "메일 하단의 관리 페이지 링크에서 언제든 조건을 바꾸거나 [알림 수신 중단]을 누르면 됩니다. 로그인·비밀번호가 없습니다."],
     ["관리 페이지 주소를 잃어버렸어요.", '<a href="/recover">관리 주소 다시 받기</a>에 신청할 때 쓴 이메일 주소를 넣으면, 그 주소로 관리 주소를 다시 보내드립니다.'],
     ["환불이 되나요?", `결제 후 7일 이내에 요청하시면 남은 기간을 일할 계산해 환불합니다. 자세한 내용은 환불정책을 확인하세요.`],
@@ -674,7 +778,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
         <p>필수는 키워드와 이메일 두 가지입니다. 나머지는 나중에 바꿀 수 있습니다.</p>
         ${carried.length ? `<p class="notice ok">검색하신 조건(${carried.map(esc).join(" · ")})을 미리 채워 두었습니다. 이메일만 넣으면 됩니다.</p>` : ""}
       </div>
-      <div>${subForm(pre, "subscribe", trialDays, { lics })}</div>
+      <div>${subForm(pre, "subscribe", trialDays, { lics, has: hasOf(env) })}</div>
     </div>
   </section>
   <section class="sec">
@@ -720,7 +824,7 @@ export function alertsPage(env, pre, { price, payDays, trialDays, sample, kw = "
   });
 }
 
-export function managePage(env, s, matched, { price, payDays, paid, welcome, lastOrder, hasPaid, lics = [], savedCount = 0, boundOther = "" }) {
+export function managePage(env, s, matched, { price, payDays, paid, welcome, lastOrder, hasPaid, lics = [], savedCount = 0, ledgerCount = 0, boundOther = "", pushHtml = "", since = 0 }) {
   const nowMs = Date.now();
   const active = !!(s.paid_until && Date.parse(s.paid_until) > nowMs);
   const daysLeft = active ? Math.ceil((Date.parse(s.paid_until) - nowMs) / 864e5) : 0;
@@ -728,10 +832,13 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
   const soonStr = kstNowStr(new Date(nowMs + 2 * 864e5));
   const closing = matched.filter((b) => b.clse_dt && b.clse_dt <= soonStr).length;
   const urgent = !active || daysLeft <= 3; // 결제 카드를 맨 위로 올릴지
+  // [낮 발송] 받는 횟수와 마지막 메일(아침·낮 가운데 나중 것)
+  const f3 = Number(s.freq) === 3;
+  const lastMail = s.day_sent && s.day_sent > (s.last_sent || "") ? s.day_sent : s.last_sent;
   const status = !s.confirmed
     ? `<p class="notice warnbox"><b>이메일 확인 전입니다.</b> ${esc(s.email)} 메일함(스팸함 포함)에서 확인 버튼을 눌러야 알림이 시작됩니다.</p>`
     : active
-      ? `<p class="notice ${daysLeft <= 3 ? "warnbox" : "ok"}"><b>${hasPaid ? "이용 중" : "무료 체험 중"} · ${daysLeft}일 남음</b> (${esc(until)}까지) · 자동결제 없음${s.sent_bids > 0 ? ` · 지금까지 메일로 보낸 공고 ${n(s.sent_bids)}건` : ""}${daysLeft <= 3 ? "<br>지금 연장해도 남은 기간 뒤에 " + payDays + "일이 더해집니다." : ""}<br>${s.last_sent ? `마지막 메일 ${esc(kstNowStr(new Date(s.last_sent)).slice(5, 10))}` : "아직 보낸 메일 없음"} · 조건에 맞는 새 공고가 올라오면 그다음 아침 7시에 보내드립니다</p>`
+      ? `<p class="notice ${daysLeft <= 3 ? "warnbox" : "ok"}"><b>${hasPaid ? "이용 중" : "무료 체험 중"} · ${daysLeft}일 남음</b> (${esc(until)}까지) · 자동결제 없음${s.sent_bids > 0 ? ` · 지금까지 메일로 보낸 공고 ${n(s.sent_bids)}건` : ""}${daysLeft <= 3 ? "<br>지금 연장해도 남은 기간 뒤에 " + payDays + "일이 더해집니다." : ""}<br>${lastMail ? `마지막 메일 ${esc(kstNowStr(new Date(lastMail)).slice(5, 10))}` : "아직 보낸 메일 없음"} · <span id="freq-now">받는 횟수: ${esc(FREQ_LABEL[f3 ? 3 : 1])}</span> · <span id="freq-next" data-n1="${esc(FREQ_NEXT[1])}" data-n3="${esc(FREQ_NEXT[3])}">${esc(FREQ_NEXT[f3 ? 3 : 1])}</span></p>`
       : s.paid_until
         ? `<p class="notice err"><b>이용 기간이 끝나 알림이 멈췄습니다.</b> 지금 조건에 맞는 진행 중 공고가 ${matched.length}건${closing ? `, 그중 ${closing}건은 48시간 안에 마감` : ""}입니다. 연장하면 다음 아침부터 다시 보내드립니다.</p>`
         : `<p class="notice warnbox"><b>이 이메일은 무료 체험을 이미 사용했습니다.</b> 결제하면 알림이 시작됩니다.</p>`;
@@ -739,23 +846,34 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
     ? '<p class="notice ok"><b>결제가 확인되었습니다. 감사합니다.</b> 이용 기간이 연장되었습니다.</p>'
     : `<p class="notice" data-recheck="1">결제를 확인하고 있습니다. 20초쯤 자동으로 다시 확인합니다. 그 뒤에도 바뀌지 않으면 1~2분 뒤 새로고침해 주세요. 결제를 취소했다면 이 안내는 무시하셔도 됩니다.</p>`;
   // 방금 이메일 확인을 마친 사람에게만 보이는 안내. 주소의 ?welcome=1 은 바로 지워 즐겨찾기에 남지 않게 한다
-  const welcomeBanner = welcome && active && !hasPaid ? `<div class="notice ok" data-clean-url="1"><b>알림이 시작되었습니다.</b> 조건에 맞는 새 공고가 있으면 다음 아침 7시에 첫 메일이 갑니다. 없는 날은 보내지 않습니다.<br>${matched.length
+  const welcomeBanner = welcome && active && !hasPaid ? `<div class="notice ok" data-clean-url="1"><b>알림이 시작되었습니다.</b> ${f3 ? "조건에 맞는 새 공고가 있으면 다음 발송(아침 7시·낮 12시·오후 4시) 때 첫 메일이 갑니다. 없을 때는 보내지 않습니다." : "조건에 맞는 새 공고가 있으면 다음 아침 7시에 첫 메일이 갑니다. 없는 날은 보내지 않습니다."}<br>${matched.length
     ? `지금 조건에 맞는 진행 중 공고가 <b>${matched.length}건</b> 있습니다. <a href="#now">바로 보기 ↓</a>`
     : "지금은 조건에 맞는 진행 중 공고가 없습니다. 아래에서 키워드를 하나 더 넣어 두면 받을 공고가 늘어납니다."}<br>방금 보낸 "알림 시작 · 내 관리 링크 (보관용)" 메일에 이 페이지 주소가 들어 있습니다. 지우지 말고 보관해 주세요.</div>` : "";
-  // 잠시 멈춤: 아침 메일만 쉬고 이용 기간은 그대로 지나간다
+  // 잠시 멈춤: 알림 메일(아침·낮)을 쉬고 이용 기간은 그대로 지나간다
   const paused = active && !!(s.paused_until && Date.parse(s.paused_until) > nowMs);
   const pauseEnd = paused ? kstNowStr(new Date(Math.min(Date.parse(s.paused_until), Date.parse(s.paid_until)))).slice(0, 10) : "";
-  const pausedBanner = paused ? `<div class="notice warnbox"><b>아침 메일을 잠시 멈춘 상태입니다</b> (${esc(pauseEnd)}까지). 멈춘 동안에도 이용 기간은 그대로 지나가며 늘어나지 않습니다.
+  const pausedBanner = paused ? `<div class="notice warnbox"><b>알림 메일을 잠시 멈춘 상태입니다</b> (${esc(pauseEnd)}까지). 멈춘 동안에도 이용 기간은 그대로 지나가며 늘어나지 않습니다.
     <form method="post" action="/resume/${esc(s.id)}" style="margin:8px 0 0"><button class="btn ghost" id="resume">지금 다시 받기</button></form></div>` : "";
-  const formCard = `<section class="card"><h2>알림 조건</h2>${subForm(s, "update", 7, { lics })}</section>`;
+  const formCard = `<section class="card"><h2>알림 조건</h2>${subForm(s, "update", 7, { lics, has: hasOf(env) })}</section>`;
   const listCard = `<section class="card" id="now"><h2>지금 조건에 맞는 진행 중 공고 <span class="muted">${matched.length}건${matched.length > 30 ? " 중 마감 임박 30건" : ""}</span></h2>
     ${bidList(matched.slice(0, 30)) || '<p class="muted">지금은 조건에 맞는 진행 중 공고가 없습니다. 키워드를 넓히거나 제외 키워드를 줄여 보세요.</p>'}</section>`;
   const listFirst = !!welcomeBanner && matched.length > 0;
-  // [출시 5] 관심공고 서류함으로 가는 카드 (이메일 확인을 마친 구독만)
+  // [바로 알림] 알림을 눌러 들어온 경우: 지난번 알림 뒤에 올라온 공고를 먼저 보여 준다
+  const sinceKst = since ? kstNowStr(new Date(since)) : "", fresh = since ? matched.filter((b) => String(b.first_seen || "") > sinceKst) : [];
+  const freshCard = since ? `<section class="card" id="fresh"><h2>새로 올라온 공고 <span class="muted">${fresh.length}건</span></h2>
+    <p class="muted">${esc(sinceKst.slice(5, 16))} 뒤에 들어온 공고(정정 포함) 가운데 지금 조건에 맞고 아직 마감되지 않은 것입니다. 취소된 공고와 서류함 소식은 여기에 없습니다.${s.elig ? " '참가 어려움'으로 판별되어 알림에서 뺀 공고가 섞여 있을 수 있습니다." : ""}</p>
+    ${bidList(fresh.slice(0, 50)) || '<p class="muted">보여 드릴 공고가 없습니다. 그사이 마감되었거나 조건을 바꾸셨을 수 있습니다.</p>'}</section>` : "";
+  // [출시 5] 관심공고 서류함과 투찰 장부로 가는 카드 (이메일 확인을 마친 구독만)
   const savedCard = s.confirmed ? `<section class="card" id="saved-card"><h2>내 서류함 <span class="muted">${n(savedCount)}건</span></h2>
     <p>관심 있는 공고를 담아 두면 투찰 마감 3일 전과 1일 전에 아침 메일 맨 위에서 다시 알려 드리고, 달력 앱에서 일정을 받아 볼 수 있습니다. 공고 화면이나 아침 메일의 [서류함에 담기]로 담습니다.</p>
-    ${boundOther ? `<p class="notice warnbox" id="bound-other">이 브라우저의 공고 화면 [서류함에 담기] 버튼은 지금 다른 알림(${esc(boundOther)})의 서류함에 연결되어 있습니다. 이 알림의 서류함으로 바꾸려면 서류함을 열어 [이 브라우저에서 이 서류함 쓰기]를 누르세요.</p>` : ""}
-    <p class="links" style="margin:0"><a href="/manage/${esc(s.id)}/saved">서류함 열기</a></p></section>` : "";
+    ${boundOther ? `<p class="notice warnbox" id="bound-other">이 브라우저의 공고 화면 [서류함에 담기]·[투찰 장부에 적기] 버튼은 지금 다른 알림(${esc(boundOther)})의 서류함과 장부에 연결되어 있습니다. 이 알림으로 바꾸려면 서류함을 열어 [이 브라우저에서 이 서류함 쓰기]를 누르세요.</p>` : ""}
+    <p class="links" style="margin:0"><a href="/manage/${esc(s.id)}/saved">서류함 열기</a></p></section>
+  <section class="card" id="ledger-card"><h2>투찰 장부 <span class="muted">${n(ledgerCount)}건</span></h2>
+    <p>투찰한 공고의 내 사정률과 금액을 적어 두고, 개찰 뒤 예정가격·낙찰금액을 적으면 실제 사정률과 실제 하한을 계산해 비교합니다. 엑셀용 파일(CSV)로 내려받을 수 있습니다.</p>
+    <p class="links" style="margin:0"><a href="/manage/${esc(s.id)}/ledger">투찰 장부 열기</a></p></section>${hasOf(env).summary ? `
+  <section class="card" id="summary-card"><h2>AI 공고 요약</h2>
+    <p>공고에 붙은 첨부 파일을 AI가 읽고 참가 자격·낼 서류·일정·금액으로 정리합니다. 항목마다 원문 문장을 같이 보여 드립니다. 공고 화면의 [AI 요약 보기·요청]이나 서류함에서 요청합니다.</p>
+    <p class="links" style="margin:0"><a href="/manage/${esc(s.id)}/summary">요청한 요약 보기</a></p></section>` : ""}` : "";
   const payCard = `<section class="card" id="pay-card">
     <h2>${s.paid_until ? "이용 기간 연장" : "알림 시작하기"}</h2>
     <div class="price"><b style="font-size:1.5rem">${n(price)}원</b><span>/ ${payDays}일 · 1회 결제 · 자동결제 없음</span></div>
@@ -772,16 +890,19 @@ export function managePage(env, s, matched, { price, payDays, paid, welcome, las
     ${paidBanner}${welcomeBanner}${pausedBanner}${status}
     <p class="muted">이 페이지 주소가 로그인 대신입니다. 즐겨찾기에 추가하거나, 받은 메일의 관리 링크를 보관해 두세요. 주소를 다른 사람에게 공유하지 마세요. 주소를 잃어버리면 <a href="/recover">관리 주소 다시 받기</a>에서 이메일로 다시 받을 수 있습니다.</p>
   </section>
+  ${freshCard}
   ${urgent ? payCard : ""}
   ${listFirst ? listCard + formCard : formCard + listCard}
   ${savedCard}
+  ${pushHtml}
   ${urgent ? "" : payCard}
   <section class="card"><details><summary class="muted" style="cursor:pointer">알림 수신 중단</summary>
-    <p class="muted">중단하면 저장한 조건과 이메일 주소${active ? `, 남은 이용 기간 ${daysLeft}일이` : "가"} 삭제되며 되돌릴 수 없습니다.</p>
-    ${active && s.confirmed && !paused ? `<p class="muted">지우지 않고 쉬어 갈 수도 있습니다. 조건과 이메일은 그대로 두고 아침 메일만 30일 쉽니다. 멈춘 동안에도 이용 기간은 그대로 지나가며 늘어나지 않습니다.</p>
+    <p class="muted">중단하면 저장한 조건과 이메일 주소${active ? `, 남은 이용 기간 ${daysLeft}일이` : "가"} 삭제되며 되돌릴 수 없습니다. 서류함과 투찰 장부${pushHtml ? ", 바로 알림을 켠 기기" : ""}${hasOf(env).summary ? ", AI 공고 요약을 요청한 기록" : ""}도 함께 삭제됩니다.</p>
+    ${active && s.confirmed && !paused ? `<p class="muted">지우지 않고 쉬어 갈 수도 있습니다. 조건과 이메일은 그대로 두고 알림 메일(아침·낮)을 30일 쉽니다. 멈춘 동안에도 이용 기간은 그대로 지나가며 늘어나지 않습니다.</p>
     <form method="post" action="/pause/${esc(s.id)}" style="margin:0 0 12px"><button class="btn ghost">30일 동안만 멈추기</button></form>` : ""}
     <p><a class="btn danger" href="/unsubscribe/${esc(s.id)}">수신 중단 절차로 이동</a></p></details></section>`;
-  return layout(env, { title: "내 입찰 알림 | 입찰알리미", body, noindex: true, ads: false });
+  // 홈 화면에 추가하면 이 페이지가 그대로 열리게, 시작 주소를 적지 않은 홈 화면 정보를 쓴다 (아이폰은 홈 화면 아이콘으로 열어야 바로 알림을 켤 수 있다)
+  return layout(env, { title: "내 입찰 알림 | 입찰알리미", body, noindex: true, ads: false, manifest: "/manifest.webmanifest?here=1" });
 }
 
 export function messagePage(env, title, html) {
@@ -811,7 +932,9 @@ export function recoverPage(env, { notice = "", err = "" } = {}) {
   </section>` });
 }
 
-export function termsPage(env, price) {
+// 약관을 바꿀 때: 시행일은 실제로 배포하는 날에서 7일 넘게 뒤로 적는다 (약관 6조. 불리한 변경은 30일). 새 기능(AI 공고 요약)은 시행일부터 켠다
+const TERMS = { from: "2027-01-05", fromText: "2027년 1월 5일", prevText: "2026년 12월 7일", what: "투찰 장부, 바로 알림(켠 경우만), AI 공고 요약(제공하는 경우)에 관한 내용과 그 기능에 필요한 개인정보 항목을 더했습니다." };
+export function termsPage(env, price, now = new Date()) {
   const b = bizInfo(env), payDays = Number(env.PAY_DAYS || 30), trial = Number(env.TRIAL_DAYS || 7);
   const contact = b.placeholder ? "(운영자 연락처 입력 예정)" : `${esc(b.email)}${b.tel ? ` / ${esc(b.tel)}` : ""}`;
   const seller = b.placeholder ? "(사업자 정보 입력 예정)" : `${esc(b.name)} (대표 ${esc(b.owner)}, 사업자등록번호 ${esc(b.regno)}${b.mailorder ? `, 통신판매업신고 ${esc(b.mailorder)}` : ""})`;
@@ -819,6 +942,7 @@ export function termsPage(env, price) {
   <section class="card legal"><h1>이용약관·환불정책·개인정보처리방침</h1>
     <p class="muted">운영자: ${seller} · 문의: ${contact}</p>
     ${b.placeholder ? `<p class="muted">운영자 정보 등록을 마치기 전에는 알림 신청과 결제를 받지 않습니다.</p>` : ""}
+    ${kstNowStr(now).slice(0, 10) < TERMS.from ? `<p class="notice" id="terms-change"><b>${TERMS.fromText}부터 바뀌는 내용:</b> ${TERMS.what} 그 밖의 내용은 이전과 같습니다. 시행 전까지는 이전 약관(${TERMS.prevText} 시행)이 적용됩니다.</p>` : ""}
     <p class="links"><a href="#terms">이용약관</a><a href="#refund">환불정책</a><a href="#privacy">개인정보처리방침</a></p></section>
   <section class="card legal" id="terms"><h2>이용약관</h2>
     <h3>1. 서비스 내용</h3>
@@ -829,6 +953,7 @@ export function termsPage(env, price) {
     <p>알림 메일은 조건에 맞는 새 공고 또는 마감이 임박한 공고가 있는 날 아침에 발송합니다. 해당 공고가 없는 날은 발송하지 않습니다. 조건 변경과 수신 중단은 메일에 포함된 관리 페이지에서 언제든 할 수 있습니다.</p>
     <h3>4. 정보의 정확성과 책임</h3>
     <p>공고 정보는 원천 데이터의 지연·누락·변경(정정·취소 공고 포함)이 있을 수 있습니다. 입찰 참가 전 반드시 나라장터 원문 공고를 확인해야 합니다. 서비스는 고의 또는 중대한 과실이 없는 한 정보의 지연·누락·오류나 메일 미수신으로 생긴 입찰상 손해에 대해 책임지지 않습니다.</p>
+    <p>AI 공고 요약(제공하는 경우)은 공고에 붙은 공개 첨부 파일을 AI가 읽고 자동으로 만든 참고 자료입니다. 틀리거나 빠진 내용이 있을 수 있으므로 투찰 전에 공고문 원문을 확인해야 합니다. 요약은 공고마다 하나를 만들어 요청한 이용자들이 함께 보며, 요청할 수 있는 횟수에 한도가 있고, 첨부를 읽을 수 없으면 만들지 못할 수 있습니다.</p>
     <h3>5. 이용 제한</h3>
     <p>자동화된 수단으로 서비스를 과도하게 수집·이용하거나, 타인의 이메일 주소로 신청하는 등 정상적인 운영을 방해하는 경우 이용을 제한할 수 있습니다.</p>
     <h3>6. 약관의 변경</h3>
@@ -840,11 +965,16 @@ export function termsPage(env, price) {
     <h3>1. 수집하는 항목과 목적</h3>
     <ul><li>이메일 주소: 맞춤 공고 알림과 서비스 안내 메일 발송</li><li>휴대폰 번호(결제할 때만): 결제 요청·확인, 환불 처리</li><li>알림 조건(키워드·지역·금액): 맞춤 공고 선별</li>
       <li>서류함(담아 둔 공고번호·상태·메모·준비서류 체크 표시): 마감 전 다시 알림과 달력 구독. 메모에는 개인정보를 적지 마세요.</li>
-      <li>관리 주소 쿠키: 알림 관리 페이지를 연 브라우저에 30일 동안 두는 쿠키 하나로, 공고 화면에서 서류함에 담을 때 내 알림을 알아보는 데만 씁니다. 광고·통계에는 쓰지 않습니다.</li>
+      <li>투찰 장부(직접 적은 공고번호·사정률·투찰금액·개찰 결과·메모): 개찰 결과와의 비교 계산과 내려받기. 다른 이용자에게 보이지 않으며, 낙찰 업체 이름은 저장하지 않습니다.</li>
+      <li>AI 공고 요약을 요청한 기록(요청한 경우만: 공고번호·요청한 때): 요청한 요약을 보여 드리고 이용 횟수를 세는 데 씁니다.</li>
+      <li>바로 알림을 켠 기기(켠 경우만): 브라우저가 준 알림 수신 주소와 암호화용 공개키·인증값, 켠 날과 마지막 알림 시각. 그 기기에 바로 알림을 보내는 데만 씁니다. 기기 이름이나 전화번호는 받지 않습니다.</li>
+      <li>관리 주소 쿠키: 알림 관리 페이지를 연 브라우저에 30일 동안 두는 쿠키 하나로, 공고 화면에서 서류함에 담거나 투찰 장부에 적을 때, AI 공고 요약을 열 때, 바로 알림을 눌러 들어올 때 내 알림을 알아보는 데만 씁니다. 이 기기에서 바로 알림을 켜면 그 알림의 쿠키로 바뀝니다. 광고·통계에는 쓰지 않습니다.</li>
       <li>방문 통계: 쿠키를 쓰지 않습니다. 접속 IP와 브라우저 정보를 매일 바뀌는 값과 섞어 되돌릴 수 없게 바꾼 뒤 하루 단위 방문 수를 세는 데만 쓰며, IP 주소 자체는 저장하지 않습니다. 이 통계는 90일 뒤 삭제합니다.</li>
       <li>유입 경로(검색·링크 출처)와 선택 문항 응답(알게 된 경로): 서비스 개선을 위한 통계. 알림 신청 기록과 함께 보관하고 수신 중단 시 함께 삭제합니다. 수신 중단 사유는 이메일 주소 없이 사유 항목만 남깁니다.</li></ul>
     <h3>2. 보유 기간과 파기</h3>
-    <ul><li>이메일 주소·알림 조건·서류함: 수신 중단 시 즉시 삭제합니다. 확인되지 않은 신청은 7일 뒤 삭제합니다.</li>
+    <ul><li>이메일 주소·알림 조건·서류함·투찰 장부: 수신 중단 시 즉시 삭제합니다. 확인되지 않은 신청은 7일 뒤 삭제합니다.</li>
+      <li>AI 공고 요약을 요청한 기록: 수신 중단 시 즉시, 또는 보관 기간이 지난 그 공고를 지울 때 함께 삭제합니다.</li>
+      <li>바로 알림을 켠 기기: 관리 페이지에서 그 기기를 지우거나 수신을 중단하면 즉시 삭제합니다. 푸시 서비스가 없는 기기라고 답하면 바로, 알림이 계속 전달되지 않아 멈춘 기기는 마지막 알림 ${PUSH_DEAD_DAYS}일 뒤 삭제합니다.</li>
       <li>메일 발송 기록(수신 주소·제목·결과): 30일 뒤 삭제합니다.</li>
       <li>결제 기록(휴대폰 번호 포함): 전자상거래법에 따라 5년간 보관합니다. 결제가 완료되지 않은 주문의 휴대폰 번호는 30일 뒤 삭제합니다.</li>
       <li>무료 체험 중복 방지를 위해, 이메일 주소를 복원할 수 없도록 변환한 식별값을 1년간 보관합니다.</li>
@@ -852,10 +982,12 @@ export function termsPage(env, price) {
     <h3>3. 처리 위탁과 국외 이전</h3>
     <ul><li>결제: 페이앱(PayApp) · 휴대폰 번호, 결제 금액</li>
       <li>메일 발송: Resend (미국) · 이메일 주소, 메일 내용</li>
+      <li>바로 알림 전달(켠 경우만): 쓰는 브라우저의 푸시 서비스인 Google·Apple·Mozilla·Microsoft (미국 등) · 알림 수신 주소, 그 기기만 풀 수 있게 암호화한 알림 내용</li>
+      <li>AI 공고 요약(제공하는 경우, 요청이 있는 공고만): Anthropic (미국) · 공고에 공개된 첨부 파일의 글과 파일 이름만 보냅니다. 이메일 주소·알림 조건처럼 이용자를 알 수 있는 정보는 보내지 않습니다.</li>
       <li>서버·데이터베이스: Cloudflare (미국 등 해외 서버) · 위 수집 항목 전체</li></ul>
     <p>위 해외 사업자에게는 서비스를 이용하는 동안 통신망을 통해 정보가 전송·보관되며, 이용 종료 또는 위 보유 기간이 지나면 삭제합니다.</p>
     ${env.ADSENSE_CLIENT ? "<h3>4. 광고와 쿠키</h3><p>공고 검색·상세 페이지에는 Google 애드센스 광고가 표시되며, Google은 광고 제공을 위해 쿠키를 사용할 수 있습니다. 브라우저 설정이나 Google 광고 설정에서 맞춤 광고를 끌 수 있습니다. 알림 관리 페이지에는 광고를 표시하지 않습니다.</p>" : ""}
     <h3>${env.ADSENSE_CLIENT ? 5 : 4}. 이용자의 권리와 문의</h3>
     <p>이용자는 언제든 자신의 정보 열람·정정·삭제를 요청할 수 있으며, 관리 페이지에서 직접 수신을 중단(삭제)할 수 있습니다. 개인정보 보호책임자: ${b.placeholder ? "(입력 예정)" : esc(b.owner)} · 문의: ${contact}</p>
-    <p class="muted">시행일: 2026년 12월 7일</p></section>` });
+    <p class="muted">시행일: ${TERMS.fromText}</p></section>` });
 }

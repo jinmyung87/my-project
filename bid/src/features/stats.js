@@ -3,7 +3,7 @@
 //   /stats            전체 월별 + 최근 공고에서 고른 분류·기관 바로가기
 //   /stats/c/<분류>    분류별
 //   /stats/o/<기관코드> 기관별
-import { esc, won } from "../util.js";
+import { esc, won, NOT_PRACTICE } from "../util.js";
 import { statsMonth } from "../collect/read.js";
 import { hasBinding } from "../platform.js";
 import { html } from "../http.js";
@@ -69,7 +69,7 @@ function statsBody(title, sub, rows, kind, base) {
 // 최근 공고 400건에서 많이 나온 분류·기관 (idx_bids_ntce 를 따라 400행만 읽는다)
 async function recentKeys(env) {
   try {
-    const { results } = await env.DB.prepare("SELECT category, org_cd, dminstt, org FROM bids INDEXED BY idx_bids_ntce ORDER BY ntce_dt DESC LIMIT 400").all();
+    const { results } = await env.DB.prepare(`SELECT category, org_cd, dminstt, org FROM bids INDEXED BY idx_bids_ntce WHERE ${NOT_PRACTICE} ORDER BY ntce_dt DESC LIMIT 400`).all();
     const cats = new Map(), orgs = new Map();
     for (const r of results) {
       if (r.category) cats.set(r.category, (cats.get(r.category) || 0) + 1);

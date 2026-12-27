@@ -4,8 +4,8 @@
 import { layout } from "./layout.js";
 import { csrfField, siteIsLocal } from "./http.js";
 import { esc, kstNowStr } from "./util.js";
-import { AI_MODELS, AI_ENGINES, CLI_AUTHS, AGENCY_SOURCES, FEATURES, QUOTA_SERVICES, QUOTA_HINT, featureKey } from "./admin-settings.js";
-import { KNOWN_SECRETS } from "./crypto.js";
+import { AI_MODELS, AI_ENGINES, CLI_AUTHS, AGENCY_SOURCES, FEATURES, QUOTA_SERVICES, QUOTA_HINT, featureKey, overOf } from "./admin-settings.js";
+import { KNOWN_SECRETS, SERVER_SECRETS } from "./crypto.js";
 import { KEY_CSS, runtimeKeySections, passwordSection, billingBody } from "./admin-billing.js";
 import { PROMPT_FILES, PROMPT_LABEL } from "./prompts.js";
 import { TYPES, STATUSES } from "./jobs.js";
@@ -81,10 +81,10 @@ const post = (env, action, fields, label, { cls = "btn xs ghost", confirm = "" }
   `<form class="inline" method="post" action="${esc(action)}"${confirm ? ` data-confirm="${esc(confirm)}"` : ""}>${csrfField(env)}${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}<button class="${cls}">${esc(label)}</button></form>`;
 
 // ---------------------------------------------------------------- 자료 상태 (/admin)
-export const SERVICE_LABEL = { bid: "입찰공고", scsbid: "낙찰·개찰", cntrct: "계약", prespec: "사전규격", plan: "발주계획", usr: "조달업체 정보", ind: "업종 코드", lh: "LH", d2b: "국방전자조달", kogas: "가스공사", kwater: "수자원공사", self: "자체 전자조달", bizinfo: "기업마당" };
+export const SERVICE_LABEL = { bid: "입찰공고", basis_thng: "기초금액(물품)", basis_servc: "기초금액(용역)", basis_cnstwk: "기초금액(공사)", basis_a: "공사 A값", scsbid: "낙찰·개찰", cntrct: "계약", prespec: "사전규격", plan: "발주계획", usr: "조달업체 정보", ind: "업종 코드", lh: "LH", d2b: "국방전자조달", kogas: "가스공사", kwater: "수자원공사", self: "자체 전자조달", bizinfo: "기업마당" };
 const STATE = { ok: ["ok", "정상"], not_enabled: ["warn", "활용신청 필요"], quota: ["warn", "오늘 한도 도달"], error: ["bad", "오류"], off: ["", "꺼짐"], none: ["", "기록 없음"] };
 const stBadge = (s) => { const [c, t] = STATE[s] || ["", s]; return `<span class="st ${c}">${esc(t)}</span>`; };
-const AGENT_STATE = { ok: ["ok", "정상"], late: ["warn", "늦음"], down: ["bad", "끊김"], none: ["warn", "연결된 적 없음"], unknown: ["", "알 수 없음"] };
+const AGENT_STATE = { ok: ["ok", "정상"], late: ["warn", "늦음"], down: ["bad", "끊김"], old: ["bad", "업데이트 필요 (코드 해시가 다름)"], none: ["warn", "연결된 적 없음"], unknown: ["", "알 수 없음"] };
 const GB = 1024 ** 3;
 const size = (b) => (b == null ? "알 수 없음" : b >= GB ? `${(b / GB).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
 const sizeBadge = (b) => (b == null ? "" : b >= 8 * GB ? ' <span class="st bad">8GB 넘음: 옮길 때</span>' : b >= 6 * GB ? ' <span class="st warn">6GB 넘음</span>' : "");
@@ -119,6 +119,22 @@ function changesCard(env, s) {
 }
 
 const capsText = (raw) => { try { const c = JSON.parse(raw || "[]"); return Array.isArray(c) && c.length ? c.join(", ") : "-"; } catch { return "-"; } };
+// 이번 달 AI 비용 (UTC 월, 에이전트가 보고한 값의 합). 실패한 작업에 든 비용도 들어 있다
+const usd = (v) => `$${(Number(v) || 0).toFixed(2)}`;
+const spentText = (x, budget) => `이번 달 AI 비용 <b>${usd(x.total)}</b> / 월 예산 ${Number(budget) > 0 ? `$${esc(String(budget))}` : "한도 없음"} (제안서 ${usd(x.proposals)} · 공고 요약 ${usd(x.summary)})`;
+// 준비는 됐지만 새 요약을 받지 않는 이유 ("" = 받는다). has.js 의 summary 표시와 같은 기준
+const noRoom = (lim, spent) => (overOf(lim, spent.total) ? "이번 달 AI 예산을 다 씀" : lim.monthly === 0 || lim.daily === 0 ? "요약 한도가 0" : "");
+/** [AI 공고 요약] 자료 상태 화면의 카드: 비용, 건수, 최근 실패와 이유 */
+export function aiCard({ spent, sum, lim }, feature) {
+  const full = noRoom(lim, spent);
+  const st = !feature?.on ? '<span class="st">꺼짐</span>' : feature.ready && full ? `<span class="st bad">${esc(full)}</span> <span class="muted">새 요청을 받지 않고, 만들어 둔 요약만 보여 줍니다</span>` : feature.ready ? `<span class="st ${feature.test ? "warn" : "ok"}">${feature.test ? "시험 모드" : "준비됨"}</span>` : `<span class="st warn">잠듦</span> <span class="muted">${esc(feature.reason)}</span>`;
+  return `<section class="card" id="ai-card"><h2>AI 비용·공고 요약</h2>
+    <p id="ai-spent">${spentText(spent, lim.budget)}</p>
+    <p>공고 요약 ${st} · 새 요약 오늘 ${num(sum.today)} / ${num(lim.daily)}건 · <a href="/admin/settings#ai-summary">설정</a></p>
+    <table class="grid" id="ai-sum-counts"><tr><th>대기·만드는 중</th><th>완성</th><th>글자를 읽지 못함</th><th>실패</th></tr><tr><td class="n">${num(sum.queued)}</td><td class="n">${num(sum.done)}</td><td class="n">${num(sum.no_text)}</td><td class="n">${num(sum.failed)}</td></tr></table>
+    <p class="muted">대기는 지금 값, 나머지는 최근 30일에 요청된 공고입니다.${sum.oldest ? ` 가장 오래 기다린 요청: ${dt(sum.oldest)}.` : ""} 비용은 에이전트가 보고한 값이라 AI 제공사의 청구액과 조금 다를 수 있습니다.</p>
+    ${sum.fails.length ? `<h3>최근 실패</h3><div class="scroll"><table class="grid" id="ai-sum-fails"><tr><th>시각</th><th>공고</th><th>시도</th><th>이유</th></tr>${sum.fails.map((f) => `<tr><td>${dt(f.done_at)}</td><td><a href="/bid/${encodeURIComponent(f.bid_id)}">${esc(String(f.name || f.bid_no).slice(0, 60))}</a></td><td class="n">${num(f.tries)}</td><td>${esc(String(f.error || "").slice(0, 200))}</td></tr>`).join("")}</table></div>` : ""}</section>`;
+}
 export function healthPage(env, url, d) {
   const svc = Object.keys(SERVICE_LABEL).map((k) => { const s = d.services[k]; return `<tr><td>${esc(SERVICE_LABEL[k])} <span class="muted code">${esc(k)}</span></td><td>${stBadge(s?.state || "none")}</td><td>${s?.at ? dt(s.at) : "-"}</td><td>${esc(s?.detail || "")}</td></tr>`; }).join("");
   const notEnabled = Object.values(d.services).some((s) => s?.state === "not_enabled");
@@ -141,6 +157,7 @@ export function healthPage(env, url, d) {
   <section class="card"><h2>PC 에이전트</h2><p><span class="st ${ac}">${esc(at)}</span> 마지막 연결 ${dt(d.agent.last_seen)}</p>
     ${d.agent.agents.length ? `<table class="grid"><tr><th>이름</th><th>PC</th><th>버전</th><th>코드 해시</th><th>할 수 있는 일</th><th>마지막 연결</th></tr>${d.agent.agents.map((a) => `<tr><td class="code">${esc(a.id)}</td><td>${esc(a.host || "")}</td><td>${esc(a.version || "")}</td><td class="code">${esc(String(a.code_hash || "").slice(0, 12))}</td><td class="code agent-caps">${esc(capsText(a.caps))}</td><td>${dt(a.last_seen)}</td></tr>`).join("")}</table>` : '<p class="muted">아직 연결된 에이전트가 없습니다.</p>'}
     <p>작업: 대기 ${num(d.jobs.queued)} · 실행 ${num(d.jobs.running)} · 완료 ${num(d.jobs.done)} · 실패 ${num(d.jobs.failed)} · 취소 ${num(d.jobs.canceled)} <a href="/admin/jobs">작업 보기</a></p></section>
+  ${d.ai ? aiCard(d.ai, d.features.summary) : ""}
   <section class="card"><h2>기능</h2><table class="grid"><tr><th>기능</th><th>설정</th><th>상태</th></tr>${feats}</table></section>
   <section class="card"><h2>최근 24시간 새 행</h2><table class="grid">${rows24}</table>
     <p class="muted">버린 첨부 주소(허용 목록 밖): ${num(d.meta.attach_rejected || 0)}건 · 투찰업체 수집 범위: ${esc(d.meta.bidder_coverage || "기록 없음")}</p>
@@ -166,12 +183,22 @@ export function settingsPage(env, url, d) {
         <blockquote class="legal" lang="en">"Anthropic does not permit … to route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users."</blockquote>
         출처: Claude Code 문서 "Legal and compliance" <span class="code">${esc(LEGAL_URL)}</span><br>이 선택을 막지는 않습니다. 결정은 사장님이 합니다. 구독 방식은 PC 에이전트가 --bare 없이 실행하며, 운영자 PC 에 Claude 에 로그인된 상태여야 합니다.</div></fieldset>
     <label for="ai_model">모델</label><select id="ai_model" name="ai_model">${AI_MODELS.map((m) => opt(m, s.ai_model, m)).join("")}</select>
-    <div class="two"><div><label for="ai_monthly_budget_usd">월 예산 (USD)</label><input id="ai_monthly_budget_usd" name="ai_monthly_budget_usd" inputmode="decimal" value="${esc(s.ai_monthly_budget_usd)}"></div>
+    <div class="two"><div><label for="ai_monthly_budget_usd">월 예산 (USD) <span class="hint">제안서와 공고 요약을 합친 값. 0 은 한도 없음</span></label><input id="ai_monthly_budget_usd" name="ai_monthly_budget_usd" inputmode="decimal" value="${esc(s.ai_monthly_budget_usd)}"></div>
     <div><label for="ai_step_budget_usd">단계별 최대 비용 (USD)</label><input id="ai_step_budget_usd" name="ai_step_budget_usd" inputmode="decimal" value="${esc(s.ai_step_budget_usd)}"></div></div>
     <label for="ai_user_monthly_limit">사용자 한 명의 월 제안서 수</label><input id="ai_user_monthly_limit" name="ai_user_monthly_limit" inputmode="numeric" value="${esc(s.ai_user_monthly_limit)}" style="max-width:160px">
     <p class="muted">베타 사용자 ${d.beta.length}명${d.beta.length ? `: ${d.beta.map((u) => esc(u.nickname || `${u.provider}:${u.provider_id}`)).join(", ")}` : ""}. <a href="/admin/users">사용자에서 바꾸기</a></p></section>
-  <section class="card"><h2>기능 켜기·끄기</h2><div class="grid2">${Object.entries(FEATURES).map(([k, f]) => chk(featureKey(k), s[featureKey(k)] !== "0", f.label)).join("")}</div>
-    <p class="muted">키나 PC 에이전트가 없으면 켜 두어도 잠든 상태로 있습니다. 상태는 <a href="/admin">자료 상태</a>에서 봅니다.</p></section>
+  <section class="card" id="ai-summary"><h2>AI 공고 요약</h2>
+    <p>알림을 받는 분(체험 포함)이 공고 하나를 골라 첨부 파일 요약을 요청합니다. PC 에이전트가 파일을 받아 글을 뽑고 AI가 정리합니다. 요약은 공고마다 하나만 만들어 함께 봅니다.</p>
+    ${chk("feat_summary", s.feat_summary === "1", "AI 공고 요약 사용 (처음에는 꺼져 있습니다)")}
+    <p class="muted" id="ai-summary-state">${d.summary?.ready ? "필요한 준비가 되어 있습니다. 켜거나 끄면 공고 화면의 버튼과 판매 페이지의 안내가 몇 분 안에 바뀝니다. 이번 달 예산을 다 쓰거나 한도가 0이면 안내도 내려갑니다." : `켜 두어도 아직 화면에 나오지 않습니다. 없는 것: ${esc(d.summary?.reason || "상태를 읽지 못함")}`} 위의 'AI 제안서 사용'이 AI 기능 전체의 스위치이므로 함께 켜야 합니다.</p>
+    <label for="ai_summary_model">요약 모델</label><select id="ai_summary_model" name="ai_summary_model">${AI_MODELS.map((m) => opt(m, s.ai_summary_model, m)).join("")}</select>
+    <div class="two"><div><label for="summary_monthly">구독 하나의 월 새 요약 <span class="hint">기본 30</span></label><input id="summary_monthly" name="summary_monthly" inputmode="numeric" value="${esc(s.summary_monthly)}"></div>
+    <div><label for="summary_trial_monthly">무료 체험 중 월 새 요약 <span class="hint">기본 5</span></label><input id="summary_trial_monthly" name="summary_trial_monthly" inputmode="numeric" value="${esc(s.summary_trial_monthly)}"></div></div>
+    <label for="summary_daily">서비스 전체의 하루 새 요약 <span class="hint">기본 100. 한국 시각 하루 기준, 실패한 요청도 셉니다</span></label><input id="summary_daily" name="summary_daily" inputmode="numeric" value="${esc(s.summary_daily)}" style="max-width:160px">
+    <p class="muted">한 건에 드는 비용은 AI 제공사의 요금표와 첨부 글의 길이로 정해집니다. 처음에는 한도와 월 예산을 작게 잡고, 며칠 써 본 뒤 아래 값을 보며 늘리세요. 예산을 다 쓰면 새 요청을 받지 않고 이미 만든 요약만 보여 줍니다.</p>
+    ${d.spent ? `<p id="ai-spent">${spentText(d.spent, s.ai_monthly_budget_usd)}. 건수와 실패 이유는 <a href="/admin#ai-card">자료 상태</a>에서 봅니다.</p>` : ""}</section>
+  <section class="card"><h2>기능 켜기·끄기</h2><div class="grid2">${Object.entries(FEATURES).filter(([k]) => k !== "summary").map(([k, f]) => chk(featureKey(k), s[featureKey(k)] !== "0", f.label)).join("")}</div>
+    <p class="muted">키나 PC 에이전트가 없으면 켜 두어도 잠든 상태로 있습니다. 상태는 <a href="/admin">자료 상태</a>에서 봅니다. AI 공고 요약은 위의 <a href="#ai-summary">AI 공고 요약</a>에서 켭니다.</p></section>
   <section class="card" id="retain"><h2>자료 보관</h2>
     <label for="retain_days">마감된 공고 보관 기간 (일) <span class="hint">30~365. 기본 180</span></label><input id="retain_days" name="retain_days" inputmode="numeric" value="${esc(s.retain_days || "180")}" style="max-width:160px">
     <p class="muted">마감일에서 이 날수가 지난 공고와 그 면허·지역·첨부 기록을 지웁니다. 줄이면 운영 DB 가 덜 차지만, 검색엔진에 잡힌 지난 공고 페이지(/bid/…)가 그만큼 빨리 사라집니다. 지운 공고는 되돌릴 수 없습니다. 지금 크기는 <a href="/admin">자료 상태</a>의 저장소 칸에서 봅니다.</p></section>
@@ -191,9 +218,10 @@ export function settingsPage(env, url, d) {
 
 // ---------------------------------------------------------------- 키
 export function keysPage(env, url, d) {
-  const rows = d.secrets.length ? d.secrets.map((s) => `<tr><td class="code">${esc(s.name)}</td><td class="code">…${esc(s.last4)}</td><td>${yes(s.agent_readable)}</td><td class="n">${esc(s.kv)}${s.kv !== d.kv ? ' <span class="st warn">옛 키</span>' : ""}</td><td>${dt(s.updated_at)}</td>
-    <td>${post(env, "/admin/api/secrets", { op: "readable", name: s.name, on: s.agent_readable ? "0" : "1" }, s.agent_readable ? "에이전트 못 읽게" : "에이전트 읽게")}
-    ${post(env, "/admin/api/secrets", { op: "delete", name: s.name }, "지우기", { cls: "btn xs danger", confirm: `${s.name} 키를 지울까요?` })}</td></tr>`).join("")
+  const own = (s) => (Object.hasOwn(SERVER_SECRETS, s.name) ? SERVER_SECRETS[s.name] : "");
+  const rows = d.secrets.length ? d.secrets.map((s) => `<tr><td class="code">${esc(s.name)}${own(s) ? `<br><span class="muted">${esc(own(s))}</span>` : ""}</td><td class="code">…${esc(s.last4)}</td><td>${yes(s.agent_readable)}</td><td class="n">${esc(s.kv)}${s.kv !== d.kv ? ' <span class="st warn">옛 키</span>' : ""}</td><td>${dt(s.updated_at)}</td>
+    <td>${own(s) ? "" : post(env, "/admin/api/secrets", { op: "readable", name: s.name, on: s.agent_readable ? "0" : "1" }, s.agent_readable ? "에이전트 못 읽게" : "에이전트 읽게")}
+    ${post(env, "/admin/api/secrets", { op: "delete", name: s.name }, "지우기", { cls: "btn xs danger", confirm: `${s.name} 키를 지울까요?${own(s) ? ` ${own(s)}.` : ""}` })}</td></tr>`).join("")
     : `<tr><td colspan="6" class="muted">저장한 키가 없습니다.</td></tr>`;
   const fetches = d.fetches.length ? d.fetches.map((f) => `<tr><td>${dt(f.at)}</td><td class="code">${esc(f.ip)}</td><td>${esc(f.country)}</td><td>${esc(f.target)}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">기록이 없습니다.</td></tr>`;
   const body = `${reauthBanner(env, "/admin/keys")}

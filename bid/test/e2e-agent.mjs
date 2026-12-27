@@ -9,7 +9,7 @@ const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` :
 const TOKEN = process.env.AGENT_TOKEN || "test-agent-token", STOKEN = process.env.AGENT_SECRETS_TOKEN || "test-secrets-token";
 let passed = 0;
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
-const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`npx wrangler d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
+const sqlOnce = (q, db = "bid-alert") => JSON.parse(execSync(`node node_modules/wrangler/bin/wrangler.js d1 execute ${db} --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q, db) => { for (let i = 0; ; i++) { try { return sqlOnce(q, db); } catch (e) { if (i >= 2) throw e; execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 const H = (extra = {}) => ({ authorization: `Bearer ${TOKEN}`, "x-agent-id": "e2e-pc", ...extra });
 const call = (p, init = {}) => fetch(BASE + p, { redirect: "manual", ...init, headers: { ...H(), ...(init.headers || {}) } });
@@ -147,5 +147,48 @@ const ap = await (await adm.get("/admin/prompts")).text();
 ok(ap.includes("system.md") && ap.includes("있음"), "admin prompts page shows the uploaded default");
 const pg = await (await call("/api/agent/prompts")).json();
 ok(pg && typeof pg.files === "object", "agent fetches overrides (none or some)");
+
+// 11) AI 공고 요약: 요청 -> 첨부 받기 -> 글 뽑기 -> 요약 -> 저장 -> 화면. 번호에 ':' 가 든 다른 기관 공고로 본다
+{
+  const SUB = "e2".repeat(16), NO = "lh:e2esum", ID = "lh:e2esum", FILE = "https://ebid.lh.or.kr/a.pdf", CLR = `DELETE FROM summary_reqs WHERE sub_id='${SUB}'; DELETE FROM bid_summaries WHERE bid_no='${NO}'; DELETE FROM subs WHERE id='${SUB}'; DELETE FROM bids WHERE id='${ID}'; DELETE FROM settings WHERE k IN ('feat_summary','ai_enabled','ai_engine')`;
+  sql(CLR);
+  sql(`INSERT INTO subs (id, email, keywords, confirmed, paid_until, created_at) VALUES ('${SUB}', 'e2e-sum@example.com', '없는말', 1, '2099-01-01T00:00:00Z', '${now()}')`);
+  sql(`INSERT INTO bids (id, no, ord, kind, name, org, ntce_kind, ntce_dt, clse_dt, url, attach, src, first_seen, updated_at) VALUES ('${ID}', '${NO}', '', '공사', '요약 시험 공사', 'LH', '등록공고', '2026-12-01 09:00:00', '2099-12-31 18:00:00', 'https://ebid.lh.or.kr/x', '${JSON.stringify([{ n: "공고문.pdf", u: FILE }])}', 'lh', '2026-12-01 09:00:00', '${now()}')`);
+  const page = async () => { const r = await fetch(`${BASE}/manage/${SUB}/summary?bid=${encodeURIComponent(NO)}`, { redirect: "manual" }); return { r, h: await r.text() }; };
+  const ask = (h = {}) => fetch(`${BASE}/api/sub/${SUB}/summary`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE, ...h }, body: new URLSearchParams({ bid_no: NO }).toString() });
+  const claim = async (t) => (await (await post("/api/agent/claim", { types: [t] })).json()).job;
+  ok((await page()).r.status === 404 && (await ask()).status === 303 && sql(`SELECT (SELECT COUNT(*) FROM summary_reqs WHERE sub_id='${SUB}') + (SELECT COUNT(*) FROM bid_summaries WHERE bid_no='${NO}') AS n`)[0].n === 0, "AI summary is off until the owner turns it on: page closed, nothing stored");
+  sql(`INSERT INTO settings (k, v, updated_at) VALUES ('feat_summary', '1', '${now()}'), ('ai_enabled', '1', '${now()}'), ('ai_engine', 'mock', '${now()}')`);
+  await post("/api/agent/hello", { version: "0.1.0", host: "OWNER-PC", caps: ["extract", "ai_summary"] });
+  const p0 = await page();
+  ok(p0.r.status === 200 && p0.h.includes('id="summary-req"') && /no-store/.test(p0.r.headers.get("cache-control")), "request form shown, page is private");
+  ok((await ask({ origin: "https://evil.example" })).status === 403, "summary request from another site refused");
+  const a1 = await ask();
+  ok(a1.status === 303 && /r=started/.test(a1.headers.get("location")) && (await page()).h.includes('id="summary-wait"'), "requested -> waiting page");
+  for (const t of ["fetch_attachments", "extract_text"]) {
+    const j = await claim(t);
+    ok(j?.payload.bid_id === ID && j.payload.summary === true, `${t} handed out for the summary`);
+    await post(`/api/agent/jobs/${j.id}/complete`, { result: null });
+  }
+  const j = await claim("ai_summary");
+  ok(j?.type === "ai_summary" && j.payload.bid_id === ID, "ai_summary handed out after the files are read");
+  const enc = encodeURIComponent(ID);
+  const g = await call(`/api/agent/bids/${enc}?job=${j.id}`);
+  ok(g.status === 200 && (await g.json()).bid.id === ID, "percent-encoded id with a colon finds the notice");
+  const body = { job_id: j.id, status: "done", v: 1, data: { overview: "시험 개요", sections: [{ key: "who", items: [{ t: "참가 조건 <img src=x onerror=alert(1)>", q: "원문에 있는 문장", f: "공고문.pdf" }] }], check: [] }, model: "claude-haiku-5-5", engine: "mock", files: [{ n: "공고문.pdf", used: true, why: "전체를 읽었습니다" }], truncated: false, chars: 100 };
+  const put = (b, h = {}) => call(`/api/agent/bids/${enc}/summary`, { method: "PUT", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(b) });
+  ok((await put({ ...body, job_id: jid("9") })).status === 409 && (await put(body, { "x-agent-id": "e2e-pc2" })).status === 409, "a job that is not this agent's -> 409");
+  ok((await put({ ...body, data: { sections: [] } })).status === 400, "an empty summary -> 400");
+  ok((await put(body)).status === 200, "summary saved");
+  await post(`/api/agent/jobs/${j.id}/complete`, { result: { status: "done", items: 1, dropped: 0 }, cost_usd: 0.01 });
+  const p1 = await page();
+  ok(p1.h.includes("AI가 만든 요약입니다") && p1.h.includes("원문에 있는 문장") && p1.h.includes("파일: 공고문.pdf") && !p1.h.includes("<img src=x onerror"), "done page: AI label, source sentence and file, escaped");
+  const bp = await (await fetch(`${BASE}/bid/${enc}`)).text();
+  ok(bp.includes('id="summary-btn"') && !bp.includes(SUB), "public bid page links to the summary without the manage address");
+  ok(sql(`SELECT cost_usd FROM jobs WHERE id='${j.id}'`)[0].cost_usd === 0.01, "summary cost stored on the job");
+  await fetch(`${BASE}/unsubscribe/${SUB}`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE }, body: "" });
+  ok(sql(`SELECT COUNT(*) AS n FROM summary_reqs WHERE sub_id='${SUB}'`)[0].n === 0, "unsubscribe deletes the summary requests");
+  sql(CLR);
+}
 
 console.log(`\nAGENT E2E PASSED (${passed} checks)`);

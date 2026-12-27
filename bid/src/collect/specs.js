@@ -32,6 +32,9 @@ const FAMILIES = {
     license: { op: () => "getBidPblancListInfoLicenseLimit", dates: "dt", inqryDiv: "1" },
     region: { op: () => "getBidPblancListInfoPrtcptPsblRgn", dates: "dt", inqryDiv: "1" },
     attach: { op: () => "getBidPblancListInfoAtchFileInfo", dates: "dt", inqryDiv: "1" },
+    // [기초금액] 기초금액: 1 = 입력일시. 입찰가격산식 A: 1 = 공고게시일시 (입력일시로는 물을 수 없다). 수집은 src/hourly2.js, 읽는 법은 basis.js
+    basis: { op: (k) => `getBidPblancListInfo${KIND_SUFFIX[k]}BsisAmount`, kinds: ["thng", "servc", "cnstwk"], dates: "dt", inqryDiv: "1" },
+    aval: { op: () => "getBidPblancListBidPrceCalclAInfo", dates: "dt", inqryDiv: "1" },
   },
   scsbid: {
     award: { op: (k) => `getScsbidListSttus${KIND_SUFFIX[k]}`, kinds: KINDS, dates: "dt", inqryDiv: "1" },

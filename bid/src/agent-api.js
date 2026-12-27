@@ -9,7 +9,7 @@
 //   POST /api/agent/claim                {types, max:1}                    → 200 {job} | 204
 //   POST /api/agent/jobs/:id/heartbeat   {progress}                        → {ok, cancel}
 //   POST /api/agent/jobs/:id/complete    {result, result_key, cost_usd}    → {ok, next}
-//   POST /api/agent/jobs/:id/fail        {error, retryable}                → {ok, status}
+//   POST /api/agent/jobs/:id/fail        {error, retryable, cost_usd?}     → {ok, status}   (cost_usd: 실패하기 전에 AI 에 든 비용)
 //   POST /api/agent/rows                 {job_id, table, db?, rows ≤200}   → {ok, written}
 //   PUT  /api/agent/files?key=&job=      본문 = 파일 (content-length 필수, ≤95MB)
 //   GET  /api/agent/files?key=&job=
@@ -18,6 +18,9 @@
 //   POST /api/agent/proposal/:id         {job_id, status, stage, preview?, files?, cost_usd?, error?}
 //   GET  /api/agent/proposal/:id?job=    → { proposal:{id,bid_id,status,stage,profile_snap,options,uploads,preview}, bid } [WS4 추가]
 //   GET  /api/agent/bids/:id?job=       → { bid } (그 공고를 맡은 작업일 때만) [통합 추가]
+//   PUT  /api/agent/bids/:id/summary     {job_id, status:'done'|'no_text', v:1, data, model, engine, files, truncated, chars}  → {ok, status, items}
+//                                        그 공고의 ai_summary 작업을 돌리는 에이전트만. 400 모양 오류, 409 맡은 작업이 아님, 410 지워진 공고 [AI 공고 요약]
+//                                        공고 id 의 ':' 는 %3A 로 와도 된다 (다른 기관 공고 lh:123)
 //   POST /api/agent/prompts/:name        본문 = 기본 프롬프트 파일 내용 (text/plain, ≤64KB)
 //   GET  /api/agent/prompts              → {version, files:{이름:{body, sha}}}  (관리자 수정본만)
 import { json, limited } from "./http.js";
@@ -29,7 +32,10 @@ import * as tables from "./collect/tables.js";
 import * as quota from "./collect/quota.js";
 import * as jobs from "./jobs.js";
 import * as prompts from "./prompts.js";
-import { aiConfig, featureOn, FEATURES, quotaSettings } from "./admin-settings.js";
+import { aiConfig, featureOn, FEATURES, quotaSettings, summaryLimits } from "./admin-settings.js";
+import { saveSummary } from "./summaries.js";
+import { wantedHash } from "./summary-gate.js";
+import { notifySummary } from "./features/summary-push.js";
 import { audit, notifyAdmin, reqIp, reqCountry } from "./notify-admin.js";
 import { sendEmail, emailShell, emailButton } from "./alerts.js";
 import { logEvent } from "./monitor.js";
@@ -74,19 +80,17 @@ async function body(req) {
 
 // 기대하는 공용 코드 해시: 비밀값/변수 AGENT_CODE_HASH 가 먼저, 없으면 설정 agent_code_hash. 둘 다 비면 검사하지 않는다
 async function expectedHash(env) {
-  if (/^[0-9a-f]{64}$/i.test(env.AGENT_CODE_HASH || "")) return env.AGENT_CODE_HASH.toLowerCase();
-  const s = await getSettings(env, ["agent_code_hash"]);
-  return /^[0-9a-f]{64}$/.test(s.agent_code_hash || "") ? s.agent_code_hash : "";
+  return wantedHash(env) || wantedHash(env, (await getSettings(env, ["agent_code_hash"])).agent_code_hash);
 }
 
 /** 에이전트에 넘기는 설정 (비밀값 없음) */
 export async function agentSettings(env) {
   const s = await getSettings(env, ["backfill_years", "agency_sources", "attach_hosts_extra"]);
-  const ai = await aiConfig(env);
+  const ai = await aiConfig(env), sum = await summaryLimits(env);
   const feats = {};
   for (const f of Object.keys(FEATURES)) feats[f] = await featureOn(env, f);
   return {
-    ai_enabled: ai.enabled, ai_engine: ai.engine, ai_cli_auth: ai.cliAuth, ai_model: ai.model,
+    ai_enabled: ai.enabled, ai_engine: ai.engine, ai_cli_auth: ai.cliAuth, ai_model: ai.model, ai_summary_model: sum.model,
     ai_step_budget_usd: ai.stepBudget, ai_monthly_budget_usd: ai.monthlyBudget,
     backfill_years: Number(s.backfill_years) || 3,
     agency_sources: String(s.agency_sources || "").split(",").filter(Boolean),
@@ -349,6 +353,24 @@ async function bidInfo(env, agentId, id, jobId) {
   return json({ bid }, 200, NO_STORE);
 }
 
+// [AI 공고 요약] 다 만든 요약 저장. 맡은 작업인지(에이전트·종류·공고) 먼저 보고, 내용은 summaries.js 가 다시 검사한다.
+// 요청한 분께 보내는 바로 알림은 응답 뒤에 따로 보낸다: 알림이 늦거나 실패해도 저장에는 영향이 없다
+async function putSummary(req, env, agentId, id, c) {
+  const b = await body(req);
+  if (!b) return bad(400, "JSON 본문이 필요합니다");
+  const job = await jobs.claimedJob(env, b.job_id, agentId);
+  if (!job || job.type !== "ai_summary" || job.payload.bid_id !== id) return json({ error: "이 에이전트가 맡은 요약이 아닙니다", cancel: true }, 409, NO_STORE);
+  const r = await saveSummary(env, job, id, b);
+  if (r.done && c.ctx?.waitUntil) c.ctx.waitUntil(notifySummary(env, r.done).catch(() => {}));
+  return json(r.body, r.status, NO_STORE);
+}
+// 주소에 적힌 공고 id: api 가 encodeURIComponent 로 보내므로 푼 뒤에 모양을 본다. 모양이 틀리면 ""
+function bidIdOf(raw) {
+  let id = "";
+  try { id = decodeURIComponent(raw); } catch {}
+  return /^[A-Za-z0-9:_-]{1,64}$/.test(id) ? id : "";
+}
+
 // ---------------------------------------------------------------- prompts
 async function putPromptDefault(req, env, name) {
   if (!prompts.isPromptName(name)) return bad(400, "모르는 프롬프트 파일");
@@ -384,14 +406,18 @@ export async function handle(req, env, c) {
       const b = (await body(req)) || {};
       if (m[2] === "heartbeat") return json(await jobs.heartbeat(env, m[1], agentId, b.progress ?? null));
       if (m[2] === "complete") { const r = await jobs.complete(env, m[1], agentId, b); return json(r, r.ok ? 200 : 409); }
-      const r = await jobs.fail(env, m[1], agentId, { error: str(b.error, 500), retryable: b.retryable === true });
+      const r = await jobs.fail(env, m[1], agentId, { error: str(b.error, 500), retryable: b.retryable === true, cost_usd: b.cost_usd });
       return json(r, r.ok ? 200 : 409);
     }
     m = /^\/api\/agent\/proposal\/([a-f0-9]{32})$/.exec(p);
     if (m && method === "POST") return await proposal(req, env, agentId, m[1]);
     if (m && method === "GET") return await proposalInfo(env, agentId, m[1], c.url.searchParams.get("job") || "");
-    m = /^\/api\/agent\/bids\/([A-Za-z0-9:_-]{1,64})$/.exec(p);
-    if (m && method === "GET") return await bidInfo(env, agentId, m[1], c.url.searchParams.get("job") || "");
+    m = /^\/api\/agent\/bids\/([^/]{1,200})(\/summary)?$/.exec(p);
+    if (m && method === (m[2] ? "PUT" : "GET")) {
+      const id = bidIdOf(m[1]);
+      if (!id) return bad(400, "잘못된 공고 id");
+      return m[2] ? await putSummary(req, env, agentId, id, c) : await bidInfo(env, agentId, id, c.url.searchParams.get("job") || "");
+    }
   } catch (e) {
     await logEvent(env, "error", "agent", `${p}: ${String(e?.stack || e).slice(0, 300)}`);
     return bad(500, "server error");

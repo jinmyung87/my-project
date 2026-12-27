@@ -15,6 +15,9 @@ import { ME_JS } from "../client/me-js.js";
 import { CALC_JS } from "../client/calc-js.js";
 import * as bidcalc from "./bidcalc.js";
 import * as saved from "./saved.js";
+import * as ledger from "./ledger.js";
+import * as push from "./push.js";
+import * as summary from "./summary.js";
 import { checklistBox, classifyAttach } from "./checklist.js";
 import { eligBadge } from "../feature-pages.js";
 import { judge, VERDICT_LABEL, DISCLAIMER } from "./eligibility.js";
@@ -30,9 +33,13 @@ import * as landing from "./landing.js";
 import * as concentration from "./concentration.js";
 import * as agencies from "./agencies.js";
 
-const MODULES = [me, competitors, expiry, stats, concentration, agencies, proposals, landing, bidcalc, saved];
+const MODULES = [me, competitors, expiry, stats, concentration, agencies, proposals, landing, bidcalc, saved, ledger, push, summary];
 // [출시 5] 서류함: 공고 화면·관리 화면·수신 중단이 쓰는 부품
-export const savedState = saved.savedState, savedCount = saved.savedCount, purgeSaved = saved.purgeSaved;
+export const savedState = saved.savedState, savedCount = saved.savedCount, ledgerCount = ledger.ledgerCount;
+// [바로 알림] 관리 화면의 '바로 알림' 카드와 정리 기준
+export const pushOn = push.pushOn, pushInfo = push.pushInfo, pushCard = push.pushCard, PUSH_FAIL_MAX = push.FAIL_MAX, PUSH_DEAD_DAYS = push.DEAD_DAYS;
+/** 수신 중단(구독 삭제) 때 함께 지우는 것: 서류함, 투찰 장부, 바로 알림을 켠 기기, AI 요약을 요청한 기록 */
+export async function purgeSaved(env, subId) { await saved.purgeSaved(env, subId); await ledger.purgeLedger(env, subId); await push.purgePush(env, subId); await summary.purgeSummaryReqs(env, subId); }
 
 export async function handle(req, env, c) {
   if (c.p === "/me.js" && c.m === "GET") return text(ME_JS, 200, "text/javascript", { "cache-control": "public, max-age=3600" });
@@ -95,10 +102,10 @@ export function changeBox(e) {
     <p class="disclaimer">${esc(CHANGE_NOTE)}</p></section>`;
 }
 
-/** 공고 상세에 붙일 부품 → { banner, elig, attach, check, stats, ai, src, calc, sched } (모두 HTML 문자열, 이스케이프 끝난 상태)
+/** 공고 상세에 붙일 부품 → { banner, elig, attach, check, stats, ai, sum, src, calc, sched } (모두 HTML 문자열, 이스케이프 끝난 상태)
  *  save: 관리 주소 쿠키로 알아본 구독의 서류함 상태 (saved.savedState 의 결과, 없으면 null) */
 export async function bidDecor(env, b, { open = true, canceled = false, save = null } = {}) {
-  const out = { banner: "", elig: "", attach: "", stats: "", ai: "", src: null, calc: "", sched: "", check: "" };
+  const out = { banner: "", elig: "", attach: "", stats: "", ai: "", sum: "", src: null, calc: "", sched: "", check: "" };
   // [출시 5] 입찰 일정 카드: DB 를 읽지 않는다. 기능 스위치와 상관없이 보인다 (일정은 공고 자체의 정보다)
   try { out.sched = saved.scheduleBox(b, { open, canceled, save }); } catch {}
   // [출시 4] 하한가 범위 계산 카드: DB 를 읽지 않으므로 아래가 실패해도 남는다. 기능 스위치와 상관없이 보인다
@@ -139,6 +146,8 @@ export async function bidDecor(env, b, { open = true, canceled = false, save = n
       const list = (Array.isArray(ex.attach) ? ex.attach : []).filter((a) => a && isAllowedAttachUrl(a.u, f.hosts)).slice(0, 30);
       if (list.length) out.attach = `<section class="card" id="attach"><h2>첨부 파일</h2><ul class="feed">${list.map((a) => `<li><a href="${esc(a.u)}" target="_blank" rel="noopener nofollow">${esc(a.n || "첨부 파일")}<span class="sr"> (새 창)</span></a>${tagOf(a)}</li>`).join("")}</ul><p class="disclaimer">원문 사이트의 파일입니다. 받기 전에 파일 이름을 확인하세요. 이름 옆의 종류는 파일 이름으로 알아본 것입니다.</p></section>`;
     }
+    // [AI 공고 요약] 버튼 하나. 이 화면은 보관되므로 사람마다 다른 내용은 넣지 않는다
+    if (f.on("summary")) out.sum = await summary.summaryLink(env, b, (Array.isArray(ex.attach) ? ex.attach : []).filter((a) => a && isAllowedAttachUrl(a.u, f.hosts)), open && !canceled);
     if (f.on("stats")) out.stats = await statsBox(env, b.category);
     if (f.on("agencies") && b.org_cd) out.stats += await agencies.agencyBox(env, b.org_cd);
     if (f.on("concentration") && b.org_cd) out.stats += await concentration.concentrationBox(env, b.org_cd);

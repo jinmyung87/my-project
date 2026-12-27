@@ -24,7 +24,7 @@ const at = (h, day = "2026-12-08") => new Date(`${day}T${String(h).padStart(2, "
 const meta = (env, k) => env.DB.q("SELECT v FROM meta WHERE k=?", k)[0]?.v ?? null;
 const kst = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 19).replace("T", " ");
 const set = (env, k, v) => env.DB.q("INSERT INTO settings (k, v, updated_at) VALUES (?, ?, 't') ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, String(v));
-const EMPTY = { src: {}, ev: {}, agencies: false, concentration: false, stats: false, awards: false };
+const EMPTY = { src: {}, ev: {}, agencies: false, concentration: false, stats: false, awards: false, basis: false, summary: false, summary_paid: false };
 
 // ---------------------------------------------------------------- (e) 보관 기간
 test("retain_days: setting rule 30~365 integer, bad values fall back to 180", () => {
@@ -121,7 +121,7 @@ test("normalizeHas / hasOf / needsHas: unknown keys dropped, only true counts, m
   assert.deepEqual(normalizeHas(null), HAS_NONE);
   assert.deepEqual(normalizeHas("{"), HAS_NONE);
   const h = normalizeHas(JSON.stringify({ src: { lh: true, evil: true, d2b: 1 }, ev: { nobid: true, cancel: true }, agencies: true, stats: "yes", x: 1 }));
-  assert.deepEqual(h, { src: { lh: true }, ev: { nobid: true }, agencies: true, concentration: false, stats: false, awards: false });
+  assert.deepEqual(h, { src: { lh: true }, ev: { nobid: true }, agencies: true, concentration: false, stats: false, awards: false, basis: false, summary: false, summary_paid: false });
   assert.equal(hasOf({}), HAS_NONE); assert.equal(hasOf(null), HAS_NONE);
   assert.equal(hasOf({ HAS: h }), h);
   for (const p of ["/", "/alerts", "/bid/x", "/agencies", "/admin", "/ai-proposal"]) assert.equal(needsHas("GET", p), true, p);

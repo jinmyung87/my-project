@@ -10,7 +10,7 @@ import { startAlive } from "./lib/alive.mjs";
 import { WorkerApi } from "./lib/api.mjs";
 import { Agent, UpdateRequired } from "./lib/runner.mjs";
 import { loadShared, codeHash, sharedDir } from "./lib/shared.mjs";
-import { promptDefaults } from "./lib/prompts.mjs";
+import { uploadPromptDefaults } from "./lib/prompts.mjs";
 import { probeCli } from "./lib/clicheck.mjs";
 
 async function main() {
@@ -49,7 +49,7 @@ async function main() {
   try {
     await agent.hello();
     // 기본 프롬프트 파일을 Worker 에 알려 준다 (/admin/prompts 에서 기본값으로 보인다). 실패해도 계속
-    for (const p of promptDefaults()) { try { await api.putPromptDefault(p.name, p.text); } catch (e) { log.warn("agent", `프롬프트 기본값 올리기 실패 ${p.name}: ${e.message}`); break; } }
+    await uploadPromptDefaults(api, log);
     await agent.refreshSecrets();
     await agent.loop();
   } catch (e) {

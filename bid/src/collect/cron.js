@@ -16,6 +16,7 @@ import { localMeter } from "./quota.js";
 import { allowedHosts } from "./urls.js";
 import { AGENCY_SPECS, enabledSources, agencyUrl, fieldNames } from "./agency.js";
 import { runRetention } from "./retention.js";
+import { kwCol } from "./keyword.js";
 
 // index.js 가 쓰는 이름 (바꾸지 않는다)
 export const OWNS_SYNC = false;
@@ -202,7 +203,7 @@ export async function dailyJobs(ctx) {
     try {
       const { results: kws } = await env.DB.prepare("SELECT DISTINCT value FROM watches WHERE type IN ('keyword','kw') AND value <> '' LIMIT 20").all();
       if (kws.length) {
-        const like = kws.map(() => "name LIKE ?").join(" OR ");
+        const like = kws.map((k) => `${kwCol("name", k.value)} LIKE ?`).join(" OR ");
         const { results } = await env.DB.prepare(`SELECT id FROM bids WHERE first_seen >= ? AND attach IS NOT NULL AND src = 'g2b' AND (${like}) ORDER BY first_seen DESC LIMIT 50`)
           .bind(`${day} 00:00:00`, ...kws.map((k) => `%${String(k.value).replace(/[%_]/g, "")}%`)).all();
         for (const r of results) if (/^[A-Za-z0-9:_-]{1,64}$/.test(r.id)) { list.push({ type: "fetch_attachments", payload: { bid_id: r.id }, dedupe: `att:${r.id}`, priority: 3 }); att++; }
@@ -227,13 +228,13 @@ async function coverage(ctx) {
 
 // ---------------------------------------------------------------- Worker 전용 의존성
 async function loadDeps() {
-  const [platform, jobs, crypto, monitor, mock] = await Promise.all([
-    import("../platform.js"), import("../jobs.js"), import("../crypto.js"), import("../monitor.js"), import("../mock.js"),
+  const [platform, jobs, crypto, monitor, mock, summaries] = await Promise.all([
+    import("../platform.js"), import("../jobs.js"), import("../crypto.js"), import("../monitor.js"), import("../mock.js"), import("../summaries.js"),
   ]);
   return {
     warnOncePerDay: platform.warnOncePerDay, logEvent: monitor.logEvent, secretOrEnv: crypto.secretOrEnv,
     jobs: { validatePayload: jobs.validatePayload, newJobId: jobs.newJobId, requeueStale: jobs.requeueStale, checkAgentHealth: jobs.checkAgentHealth },
-    mockFetcher: mock.mockFetcher,
+    mockFetcher: mock.mockFetcher, expireStmts: summaries.expireStmts,
   };
 }
 
@@ -346,7 +347,7 @@ export async function hourly(env, opts = {}) {
   for (const [s, v] of Object.entries(svc)) if (v.state === "not_enabled") await ctx.warnOnce(`svc:${s}`, "collect", `${s}: 활용신청 전이라 수집하지 않았습니다 (${String(v.detail).slice(0, 80)})`);
 
   // 5) 정리·작업 큐·에이전트 상태 (각각 따로)
-  try { results.retention = await runRetention(env, now, { daily: hour === RETENTION_DAILY_HOUR, retainDays: settings.retain_days }); } catch (e) { results.retention = { error: short(e) }; }
+  try { results.retention = await runRetention(env, now, { daily: hour === RETENTION_DAILY_HOUR, retainDays: settings.retain_days, extra: d.expireStmts?.(now) || [] }); } catch (e) { results.retention = { error: short(e) }; }
   try { results.requeue = await d.jobs.requeueStale(env, now); } catch (e) { results.requeue = { error: short(e) }; }
   try { const h = await d.jobs.checkAgentHealth(env, now); results.agent = { state: h.state, queued: h.queued }; } catch (e) { results.agent = { error: short(e) }; }
   return { ran, results, budget_left: ctx.budget.left };

@@ -59,8 +59,35 @@ const allBids = (bgn) => SAMPLES.map((_, i) => item(i, bgn));
 
 const iso = (bgn, h = 11) => `${bgn.slice(0, 4)}-${bgn.slice(4, 6)}-${bgn.slice(6, 8)} ${String(h).padStart(2, "0")}:00:00`;
 
+// [기초금액] 조회 기간의 날마다 그날 공고(공고번호가 날짜로 정해진다)의 기초금액을 한 행씩. 적는 법을 일부러 섞는다:
+//   물품 "-2"/"2", 용역 "-3"/"+3", 공사 "97"/"103", 홈페이지 용역은 소수 금액. 응답마다 끝에 읽을 수 없는 행이 하나 들어 있다
+const daysIn = (qs) => {
+  const day = (k, d) => { const s = qs.get(k) || d; return Date.parse(`${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}T00:00:00Z`); };
+  const out = [];
+  for (let t = day("inqryBgnDt", "202601010000"), end = day("inqryEndDt", qs.get("inqryBgnDt") || "202601010000"); t <= end && out.length < 31; t += 864e5) out.push(new Date(t).toISOString().slice(0, 10).replace(/-/g, "") + "0000");
+  return out;
+};
+function basisOps(op, qs) {
+  const k = kindOfOp(op.replace(/BsisAmount$/, "")), [lo, hi] = { 물품: ["-2", "2"], 용역: ["-3", "+3"], 공사: ["97", "103"] }[k] || ["", ""];
+  const rows = daysIn(qs).flatMap((bgn) => SAMPLES.map((s, i) => ({ s, i })).filter(({ s }) => s[0] === k).map(({ s, i }) => ({
+    bidNtceNo: bidNo(bgn, i), bidNtceOrd: "000", bidClsfcNo: "0", bidNtceNm: s[1], bssamt: i === 1 ? "52800000.4" : String(Math.round(s[4] * 1.1)), bssamtOpenDt: iso(bgn, 14),
+    rsrvtnPrceRngBgnRate: lo, rsrvtnPrceRngEndRate: hi, evlBssAmt: "", ofclNm: "홍길동",
+  })));
+  return [...rows, { bidNtceNo: bidNo(daysIn(qs)[0], 9), bidNtceOrd: "000", bidClsfcNo: "0", bidNtceNm: "금액을 읽을 수 없는 공고", bssamt: "별도 공고", bssamtOpenDt: "-", rsrvtnPrceRngBgnRate: "협의", rsrvtnPrceRngEndRate: "", evlBssAmt: "" }];
+}
+// 공사 A값: 하수관로 공사는 적용(품질관리비 포함), 외벽 도장공사는 적용하지 않음
+function avalOps(qs) {
+  const none = { npnInsrprm: "", mrfnHealthInsrprm: "", rtrfundNon: "", odsnLngtrmrcprInsrprm: "", sftyMngcst: "", sftyChckMngcst: "", qltyMngcst: "", qltyMngcstAObjYn: "" };
+  return daysIn(qs).flatMap((bgn) => [
+    { bidNtceNo: bidNo(bgn, 3), bidNtceOrd: "000", bidClsfcNo: "0", bidPrceCalclAYn: "N", ...none },
+    { bidNtceNo: bidNo(bgn, 7), bidNtceOrd: "000", bidClsfcNo: "0", bidPrceCalclAYn: "Y", npnInsrprm: "18000000", mrfnHealthInsrprm: "14180000", rtrfundNon: "9200000", odsnLngtrmrcprInsrprm: "1836310", sftyMngcst: "24000000", sftyChckMngcst: "3500000", qltyMngcst: "6000000", qltyMngcstAObjYn: "Y" },
+  ]);
+}
+
 // ---------------------------------------------------------------- 오퍼레이션별 응답
 function bidOps(op, qs) {
+  if (op.endsWith("BsisAmount")) return basisOps(op, qs);
+  if (op.endsWith("BidPrceCalclAInfo")) return avalOps(qs);
   const bgn = qs.get("inqryBgnDt") || "202601010000";
   const all = allBids(bgn);
   if (op.includes("PrtcptPsblRgn"))
@@ -270,8 +297,10 @@ export function mockHwpx() {
 // [WS0 훅 → WS1] 목 경로 처리기. 내 PC 에서만 (G2B_MOCK 켜짐 + SITE_URL·요청 주소가 내 PC)
 let mockAllowedFn = null;
 export async function handle(req, env, c) {
-  if (c?.p !== "/__mock/file/rfp.hwpx" || c.m !== "GET") return null;
+  if ((c?.p !== "/__mock/file/rfp.hwpx" && c?.p !== "/__mock/summaries") || c.m !== "GET") return null;
   if (!mockAllowedFn) mockAllowedFn = (await import("./http.js")).mockAllowed;
   if (!mockAllowedFn(env, c.url, "G2B_MOCK")) return null;
+  // [AI 공고 요약] 모든 상태의 화면을 볼 수 있는 시험 자료 (src/mock-summary.js)
+  if (c.p === "/__mock/summaries") return new Response(await (await import("./mock-summary.js")).seedSummaries(env), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, private", "x-content-type-options": "nosniff" } });
   return new Response(mockHwpx(), { headers: { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="rfp.hwpx"', "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }

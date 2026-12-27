@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildArgs, buildEnv, parseCliOutput, detectFlags, flagsUsable, CliEngine, BUILTIN_TOOLS } from "../engines/cli.mjs";
 import { buildRequest, ApiEngine, parseSse, FALLBACK_BETA, API_VERSION } from "../engines/api.mjs";
 import { selectEngine } from "../engines/index.mjs";
-import { costOf, readStepOutput, EngineError, splitDelimited } from "../engines/common.mjs";
+import { costOf, readStepOutput, EngineError, splitDelimited, MODELS, PRICES, SUMMARY_MODEL, promptTokens } from "../engines/common.mjs";
 import { spawnOptions } from "../lib/proc.mjs";
 import { fillPrompt } from "../lib/prompts.mjs";
 import { tmp } from "./helpers.mjs";
@@ -154,6 +154,52 @@ test("API 엔진: 스트림 읽기, 비용 계산, 거절·잘림 처리", async
   assert.equal(calls, 3);
   await assert.rejects(new ApiEngine({ apiKey: "" }).run({ instruction: "x" }), (err) => err.code === "auth");
   assert.equal(parseSse("event: a\ndata: {\"x\":1}\n\nevent: b\ndata: {").rest, "event: b\ndata: {");
+});
+
+test("API 엔진: 끊기거나 취소된 호출의 요금도 결과와 오류에 더해 싣는다", async () => {
+  const start = { type: "message_start", message: { model: "claude-haiku-5-5", usage: { input_tokens: 40000, output_tokens: 1 } } };
+  const text = { type: "content_block_start", index: 0, content_block: { type: "text", text: "{}" } };
+  const end = { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 100 } };
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-12, `${m}: ${a} != ${b}`);
+  const cut = costOf("claude-haiku-5-5", { input_tokens: 40000, output_tokens: 1 }), full = costOf("claude-haiku-5-5", { input_tokens: 40000, output_tokens: 100 });
+  const bytes = (evs) => Buffer.from(evs.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""));
+  const broken = () => ({ status: 200, body: (async function* () { yield bytes([start]); throw new Error("socket hang up"); })() });
+  const over = () => ({ status: 200, body: (async function* () { yield bytes([start, { type: "error", error: { type: "overloaded_error" } }]); })() });
+  const engine = (replies, o = {}) => { let n = 0; return new ApiEngine({ apiKey: "k", sleep: async () => {}, fetchImpl: async () => replies[Math.min(n++, replies.length - 1)](), ...o }); };
+  const good = sseFetch([start, text, end]);
+  const r = await engine([broken, over, good]).run({ model: "claude-haiku-5-5", instruction: "x" });
+  near(r.cost_usd, cut * 2 + full, "두 번 끊기고 세 번째에 성공");
+  await assert.rejects(engine([broken]).run({ model: "claude-haiku-5-5", instruction: "x" }), (e) => { near(e.cost_usd, cut * 3, "세 번 모두 끊김"); return e.code === "network"; });
+  const ac = new AbortController();
+  const hang = () => ({ status: 200, body: (async function* () { yield bytes([start]); ac.abort(); throw new Error("aborted"); })() });
+  await assert.rejects(engine([broken, hang]).run({ model: "claude-haiku-5-5", instruction: "x", signal: ac.signal }), (e) => { near(e.cost_usd, cut * 2, "읽는 중 취소"); return e.code === "aborted"; });
+  const ac2 = new AbortController();
+  await assert.rejects(engine([broken], { sleep: async () => ac2.abort() }).run({ model: "claude-haiku-5-5", instruction: "x", signal: ac2.signal }), (e) => { near(e.cost_usd, cut, "기다리는 중 취소"); return e.code === "aborted"; });
+  await assert.rejects(engine([async () => ({ status: 401, json: async () => ({}) })]).run({ instruction: "x" }), (e) => e.code === "auth" && !("cost_usd" in e));
+});
+
+test("가격: Haiku 5.5 는 프롬프트가 10만 토큰을 넘으면 비싼 요금, Opus·Sonnet 은 그대로", () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, `${a} != ${b}`);
+  near(costOf("claude-haiku-5-5", { input_tokens: 100000, output_tokens: 1000 }), 0.01 + 0.0005);
+  near(costOf("claude-haiku-5-5", { input_tokens: 100001, output_tokens: 1000 }), 100001 * 0.5e-6 + 0.0025);
+  // 길이는 캐시 쓰기·읽기까지 합쳐서 센다
+  const u = { input_tokens: 1000, cache_creation_input_tokens: 60000, cache_read_input_tokens: 40000, output_tokens: 100 };
+  assert.equal(promptTokens(u), 101000);
+  near(costOf("claude-haiku-5-5", u), (1000 * 0.5 + 60000 * 0.625 + 40000 * 0.05 + 100 * 2.5) / 1e6);
+  near(costOf("claude-opus-5-5", { input_tokens: 500000 }), 2);
+  near(costOf("claude-sonnet-5-5", { input_tokens: 500000 }), 1);
+  assert.equal(SUMMARY_MODEL, [...MODELS].sort((a, b) => PRICES[a].in - PRICES[b].in)[0], "요약 기본 모델은 목록에서 가장 싼 것");
+});
+
+test("API 엔진: effort·maxTokens 를 주면 그 요청만 바뀌고, 안 주면 전과 같다", async () => {
+  const sent = [];
+  const reply = [{ type: "message_start", message: { model: "claude-haiku-5-5", usage: { input_tokens: 10 } } }, { type: "content_block_start", index: 0, content_block: { type: "text", text: "{}" } }, { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 1 } }];
+  const e = new ApiEngine({ apiKey: "k", fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body)); return sseFetch(reply)(); } });
+  await e.run({ model: "claude-haiku-5-5", instruction: "x", effort: "low", maxTokens: 32000 });
+  await e.run({ model: "claude-haiku-5-5", instruction: "x" });
+  assert.equal(sent[0].output_config.effort, "low"); assert.equal(sent[0].max_tokens, 32000);
+  assert.equal(sent[1].output_config.effort, "high"); assert.equal(sent[1].max_tokens, 64000);
+  for (const b of sent) for (const k of ["temperature", "top_p", "top_k", "tools"]) assert.equal(k in b, false, k);
 });
 
 test("엔진 고르기: api / cli(두 인증) / mock / 대체", () => {

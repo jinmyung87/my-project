@@ -76,8 +76,10 @@ export class WorkerApi {
     return (await this.req("POST", `/api/agent/jobs/${encodeURIComponent(id)}/complete`, { body: { result, result_key, cost_usd } })).data;
   }
 
-  async fail(id, error, retryable) {
-    return (await this.req("POST", `/api/agent/jobs/${encodeURIComponent(id)}/fail`, { body: { error: String(error).slice(0, 1000), retryable: !!retryable } })).data;
+  /** cost_usd: 실패할 때까지 AI 에 쓴 비용. 월 예산에 들어가도록 0 보다 클 때만 함께 보낸다 */
+  async fail(id, error, retryable, cost_usd = 0) {
+    const cost = Number(cost_usd) || 0;
+    return (await this.req("POST", `/api/agent/jobs/${encodeURIComponent(id)}/fail`, { body: { error: String(error).slice(0, 1000), retryable: !!retryable, ...(cost > 0 ? { cost_usd: cost } : {}) } })).data;
   }
 
   /** 행 쓰기 (200개씩 나눠 보낸다). → 보낸 행 수 */
@@ -148,6 +150,14 @@ export class WorkerApi {
   async bidGet(id, jobId) {
     try { return (await this.req("GET", `/api/agent/bids/${encodeURIComponent(id)}?job=${encodeURIComponent(jobId || "")}`)).data?.bid ?? null; }
     catch (e) { if (e.status === 404 || e.status === 405) return null; throw e; }
+  }
+
+  /**
+   * AI 공고 요약 저장: PUT /api/agent/bids/:id/summary
+   * bidId 는 호출하는 쪽이 [A-Za-z0-9:_-] 로 검사했다. ':' 을 %3A 로 바꾸면 Worker 의 경로 규칙과 맞지 않으므로 그대로 넣는다
+   */
+  async putSummary(bidId, body) {
+    return (await this.req("PUT", `/api/agent/bids/${bidId}/summary`, { body })).data;
   }
 
   /** 투찰업체 수집 우선 대상 (관심 기관·분류·업체). 없으면 [] */

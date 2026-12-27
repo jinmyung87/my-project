@@ -2,17 +2,23 @@
 
 export const MODELS = Object.freeze(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
 export const DEFAULT_MODEL = "claude-opus-5-5";
+export const SUMMARY_MODEL = "claude-haiku-5-5"; // AI 공고 요약 기본값: MODELS 중 가장 싼 것
 
-// 백만 토큰당 달러 (입력, 출력, 캐시 쓰기 5분, 캐시 읽기). 2026-11 기준 공개 가격.
+// 백만 토큰당 달러 (입력, 출력, 캐시 쓰기 5분, 캐시 읽기). 2026-12 기준 공개 가격.
+// long: 프롬프트(입력 + 캐시 쓰기 + 캐시 읽기)가 over 토큰을 넘는 요청에 적용되는 가격. Haiku 5.5 만 있다 (Opus·Sonnet 은 길이와 상관없이 같다).
 export const PRICES = Object.freeze({
   "claude-opus-5-5": { in: 4, out: 20, cw: 5, cr: 0.2 },
   "claude-sonnet-5-5": { in: 2, out: 10, cw: 2.5, cr: 0.1 },
-  "claude-haiku-5-5": { in: 0.1, out: 0.5, cw: 0.125, cr: 0.01 },
+  "claude-haiku-5-5": { in: 0.1, out: 0.5, cw: 0.125, cr: 0.01, long: { over: 100000, in: 0.5, out: 2.5, cw: 0.625, cr: 0.05 } },
 });
+
+/** 요청의 프롬프트 토큰 수 (캐시 쓰기·읽기 포함) */
+export const promptTokens = (u = {}) => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
 
 /** usage → 달러. 모르는 모델이면 Opus 가격으로 (비용을 적게 잡지 않게) */
 export function costOf(model, u = {}) {
-  const p = PRICES[model] || PRICES[DEFAULT_MODEL];
+  let p = PRICES[model] || PRICES[DEFAULT_MODEL];
+  if (p.long && promptTokens(u) > p.long.over) p = p.long;
   const m = 1e6;
   return ((u.input_tokens || 0) * p.in + (u.output_tokens || 0) * p.out + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr) / m;
 }
@@ -56,6 +62,7 @@ export const STEP_OUTPUT = Object.freeze({
   "05_revise": { kind: "delimited", marker: "REVISION_LOG" },
   "06_deck": { kind: "markdown" },
   "07_qna": { kind: "markdown" },
+  "10_summary": { kind: "json", required: ["sections"] },
 });
 
 /** 엔진 결과 글 → 단계 결과. 형식이 틀리면 EngineError("format") */

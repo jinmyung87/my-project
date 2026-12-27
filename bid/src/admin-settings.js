@@ -3,17 +3,19 @@
 //   featureOn(env, name)     → boolean   (관리자가 끈 기능은 false. 키·바인딩이 없을 때의 '잠듦'은 featureStatus 가 알려 준다)
 //   featureStatus(env)       → { name: { on, ready, reason } }  /admin 표시용
 //   aiAllowed(env, user)     → { ok, reason }  AI 제안서를 이 사람이 쓸 수 있는지 (ai_enabled + 관리자 또는 ai_beta + 월 예산)
+//   summaryLimits(env)       → { model, monthly, trial, daily, budget }  AI 공고 요약의 한도 (켜짐·준비 판정은 summary-gate.js)
 //   quotaSettings(env)       → { "<svc>": n, "<svc>_<op>": n }  (WS1 quota.js 가 읽는 settings 값)
 // 값은 settings 테이블(src/platform.js getSetting/setSetting)에 문자열로 저장한다.
 import { getSetting, getSettings, SETTING_DEFAULTS, hasBinding } from "./platform.js";
 import { secretOrEnv } from "./crypto.js";
+import { summaryGate, wantedHash } from "./summary-gate.js";
 
 export const AI_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 export const AI_ENGINES = { api: "API (Anthropic Messages API, 운영자 API 키)", cli: "CLI (PC 에이전트의 Claude Code)", mock: "시험용 (가짜 결과, 비용 없음)" };
 export const CLI_AUTHS = { api_key: "API 키 (--bare, ANTHROPIC_API_KEY)", subscription: "운영자 PC 에 로그인된 Claude 구독 (--bare 없음)" };
 export const AGENCY_SOURCES = { lh: "LH 한국토지주택공사", d2b: "국방전자조달", kogas: "한국가스공사", kwater: "한국수자원공사", self: "자체 전자조달(공공데이터 CSV)", bizinfo: "기업마당 지원사업" };
 
-// 기능 켜기·끄기 (기본은 모두 켬). needs: 이 기능이 실제로 돌려면 있어야 하는 것
+// 기능 켜기·끄기 (off:true 인 것만 기본이 꺼짐, 나머지는 켬). needs: 이 기능이 실제로 돌려면 있어야 하는 것
 export const FEATURES = {
   eligibility: { label: "참가자격 판별", needs: [] },
   prespec: { label: "사전규격 알림", needs: [] },
@@ -29,8 +31,11 @@ export const FEATURES = {
   bizinfo: { label: "지원사업(기업마당)", needs: ["BIZINFO_KEY", "agent"] },
   attachments: { label: "첨부파일 내려받기·글자 뽑기", needs: ["FILES", "agent"] },
   proposals: { label: "AI 제안서", needs: ["FILES", "agent", "ai_key", "ai_enabled"] },
+  summary: { label: "AI 공고 요약", needs: ["summary"], off: true },
 };
 export const featureKey = (name) => `feat_${name}`;
+/** 저장된 값이 없을 때의 스위치 값 */
+export const featureDefault = (name) => (FEATURES[name]?.off ? "0" : "1");
 
 // 하루 호출 한도 설정 대상 서비스 (조달청 + 다른 기관)
 export const QUOTA_SERVICES = ["bid", "scsbid", "cntrct", "prespec", "plan", "usr", "ind", "lh", "d2b", "kogas", "kwater", "self", "bizinfo"];
@@ -67,6 +72,10 @@ export const SETTINGS = {
   ai_monthly_budget_usd: num(0, 100000),
   ai_step_budget_usd: num(0, 1000),
   ai_user_monthly_limit: num(0, 1000, true),
+  ai_summary_model: oneOf(AI_MODELS),
+  summary_monthly: num(0, 1000, true),
+  summary_trial_monthly: num(0, 1000, true),
+  summary_daily: num(0, 10000, true),
   backfill_years: num(1, 5, true),
   agency_sources: csvOf(Object.keys(AGENCY_SOURCES)),
   attach_hosts_extra: hosts,
@@ -74,7 +83,7 @@ export const SETTINGS = {
   retain_days: num(30, 365, true),
   ...Object.fromEntries(Object.keys(FEATURES).map((f) => [featureKey(f), bool])),
 };
-export const DEFAULTS = { ...SETTING_DEFAULTS, agent_code_hash: "", ...Object.fromEntries(Object.keys(FEATURES).map((f) => [featureKey(f), "1"])) };
+export const DEFAULTS = { ...SETTING_DEFAULTS, agent_code_hash: "", ...Object.fromEntries(Object.keys(FEATURES).map((f) => [featureKey(f), featureDefault(f)])) };
 // 체크박스 칸 (폼에 없으면 "0")
 export const BOOL_KEYS = Object.keys(SETTINGS).filter((k) => SETTINGS[k] === bool);
 
@@ -119,13 +128,45 @@ export async function aiConfig(env) {
 }
 export async function featureOn(env, name) {
   if (!Object.hasOwn(FEATURES, name)) return false;
-  return (await getSetting(env, featureKey(name), "1")) !== "0";
+  return (await getSetting(env, featureKey(name), featureDefault(name))) !== "0";
 }
-// 이번 달(UTC) AI 비용 합계
-export async function aiSpentThisMonth(env, now = new Date()) {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-  try { return Number((await env.DB.prepare("SELECT COALESCE(SUM(cost_usd),0) AS s FROM proposals WHERE created_at >= ?").bind(start).first())?.s) || 0; } catch { return 0; }
+// 이번 달(UTC) AI 비용 합계 = 제안서 + 공고 요약 (실패한 작업에 든 비용도).
+// 제안서 비용은 두 곳에 남는다: proposals(끝난 단계의 합)와 jobs(작업마다. 실패해도 남는다). 두 번 세지 않으려고 큰 쪽을 쓴다.
+// 작업은 마지막으로 움직인 달에 센다. 끝난 AI 작업은 90일 동안 지우지 않는다 (collect/retention.js)
+const SPENT = `SELECT
+  MAX((SELECT COALESCE(SUM(cost_usd),0) FROM proposals WHERE created_at >= ?1),
+      (SELECT COALESCE(SUM(cost_usd),0) FROM jobs WHERE type='ai_proposal' AND COALESCE(finished_at, heartbeat_at, created_at) >= ?1)) AS proposals,
+  (SELECT COALESCE(SUM(cost_usd),0) FROM jobs WHERE type='ai_summary' AND COALESCE(finished_at, heartbeat_at, created_at) >= ?1) AS summary`;
+const spentStmt = (DB, now) => DB.prepare(SPENT).bind(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString());
+/** → { proposals, summary, total } (USD) */
+export async function aiSpentParts(env, now = new Date()) {
+  let r = null;
+  try { r = await spentStmt(env.DB, now).first(); } catch {}
+  const p = Number(r?.proposals) || 0, s = Number(r?.summary) || 0;
+  return { proposals: p, summary: s, total: p + s };
 }
+export const aiSpentThisMonth = async (env, now = new Date()) => (await aiSpentParts(env, now)).total;
+/** 이번 달 예산(ai_monthly_budget_usd)을 다 썼는지. 0 은 한도 없음 */
+export async function aiOverBudget(env, now = new Date()) {
+  const max = Number(await getSetting(env, "ai_monthly_budget_usd")) || 0;
+  return max > 0 && (await aiSpentThisMonth(env, now)) >= max;
+}
+/** AI 공고 요약의 한도와 모델 */
+export const summaryLimits = async (env) => limitsOf(await getSettings(env, ["ai_summary_model", ...ROOM_KEYS]));
+export const ROOM_KEYS = ["summary_monthly", "summary_trial_monthly", "summary_daily", "ai_monthly_budget_usd"];
+function limitsOf(s) {
+  const n = (k) => { const v = Number(s[k]); return s[k] !== "" && Number.isInteger(v) && v >= 0 ? v : Number(SETTING_DEFAULTS[k]); };
+  return { model: AI_MODELS.includes(s.ai_summary_model) ? s.ai_summary_model : SETTING_DEFAULTS.ai_summary_model, monthly: n("summary_monthly"), trial: n("summary_trial_monthly"), daily: n("summary_daily"), budget: Number(s.ai_monthly_budget_usd) || 0 };
+}
+/** 새 요약을 받을 여유가 있는지(한도가 0 이 아니고 이번 달 예산이 남음) 읽는 질의 두 개. 매시 표시(has.js)가 다른 질의와 한 batch 로 보낸다 */
+export const roomStmts = (DB, now = new Date()) => [DB.prepare(`SELECT k, v FROM settings WHERE k IN (${ROOM_KEYS.map((k) => `'${k}'`).join(",")})`), spentStmt(DB, now)];
+/** roomStmts 의 결과(행 배열 두 개) → { open, over, lim } */
+export function roomOf([settings = [], spent = []]) {
+  const lim = limitsOf({ ...SETTING_DEFAULTS, ...Object.fromEntries(settings.map((r) => [r.k, r.v])) }), over = overOf(lim, (Number(spent[0]?.proposals) || 0) + (Number(spent[0]?.summary) || 0));
+  return { open: lim.monthly > 0 && lim.daily > 0 && !over, over, lim };
+}
+/** 이번 달 AI 예산을 다 썼는지 (0 은 한도 없음) */
+export const overOf = (lim, total) => lim.budget > 0 && total >= lim.budget;
 /** AI 제안서를 쓸 수 있는지. user 는 env.USER (isAdmin 포함). 동의·건수 한도는 WS4 가 따로 본다 */
 export async function aiAllowed(env, user, now = new Date()) {
   if (!user) return { ok: false, reason: "login" };
@@ -139,8 +180,9 @@ export async function aiAllowed(env, user, now = new Date()) {
 // 최근(1시간) 연결된 에이전트들 → { alive, caps:Set } (caps 는 hello 때 보낸 능력 목록을 합친 것)
 async function liveAgents(env) {
   try {
-    const { results } = await env.DB.prepare("SELECT caps, last_seen FROM agents ORDER BY last_seen DESC LIMIT 10").all();
-    const live = (results || []).filter((a) => a.last_seen && Date.now() - Date.parse(a.last_seen) < 60 * 60e3);
+    const { results } = await env.DB.prepare("SELECT caps, last_seen, code_hash, (SELECT v FROM settings WHERE k='agent_code_hash') AS want FROM agents ORDER BY last_seen DESC LIMIT 10").all();
+    const want = wantedHash(env, results?.[0]?.want); // 해시가 다른 에이전트는 연결돼도 일을 받지 못한다
+    const live = (results || []).filter((a) => a.last_seen && (!want || a.code_hash === want) && Date.now() - Date.parse(a.last_seen) < 60 * 60e3);
     const caps = new Set();
     for (const a of live) { try { for (const c of JSON.parse(a.caps || "[]")) caps.add(String(c)); } catch {} }
     return { alive: live.length > 0, caps };
@@ -158,6 +200,7 @@ export async function featureStatus(env) {
   const cliFallback = s.ai_engine === "cli" && alive && !cliOk;
   const aiKey = s.ai_engine === "mock" || (s.ai_engine === "cli" ? (cliOk ? (cliAuth === "subscription" || apiKey) : apiKey) : apiKey);
   const bizKey = !!(await secretOrEnv(env, "BIZINFO_KEY"));
+  const gate = await summaryGate(env);
   const out = {};
   for (const [name, f] of Object.entries(FEATURES)) {
     const missing = [];
@@ -168,13 +211,15 @@ export async function featureStatus(env) {
       if (n === "ai_enabled" && s.ai_enabled !== "1") missing.push("AI 사용 꺼짐");
       if (n === "BIZINFO_KEY" && !bizKey) missing.push("BIZINFO_KEY 없음");
       if (n === "agency_sources" && !String(s.agency_sources || "").trim()) missing.push("켠 기관 없음");
+      if (n === "summary" && gate.reason) missing.push(gate.reason);
     }
     let note = "", test = false;
     if (name === "proposals" && !missing.length) {
       if (s.ai_engine === "mock") { test = true; note = "시험 모드: 엔진이 mock 이라 가짜 결과를 만듭니다"; }
       else if (cliFallback) note = `CLI 를 쓸 수 없어 API 키로 대신 돌립니다 (에이전트에 ${CLI_CAP[cliAuth]} 없음)`;
     }
-    out[name] = { label: f.label, on: s[featureKey(name)] !== "0", ready: !missing.length, reason: missing.join(", "), note, test };
+    if (name === "summary" && !missing.length && gate.mock) { test = true; note = "시험 모드: 엔진이 mock 이라 가짜 결과를 만듭니다"; }
+    out[name] = { label: f.label, on: (s[featureKey(name)] || featureDefault(name)) !== "0", ready: !missing.length, reason: missing.join(", "), note, test };
   }
   return out;
 }

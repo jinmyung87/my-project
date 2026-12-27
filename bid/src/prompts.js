@@ -6,10 +6,11 @@
 // 이력: prompt_history (이름별 최근 30개). 파일이 아직 없거나 올라오지 않아도 오류 없이 "기본 파일 없음" 으로 보인다.
 import { sha256Hex } from "./crypto.js";
 
-export const PROMPT_FILES = ["system.md", "01_analyze.md", "02_outline.md", "03_section.md", "04_verify.md", "05_revise.md", "06_deck.md", "07_qna.md", "company_profile.example.json"];
+export const PROMPT_FILES = ["system.md", "01_analyze.md", "02_outline.md", "03_section.md", "04_verify.md", "05_revise.md", "06_deck.md", "07_qna.md", "10_summary.md", "company_profile.example.json"];
 export const PROMPT_LABEL = {
   "system.md": "공통 규칙 (모든 단계)", "01_analyze.md": "1단계 제안요청서 분석", "02_outline.md": "2단계 목차·전략", "03_section.md": "3단계 장별 본문",
   "04_verify.md": "4단계 검증", "05_revise.md": "5단계 고쳐 쓰기", "06_deck.md": "6단계 발표 자료", "07_qna.md": "7단계 예상 질문",
+  "10_summary.md": "AI 공고 요약 (제안서와 별개)",
   "company_profile.example.json": "회사 정보 예시 (형식 안내)",
 };
 export const PROMPT_MAX = 200 * 1024;

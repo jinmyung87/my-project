@@ -6,8 +6,7 @@
 //  - 재공고·취소공고는 bid_events 에 남긴다 (아침 메일의 유찰·재공고 칸)
 //  - [출시 3] 정정공고(차수가 000 이 아닌 새 행)는 직전 차수와 비교해 change 사건으로 남긴다 (collect/diff.js). 추가 API 호출 없음
 import { mockFetcher } from "./mock.js";
-import { kstNowStr } from "./util.js";
-import { LATEST } from "./alerts.js";
+import { kstNowStr, sidosOf } from "./util.js";
 import { logEvent } from "./monitor.js";
 import { warnOncePerDay } from "./platform.js";
 import { fetchFamily, callPage, NotEnabledError, QuotaError, G2BError } from "./collect/g2b-client.js";
@@ -112,11 +111,11 @@ export async function sync(env, now = new Date()) {
     let changes = 0;
     try { changes = (await recordChanges(env, ids, { now })).written; }
     catch (e) { await logEvent(env, "warn", "sync", `정정 비교 실패: ${String(e?.message || e).slice(0, 160)}`); }
-    // 공고 이력(HIST): 바인딩이 없으면 건너뛴다. 참가 지역이 한 시·도뿐이면 sido 를 채운다
+    // 공고 이력(HIST): 바인딩이 없으면 건너뛴다. 참가 지역이 한 시·도뿐이면 sido 를 채운다 (합쳐진 시·도 전체는 광주·전남 둘이라 비운다)
     let hist = { missing: true };
     if (env.HIST && notices.length) {
       for (const n of notices) {
-        const sidos = [...new Set((reg.get(n.id) || []).map((r) => r.sido).filter((s) => s && s !== "전국"))];
+        const sidos = [...new Set((reg.get(n.id) || []).flatMap((r) => sidosOf(r.raw)).filter((s) => s && s !== "전국"))];
         if (sidos.length === 1) n.sido = sidos[0];
       }
       hist = await upsert(env, "notices", notices, { now });
@@ -232,13 +231,3 @@ export async function refetchOpen(env, opts = {}) {
 // 예전 이름: 공고 한 건 → bids 행 (열 이름은 그대로, 새 열 포함)
 export function normalize(it, kind) { return dropDiag(normBid(it, kind)); }
 export { bidId };
-
-/** 목록 페이지의 공통 숫자(진행 중·오늘 새 공고·48시간 안 마감)를 한 번 계산해 meta 에 저장한다.
- *  수집이 실패한 시간에도 마감된 공고가 빠지도록 수집과 따로 매시 실행한다. */
-export async function refreshStats(env, now = new Date()) {
-  const nowK = kstNowStr(now), soonK = kstNowStr(new Date(now.getTime() + 2 * 864e5));
-  const st = await env.DB.prepare(`SELECT COUNT(*) AS active, COALESCE(SUM(ntce_dt >= ?2),0) AS today, COALESCE(SUM(clse_dt <> '' AND clse_dt <= ?3),0) AS closing
-    FROM bids WHERE (clse_dt = '' OR clse_dt >= ?1) AND ntce_kind <> '취소공고' AND ${LATEST}`).bind(nowK, nowK.slice(0, 10), soonK).first();
-  await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('stats',?1) ON CONFLICT(k) DO UPDATE SET v=?1").bind(JSON.stringify(st)).run();
-  return st;
-}

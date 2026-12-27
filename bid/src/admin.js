@@ -12,8 +12,11 @@ import { kstNowStr } from "./util.js";
 import { requireUser, notFound, loginUrl } from "./auth.js";
 import { reauthFresh, destroyAll } from "./session.js";
 import { bindingStatus, db, getSettings, setSetting, metaGet, serviceStatuses } from "./platform.js";
-import { SETTINGS, BOOL_KEYS, DEFAULTS, normalizeSetting, parseQuotaLines, quotaSettings, QUOTA_SERVICES, QUOTA_KEY_RE, featureStatus, aiConfig, aiSpentThisMonth } from "./admin-settings.js";
-import { putSecret, deleteSecret, setAgentReadable, listSecrets, reencryptAll, hasEncKey, keyVersion, SECRET_NAME_RE } from "./crypto.js";
+import { SETTINGS, BOOL_KEYS, DEFAULTS, normalizeSetting, parseQuotaLines, quotaSettings, QUOTA_SERVICES, QUOTA_KEY_RE, featureStatus, aiConfig, aiSpentThisMonth, aiSpentParts, summaryLimits, ROOM_KEYS } from "./admin-settings.js";
+import { summaryStats } from "./summaries.js";
+import { GATE_KEYS } from "./summary-gate.js";
+import { refreshHas, invalidateHas } from "./has.js";
+import { putSecret, deleteSecret, setAgentReadable, listSecrets, reencryptAll, hasEncKey, keyVersion, SECRET_NAME_RE, SERVER_SECRETS } from "./crypto.js";
 import * as prompts from "./prompts.js";
 import * as jobs from "./jobs.js";
 import { agentTokensSame } from "./agent-api.js";
@@ -71,14 +74,15 @@ async function healthData(env) {
   const cnt = (d, sql, ...a) => (d ? safe(d.prepare(sql).bind(...a).first().then((r) => r?.n ?? null), null) : null);
   const quotas = await quotaSettings(env);
   const usage = await safe(env.DB.prepare("SELECT service, op, n FROM api_usage WHERE day = (SELECT MAX(day) FROM api_usage) ORDER BY service, op").all().then((r) => r.results), []);
-  const [services, agent, jobCounts, features, sDB, sH, sHB, logs] = await Promise.all([
+  const [services, agent, jobCounts, features, sDB, sH, sHB, logs, spent, sum, lim] = await Promise.all([
     serviceStatuses(env), safe(jobs.checkAgentHealth(env), { state: "unknown", agents: [] }), jobs.counts(env), featureStatus(env),
     dbSize(db(env, "DB")), dbSize(db(env, "HIST")), dbSize(db(env, "HISTB")),
     safe(env.DB.prepare("SELECT at, level, area, msg FROM logs WHERE level IN ('error','warn') ORDER BY at DESC LIMIT 20").all().then((r) => r.results), []),
+    aiSpentParts(env), summaryStats(env), summaryLimits(env),
   ]);
   const H = db(env, "HIST");
   return {
-    bindings: bindingStatus(env), services, agent, jobs: jobCounts, features, logs,
+    bindings: bindingStatus(env), services, agent, jobs: jobCounts, features, logs, ai: { spent, sum, lim },
     usage: usage.map((u) => ({ ...u, limit: quotas[`${u.service}_${u.op}`] ?? quotas[u.service] ?? null })),
     sizes: { DB: sDB, HIST: sH, HISTB: sHB },
     rowsWritten: Number(await metaGet(env, "rows_written_month", await metaGet(env, "rows_written", "0"))) || 0,
@@ -105,10 +109,14 @@ async function settingsData(env) {
   const quotas = {}, ops = [];
   for (const [k, v] of Object.entries(q)) (QUOTA_SERVICES.includes(k) ? (quotas[k] = v) : ops.push(`${k}=${v}`));
   const beta = await safe(env.DB.prepare("SELECT id, provider, provider_id, nickname FROM users WHERE ai_beta=1 ORDER BY id LIMIT 50").all().then((r) => r.results), []);
-  return { s, quotas, opLines: ops.sort().join("\n"), beta };
+  const [spent, feats] = await Promise.all([aiSpentParts(env), safe(featureStatus(env), {})]);
+  return { spent, summary: feats.summary || null, s, quotas, opLines: ops.sort().join("\n"), beta };
 }
 
 // ---------------------------------------------------------------- 저장
+// [AI 공고 요약] 켜고 끄기·한도·키가 바뀌면 화면의 안내(meta 'has')를 다음 매시 작업까지 두지 않고 바로 다시 계산한다. 실패해도 저장은 그대로 끝난다
+const SHOWN_KEYS = [...GATE_KEYS, ...ROOM_KEYS];
+async function refreshShown(env) { try { await refreshHas(env); invalidateHas(); } catch {} }
 async function saveSettings(env, c, req) {
   const g = reauthGate(env, c, "/admin/settings"); if (g) return g;
   const f = await formOf(req);
@@ -143,6 +151,7 @@ async function saveSettings(env, c, req) {
   for (const k of Object.keys(oldQ)) if (!(k in newQ) && QUOTA_KEY_RE.test(`quota_${k}`)) { changed.push(`quota_${k}`); stmts.push(env.DB.prepare("DELETE FROM settings WHERE k=?").bind(`quota_${k}`)); }
   if (stmts.length) await env.DB.batch(stmts);
   if (!changed.length) return back("/admin/settings", { ok: "same" });
+  if (changed.some((k) => SHOWN_KEYS.includes(k))) await refreshShown(env);
   await auditAndNotify(env, req, env.USER, "setting_set", changed.join(",").slice(0, 190));
   return back("/admin/settings", { ok: "saved" });
 }
@@ -157,17 +166,20 @@ async function saveSecret(env, c, req) {
     return back("/admin/keys", r.failed ? { err: "failed", f: `${r.failed}개 실패` } : { ok: "reenc", n: String(r.done) });
   }
   const name = op === "set" && f.get("name") === "_custom" ? String(f.get("custom") || "").trim() : String(f.get("name") || "");
-  if (!SECRET_NAME_RE.test(name)) return back("/admin/keys", { err: "invalid", f: "name" });
+  // 서버가 스스로 만드는 값(바로 알림의 서명 키)은 지우기만 된다
+  if (!SECRET_NAME_RE.test(name) || (op !== "delete" && Object.hasOwn(SERVER_SECRETS, name))) return back("/admin/keys", { err: "invalid", f: "name" });
   if (op === "set") {
     if (!hasEncKey(env)) return back("/admin/keys", { err: "nokey" });
     const v = String(f.get("value") || "").trim();
     if (!v || v.length > 4096) return back("/admin/keys", { err: "invalid", f: "value" });
     await putSecret(env, name, v, { agentReadable: f.get("agent_readable") === "1", userId: env.USER.id });
+    if (name === "ANTHROPIC_API_KEY") await refreshShown(env);
     await auditAndNotify(env, req, env.USER, "secret_set", name);
     return back("/admin/keys", { ok: "saved" });
   }
   if (op === "delete") {
     if (!(await deleteSecret(env, name))) return back("/admin/keys", { err: "notfound" });
+    if (name === "ANTHROPIC_API_KEY") await refreshShown(env);
     await auditAndNotify(env, req, env.USER, "secret_delete", name);
     return back("/admin/keys", { ok: "deleted" });
   }

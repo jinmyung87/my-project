@@ -7,13 +7,15 @@
 //   extras : { licenses: bid_licenses 행, regions: bid_regions 행, incl: { 면허이름: [포함되는 면허 이름] } }
 // 규칙 (명세 5.1)
 //   지역: 전국 → 통과. 시도·시군구 행 가운데 하나라도 회사 소재지와 맞으면 통과. 지역의무 공동도급은 '확인'.
+//         시·도는 저장된 sido 열이 아니라 원문(raw)으로 다시 정한다: 합쳐진 시·도(전남광주통합특별시)를 '전남'으로 적어 둔
+//         예전 bid_regions 행도 고쳐 쓰지 않고 바르게 읽힌다. 전체가 대상이면 광주·전남 업체가 모두 맞는다.
 //   면허: 같은 그룹(lmtGrpNo) 안은 하나만 있으면 되고(OR), 그룹끼리는 모두 맞아야 한다(AND) [verify].
 //         면허를 다 입력했다(lic_complete)고 한 회사만 '참가 어려움', 아니면 '확인 필요'.
 //   확인 표시: PQ, TP, 실적 제한, 지명 경쟁, 물품분류 제한, 직접생산(제조), 면허 행 없는 업종 제한.
 //   바로 막힘: 참가자격 등록 마감이 지남, 부정당업자 제재 기간 중.
 //   다른 기관 공고(src 가 g2b 가 아님): 지역·면허·자격 정보를 받지 못한 경우가 많다. 정보가 없으면 '제한 없음'이 아니라
 //         '판별 정보 부족'(unknown)으로 두고 원문을 보라고 한다. '지역 제한 없음'은 나라장터 공고에서 지역이 비었거나 전국일 때만.
-import { shortRegion } from "../collect/region.js";
+import { shortRegion, sidosOf, REGIONS } from "../collect/region.js";
 
 export const VERDICT_LABEL = { ok: "참가 가능해 보임", check: "확인 필요", no: "참가 어려움", unknown: "판별 정보 부족" };
 export const NO_INFO_TEXT = "이 기관 공고는 자격 정보를 받지 못했습니다. 원문을 확인하세요";
@@ -69,6 +71,12 @@ export function profileFromSub(sub) {
   return parseProfile({ sido, sigungu: sido ? sigungu : "", licenses: lic, lic_complete: lic.length && sub?.lic_complete ? 1 : 0 });
 }
 
+// 참가 지역 한 칸 → { raw, sidos: [시·도 약칭], sigungu }. 원문으로 정할 수 없을 때만 저장된 sido 를 쓴다
+function regionOf(raw, sido = "", sigungu = "") {
+  const known = sidosOf(raw).filter((s) => s === "전국" || REGIONS.includes(s));
+  return { raw, sidos: known.length ? known : [shortRegion(sido)], sigungu: String(sigungu || "").trim() };
+}
+
 /** 판별 결과에서 메일 한 줄에 붙일 이유: 결론과 같은 종류의 첫 사유 (+ 더 있으면 '외 N가지') */
 export function whyOf(r) {
   if (!r || !r.verdict || r.verdict === "unknown") return "";
@@ -108,8 +116,8 @@ export function judge(bid, profile, extras = {}, now = new Date()) {
   if (profile?.sanction_to && profile.sanction_to >= nowKst.slice(0, 10)) add("no", `부정당업자 제재 기간입니다(${profile.sanction_to}까지)`);
 
   // 지역
-  let regs = arr(extras.regions).map((r) => ({ raw: r.raw || r.sido, sido: shortRegion(r.sido || r.raw), sigungu: String(r.sigungu || "").trim() }));
-  if (!regs.length && bid?.regions) regs = String(bid.regions).split(",").map((s) => s.trim()).filter(Boolean).map((r) => ({ raw: r, sido: shortRegion(r), sigungu: "" }));
+  let regs = arr(extras.regions).map((r) => regionOf(r.raw || r.sido, r.sido, r.sigungu));
+  if (!regs.length && bid?.regions) regs = String(bid.regions).split(",").map((s) => s.trim()).filter(Boolean).map((r) => regionOf(r));
   // 다른 기관 공고: 지역·면허·자격 정보가 하나도 없으면 판별하지 않는다 (검사하지 않은 것을 '가능'으로 보이지 않게)
   const otherSrc = !!bid?.src && bid.src !== "g2b";
   const hasQual = q && typeof q === "object" && Object.keys(q).length > 0;
@@ -119,10 +127,10 @@ export function judge(bid, profile, extras = {}, now = new Date()) {
     return { verdict: labels.some((l) => l.k === "no") ? "no" : "unknown", labels, partial };
   }
   if (!regs.length && otherSrc) add("check", "이 기관 공고는 참가 지역 정보를 받지 못했습니다. 원문을 확인하세요");
-  else if (!regs.length || regs.some((r) => r.sido === "전국" || /전국/.test(r.raw))) add("ok", "지역 제한 없음");
+  else if (!regs.length || regs.some((r) => r.sidos.includes("전국") || /전국/.test(r.raw))) add("ok", "지역 제한 없음");
   else if (!profile?.sido) add("check", `참가 지역(${regs.map((r) => r.raw).join(", ")}) 제한이 있습니다. 회사 소재지를 입력하면 판별합니다`);
   else {
-    const same = regs.filter((r) => r.sido === profile.sido);
+    const same = regs.filter((r) => r.sidos.includes(profile.sido));
     const hit = same.find((r) => !r.sigungu || (profile.sigungu && sggMatch(r.sigungu, profile.sigungu) === "hit"));
     if (hit) add("ok", `참가 지역 ${hit.raw}에 해당합니다`);
     else if (same.length && !profile.sigungu) add("check", `참가 지역이 ${same.map((r) => r.raw).join(", ")}입니다. 시군구를 입력하면 판별합니다`);

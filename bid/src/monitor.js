@@ -1,5 +1,5 @@
 // 운영 감시: 오류 기록, 검색어 집계, 매일 아침 성과 집계(daily 테이블) + 운영자 보고 메일
-import { esc, kstNowStr, bizInfo, UNSUB_WHY } from "./util.js";
+import { esc, kstNowStr, bizInfo, UNSUB_WHY, NOT_PRACTICE } from "./util.js";
 import { sendEmail, emailShell } from "./alerts.js";
 
 /** 오류·경고를 logs 테이블에 남긴다. 기록 자체가 실패해도 본 작업은 막지 않는다. */
@@ -29,15 +29,13 @@ export function dbUsage(bytes, cap = D1_FREE_CAP) {
   return { mb: Math.round((b / 1024 / 1024) * 10) / 10, pct, level: pct >= 90 ? "bad" : pct >= 70 ? "warn" : "" };
 }
 
-const one = async (env, sql, ...args) => (await env.DB.prepare(sql).bind(...args).first()) || {};
-
 // 비율(%)은 분모가 20 미만이면 계산하지 않는다(null). 적은 수로 좋아졌다·나빠졌다를 판단하지 않기 위해서다
 const MIN_DENOM = 20;
 const rate = (num, den) => (den >= MIN_DENOM ? Math.round((num / den) * 1000) / 10 : null);
 
 /** 퍼널·코호트·출처·이탈 지표. 모두 '끝난 기간'만 센다: 오늘(진행 중인 날)은 넣지 않고, 코호트는 관찰 기간이 지난 신청일만 쓴다.
  *  읽기 전용 조회를 한 묶음(batch)으로 보낸다. 날짜는 KST, D-n 은 n일 전 */
-async function growthMetrics(env, now) {
+export async function growthMetrics(env, now) {
   const dk = (d) => kstNowStr(new Date(now.getTime() - d * 864e5)).slice(0, 10);
   const iso = (d) => new Date(now.getTime() - d * 864e5).toISOString();
   const nowIso = now.toISOString(), q = (sql, ...a) => env.DB.prepare(sql).bind(...a);
@@ -64,10 +62,10 @@ async function growthMetrics(env, now) {
     // 9 이탈: 체험 중 / 확인 후 3일 넘게 메일 0통 / 최근 7일 만료
     q(`SELECT COALESCE(SUM(paid_until > ?1 AND NOT hp),0) AS trials_active,
         COALESCE(SUM(paid_until > ?1 AND NOT hp AND cat < ?2),0) AS trial_3d,
-        COALESCE(SUM(paid_until > ?1 AND NOT hp AND cat < ?2 AND last_sent IS NULL),0) AS trial_silent,
+        COALESCE(SUM(paid_until > ?1 AND NOT hp AND cat < ?2 AND last_sent IS NULL AND day_sent IS NULL),0) AS trial_silent,
         COALESCE(SUM(paid_until BETWEEN ?3 AND ?1 AND NOT hp),0) AS expired_unpaid,
         COALESCE(SUM(paid_until BETWEEN ?3 AND ?1 AND hp),0) AS paid_expired
-      FROM (SELECT paid_until, last_sent, COALESCE(confirmed_at, created_at) AS cat, EXISTS(SELECT 1 FROM orders o WHERE o.sub_id=subs.id AND o.status='paid') AS hp FROM subs WHERE confirmed=1)`, nowIso, iso(3), iso(7)),
+      FROM (SELECT paid_until, last_sent, day_sent, COALESCE(confirmed_at, created_at) AS cat, EXISTS(SELECT 1 FROM orders o WHERE o.sub_id=subs.id AND o.status='paid') AS hp FROM subs WHERE confirmed=1)`, nowIso, iso(3), iso(7)),
     // 10 수신 중단 (단계별 7일, 사유별 28일)
     q("SELECT prop, val, SUM(day >= ?1) AS d7, COUNT(*) AS d28 FROM events WHERE name='unsubscribed' AND day >= ?2 GROUP BY prop, val", dk(7), dk(28)),
     // 11·12 결제 이벤트와 결제 주문 대조 (추적 시작 이후, 최근 30일)
@@ -118,35 +116,41 @@ async function growthMetrics(env, now) {
   };
 }
 
-/** 지난 24시간 수치를 모아 daily 테이블에 저장하고 운영자에게 메일로 보낸다 */
-export async function dailyReport(env, origin, now = new Date()) {
+/** 지난 24시간 수치를 모아 daily 테이블에 저장하고 운영자에게 메일로 보낸다. opts.notes: 이상 신호에 덧붙일 문장.
+ *  조회는 두 묶음(batch)으로 보낸다: 실행당 D1 질의 한도에서 저장·메일 기록까지 4번만 쓴다 (src/morning.js) */
+export async function dailyReport(env, origin, now = new Date(), opts = {}) {
   const since = new Date(now.getTime() - 864e5), sinceIso = since.toISOString(), nowIso = now.toISOString();
   const day = kstNowStr(now).slice(0, 10);
-  const [bidsNew, bidsActive, lastSync, subsNew, subsConfirmed, subsActive, subsPaying, expiring, paid, paid30, refunded, mailOk, mailErr, errs] = await Promise.all([
-    one(env, "SELECT COUNT(*) AS n FROM bids WHERE first_seen >= ?", kstNowStr(since)),
-    one(env, "SELECT COUNT(*) AS n FROM bids WHERE (clse_dt = '' OR clse_dt >= ?) AND ntce_kind <> '취소공고'", kstNowStr(now)),
-    one(env, "SELECT v FROM meta WHERE k='last_sync'"),
-    one(env, "SELECT COUNT(*) AS n FROM subs WHERE created_at >= ?", sinceIso),
-    one(env, "SELECT COUNT(*) AS n FROM subs WHERE confirmed=1"),
-    one(env, "SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until > ?", nowIso),
-    one(env, "SELECT COUNT(DISTINCT s.id) AS n FROM subs s JOIN orders o ON o.sub_id = s.id AND o.status='paid' WHERE s.paid_until > ?", nowIso),
-    one(env, "SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until BETWEEN ? AND ?", nowIso, new Date(now.getTime() + 3 * 864e5).toISOString()),
-    one(env, "SELECT COUNT(*) AS n, COALESCE(SUM(price),0) AS won FROM orders WHERE status='paid' AND paid_at >= ?", sinceIso),
-    one(env, "SELECT COUNT(*) AS n, COALESCE(SUM(price),0) AS won FROM orders WHERE status='paid' AND paid_at >= ?", new Date(now.getTime() - 30 * 864e5).toISOString()),
-    one(env, "SELECT COUNT(*) AS n FROM orders WHERE status='refunded' AND created_at >= ?", new Date(now.getTime() - 30 * 864e5).toISOString()),
-    one(env, "SELECT COUNT(*) AS n FROM outbox WHERE created_at >= ? AND status IN ('sent','mock')", sinceIso),
-    one(env, "SELECT COUNT(*) AS n FROM outbox WHERE created_at >= ? AND status LIKE 'error%'", sinceIso),
-    one(env, "SELECT COUNT(*) AS n FROM logs WHERE level='error' AND at >= ?", sinceIso),
+  const q = (sql, ...args) => env.DB.prepare(sql).bind(...args), ago30 = new Date(now.getTime() - 30 * 864e5).toISOString();
+  const res = await env.DB.batch([
+    q(`SELECT COUNT(*) AS n FROM bids WHERE first_seen >= ? AND ${NOT_PRACTICE}`, kstNowStr(since)),
+    q(`SELECT COUNT(*) AS n FROM bids WHERE (clse_dt = '' OR clse_dt >= ?) AND ntce_kind <> '취소공고' AND ${NOT_PRACTICE}`, kstNowStr(now)),
+    q("SELECT v FROM meta WHERE k='last_sync'"),
+    q("SELECT COUNT(*) AS n FROM subs WHERE created_at >= ?", sinceIso),
+    q("SELECT COUNT(*) AS n FROM subs WHERE confirmed=1"),
+    q("SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until > ?", nowIso),
+    q("SELECT COUNT(DISTINCT s.id) AS n FROM subs s JOIN orders o ON o.sub_id = s.id AND o.status='paid' WHERE s.paid_until > ?", nowIso),
+    q("SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until BETWEEN ? AND ?", nowIso, new Date(now.getTime() + 3 * 864e5).toISOString()),
+    q("SELECT COUNT(*) AS n, COALESCE(SUM(price),0) AS won FROM orders WHERE status='paid' AND paid_at >= ?", sinceIso),
+    q("SELECT COUNT(*) AS n, COALESCE(SUM(price),0) AS won FROM orders WHERE status='paid' AND paid_at >= ?", new Date(now.getTime() - 30 * 864e5).toISOString()),
+    q("SELECT COUNT(*) AS n FROM orders WHERE status='refunded' AND created_at >= ?", new Date(now.getTime() - 30 * 864e5).toISOString()),
+    q("SELECT COUNT(*) AS n FROM outbox WHERE created_at >= ? AND status IN ('sent','mock')", sinceIso),
+    q("SELECT COUNT(*) AS n FROM outbox WHERE created_at >= ? AND status LIKE 'error%'", sinceIso),
+    q("SELECT COUNT(*) AS n FROM logs WHERE level='error' AND at >= ?", sinceIso),
+    q("SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE '[입찰알리미] 이메일 확인 ·%' AND created_at >= ?", sinceIso),
+    q("SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until > ?1 AND paused_until > ?1", nowIso),
+    // [WS4] PC 에이전트 상태: jobs.checkAgentHealth 가 남긴 meta 'agent_health' 를 보여 주기만 한다
+    q("SELECT v FROM meta WHERE k='agent_health'"),
+    q("SELECT area, msg, COUNT(*) AS n FROM logs WHERE level='error' AND at >= ? GROUP BY area, msg ORDER BY n DESC LIMIT 5", sinceIso),
+    q("SELECT q, n, hits FROM searches WHERE day >= ? ORDER BY n DESC LIMIT 10", kstNowStr(since).slice(0, 10)),
+    q("SELECT msg, COUNT(*) AS n FROM logs WHERE area='unsub' AND at >= ? GROUP BY msg ORDER BY n DESC LIMIT 10", ago30),
   ]);
-  const { results: topErr } = await env.DB.prepare("SELECT area, msg, COUNT(*) AS n FROM logs WHERE level='error' AND at >= ? GROUP BY area, msg ORDER BY n DESC LIMIT 5").bind(sinceIso).all();
-  const { results: topQ } = await env.DB.prepare("SELECT q, n, hits FROM searches WHERE day >= ? ORDER BY n DESC LIMIT 10").bind(kstNowStr(since).slice(0, 10)).all();
-  const { results: unsubWhy } = await env.DB.prepare("SELECT msg, COUNT(*) AS n FROM logs WHERE area='unsub' AND at >= ? GROUP BY msg ORDER BY n DESC LIMIT 10").bind(new Date(now.getTime() - 30 * 864e5).toISOString()).all();
-  const confirmMails = await one(env, "SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE '[입찰알리미] 이메일 확인 ·%' AND created_at >= ?", sinceIso);
-  const paused = await one(env, "SELECT COUNT(*) AS n FROM subs WHERE confirmed=1 AND paid_until > ?1 AND paused_until > ?1", nowIso);
+  const rows = res.map((r) => r.results || []);
+  const [bidsNew, bidsActive, lastSync, subsNew, subsConfirmed, subsActive, subsPaying, expiring, paid, paid30, refunded, mailOk, mailErr, errs, confirmMails, paused, health] = rows.map((r) => r[0] || {});
+  const [topErr, topQ, unsubWhy] = rows.slice(17);
   const syncAgeMin = lastSync.v ? Math.round((now - new Date(lastSync.v)) / 60e3) : null;
-  // [WS4] PC 에이전트 상태: jobs.checkAgentHealth 가 남긴 meta 'agent_health' 를 보여 주기만 한다
   let agent = null;
-  try { const v = (await one(env, "SELECT v FROM meta WHERE k='agent_health'")).v; agent = v ? JSON.parse(v) : null; } catch {}
+  try { const v = health.v; agent = v ? JSON.parse(v) : null; } catch {}
   const m = {
     day, bids_new: bidsNew.n || 0, bids_active: bidsActive.n || 0, sync_age_min: syncAgeMin,
     subs_new: subsNew.n || 0, subs_confirmed: subsConfirmed.n || 0, subs_active: subsActive.n || 0, subs_paying: subsPaying.n || 0, subs_expiring_3d: expiring.n || 0,
@@ -159,7 +163,7 @@ export async function dailyReport(env, origin, now = new Date()) {
   let gm = null;
   try { gm = await growthMetrics(env, now); Object.assign(m, gm); } catch (e) { await logEvent(env, "warn", "report", e); }
   // 사람이 봐야 할 이상 신호
-  const alerts = [];
+  const alerts = [...(opts.notes || [])];
   if (gm && !gm.track_check.ok) alerts.push(`결제 이벤트 ${gm.track_check.paid_events}건 ≠ 결제 주문 ${gm.track_check.paid_orders}건 (집계 오류 가능)`);
   if (syncAgeMin == null || syncAgeMin > 180) alerts.push(`공고 수집이 ${syncAgeMin == null ? "한 번도 안 됨" : `${syncAgeMin}분째 멈춤`}`);
   if (m.bids_new === 0) alerts.push("지난 24시간 새 공고 0건 (수집 오류 가능)");
@@ -169,9 +173,10 @@ export async function dailyReport(env, origin, now = new Date()) {
   if (bizInfo(env).placeholder) alerts.push("사업자 정보(BIZ_INFO) 미입력: 결제가 막혀 있음");
   // 운영 DB 크기: 무료 한도(500MB)의 70% 를 넘으면 알린다. 넘기 전에 보관 기간(설정 retain_days)을 줄이거나 요금제를 바꿔야 한다
   try {
-    const u = dbUsage((await env.DB.prepare("SELECT 1").run())?.meta?.size_after);
+    const u = dbUsage(res[0]?.meta?.size_after);
     if (u) { m.db_mb = u.mb; m.db_pct = u.pct; if (u.level) alerts.push(`운영 DB 크기 ${u.mb}MB: 무료 요금제 한도 500MB 의 ${u.pct}% (/admin/settings 의 마감 공고 보관 기간 확인)`); }
   } catch {}
+  if (agent && agent.state === "old" && agent.queued > 0) alerts.push(`PC 에이전트의 코드 해시가 달라 작업을 받지 못함 (기다리는 작업 ${agent.queued}개, PC 에서 update.ps1 실행)`);
   if (agent && agent.state === "down" && agent.queued > 0) alerts.push(`PC 에이전트 ${agent.age_min}분째 연결 없음 (기다리는 작업 ${agent.queued}개)`);
   m.alerts = alerts;
   await env.DB.prepare("INSERT INTO daily (day,json,created_at) VALUES (?1,?2,?3) ON CONFLICT(day) DO UPDATE SET json=?2, created_at=?3")
@@ -202,7 +207,7 @@ export async function dailyReport(env, origin, now = new Date()) {
       ${growthRows}
       ${row("새 공고 / 진행 중", `${w(m.bids_new)}건 / ${w(m.bids_active)}건`)}
       ${row("메일 발송 성공 / 실패", `${m.mail_ok} / ${m.mail_err}`)}
-      ${row("PC 에이전트", !agent ? "기록 없음" : `${esc({ ok: "정상", late: "늦음", down: "끊김", none: "연결된 적 없음" }[agent.state] || agent.state)}${agent.age_min != null ? ` · ${agent.age_min}분 전` : ""} · 대기 ${w(agent.queued || 0)} · 실행 ${w(agent.running || 0)}`)}
+      ${row("PC 에이전트", !agent ? "기록 없음" : `${esc({ ok: "정상", late: "늦음", down: "끊김", old: "업데이트 필요", none: "연결된 적 없음" }[agent.state] || agent.state)}${agent.age_min != null ? ` · ${agent.age_min}분 전` : ""} · 대기 ${w(agent.queued || 0)} · 실행 ${w(agent.running || 0)}`)}
     </table>
     ${topQ.length ? `<h3 style="margin:18px 0 4px;font-size:15px;color:#16324f">많이 찾은 검색어</h3><p style="font-size:14px;margin:0">${topQ.map((x) => `${esc(x.q)} (${x.n}회${x.hits === 0 ? ", 결과 없음" : ""})`).join(" · ")}</p>` : ""}
     ${topErr.length ? `<h3 style="margin:18px 0 4px;font-size:15px;color:#c0392b">오류</h3><p style="font-size:13px;margin:0">${topErr.map((x) => `[${esc(x.area)}] ${esc(x.msg.slice(0, 160))} × ${x.n}`).join("<br>")}</p>` : ""}`,

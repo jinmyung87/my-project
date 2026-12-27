@@ -37,6 +37,24 @@ test("반복기: 처리기가 죽으면 complete 없이 fail 만 보낸다", asy
   } finally { await h.close(); }
 });
 
+test("반복기: 실패 보고에 그때까지 쓴 AI 비용을 싣는다 (처리기 오류, complete 보고 실패)", async () => {
+  const h = await setup({ handlers: {
+    compute_stats: async () => { throw Object.assign(new JobError("AI 를 부른 뒤 실패"), { cost_usd: 0.25 }); },
+    fetch_attachments: async () => ({ result: { ok: 1 }, cost_usd: 0.5 }),
+  } });
+  try {
+    h.fw.addJob("compute_stats", { yms: ["2026-11"] });
+    await runOne(h.agent);
+    assert.deepEqual(h.fw.failed[0].body, { error: "AI 를 부른 뒤 실패", retryable: false, cost_usd: 0.25 });
+    const real = h.agent.api.complete;
+    h.agent.api.complete = async () => { throw new Error("연결 끊김"); };
+    h.fw.addJob("fetch_attachments", { bid_id: "R26BK0001-000" });
+    await runOne(h.agent);
+    h.agent.api.complete = real;
+    assert.equal(h.fw.failed[1].body.cost_usd, 0.5);
+  } finally { await h.close(); }
+});
+
 test("반복기: 하트비트가 cancel 을 주면 멈추고 아무것도 보내지 않는다", async () => {
   let aborted = false;
   const h = await setup({ heartbeatMs: 20, handlers: { compute_stats: (ctx) => new Promise((resolve) => {

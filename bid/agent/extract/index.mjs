@@ -96,14 +96,15 @@ async function extractZip(buf, { name, sno, dir, depth, zipBudget, ...opts }) {
   try { z = readZip(buf); }
   catch (err) { return { status: err instanceof ZipError && err.code === "encrypted" ? "encrypted" : "failed", error: err instanceof ZipError ? `failed: ${err.code}` : String(err.message), parts: [] }; }
   const parts = [];
-  let k = 0;
+  let k = 0, odd = 0;
   const files = z.entries.filter((x) => !x.isDir).sort((a, b) => priority(a.name) - priority(b.name));
   for (const ent of files) {
     k++;
     if (safeEntryName(ent.name) == null) { parts.push({ name: `${name} › (위험한 경로)`, status: "blocked", text: "", chars: 0, error: "zip slip: 압축 밖을 가리키는 경로" }); continue; }
     const inner = ent.name.split(/[\\/]/).pop();
     const iext = extOf(inner);
-    if (!["hwp", "hwpx", "pdf", "docx", "xlsx", "zip", "txt"].includes(iext)) continue;
+    // 읽을 줄 모르는 형식도 남긴다 (요약 화면의 '읽지 못한 파일'에 나온다). 사진·도면이 수백 장일 수 있어 묶음마다 20개까지만
+    if (!["hwp", "hwpx", "pdf", "docx", "xlsx", "zip", "txt"].includes(iext)) { if (++odd <= 20) parts.push({ name: `${name} › ${inner}`, status: "format", text: "", chars: 0, error: "읽을 수 없는 파일 형식" }); continue; }
     // 전체 한도: 이 항목의 풀린 크기를 먼저 빼 보고, 넘으면 더 풀지 않는다 (ZipError 'total')
     if (budget.entriesLeft <= 0 || !(Number(ent.usize) <= budget.bytesLeft)) {
       const err = new ZipError("total", "첨부 전체를 풀었을 때 크기·항목 수 한도를 넘어 나머지는 풀지 않았습니다");
@@ -120,7 +121,7 @@ async function extractZip(buf, { name, sno, dir, depth, zipBudget, ...opts }) {
     if (mg.type === "zip") {
       if (depth >= 1) { parts.push({ name: `${name} › ${inner}`, status: "failed", text: "", chars: 0, error: "ZIP 안의 ZIP 은 한 번까지만 풉니다" }); continue; }
       const sub = await extractZip(data, { name: `${name} › ${inner}`, sno: `${sno}-${k}`, dir, depth: depth + 1, zipBudget: budget, ...opts });
-      parts.push(...sub.parts);
+      parts.push(...(sub.parts.length ? sub.parts : [{ name: `${name} › ${inner}`, status: sub.status, text: "", chars: 0, error: sub.error }]));
       continue;
     }
     const local = join(dir, `${sno}-${k}.${mg.type}`);

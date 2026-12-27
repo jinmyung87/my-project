@@ -6,6 +6,8 @@ import { join, dirname } from "node:path";
 export class JobError extends Error {
   constructor(msg, { retryable = false, code = "" } = {}) { super(msg); this.retryable = retryable; this.code = code; }
 }
+/** 오류에 그때까지 쓴 AI 비용을 적어 둔다 (runner 가 fail 보고에 싣는다) */
+export const withCost = (e, usd) => { const c = Number(usd) || 0; if (c > 0) e.cost_usd = c; return e; };
 /** 사용자가 취소함 (하트비트 cancel 또는 proposal 409) */
 export class CancelError extends Error { constructor(msg = "취소되었습니다") { super(msg); this.code = "canceled"; } }
 
@@ -42,6 +44,7 @@ export function store(dataDir) {
     attDir: (bid) => join(dataDir, "att", safe(bid)),
     manifest: (bid) => join(dataDir, "att", safe(bid), "manifest.json"),
     rfp: (bid) => join(dataDir, "txt", safe(bid), "rfp.md"),
+    notes: (bid) => join(dataDir, "txt", safe(bid), "rfp.json"), // rfp.md 에 든 것과 못 든 것 (jobs/attachments.mjs 의 notesOf)
     propDir: (pid) => join(dataDir, "proposals", safe(pid)),
     inbox: () => join(dataDir, "inbox"),
     mirror: () => join(dataDir, "mirror.sqlite"),

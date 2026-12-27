@@ -1,9 +1,13 @@
+import { REGIONS, REGION_MAP, MERGED_SIDO, GWANGJU_GU, shortRegion, sidosOf } from "./collect/region.js";
+// 키워드 규칙("청소"는 "청소년"에 맞지 않는다)은 src/collect/keyword.js 한 곳에 있다. 화면·메일은 여기서 가져다 쓴다
+export { kwHas, kwCol, kwExcept } from "./collect/keyword.js";
+
 export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function won(n) {
   if (!n) return "-";
-  if (n >= 1e8) return `${(n / 1e8).toFixed(n % 1e8 ? 2 : 0).replace(/\.?0+$/, "")}억원`;
+  if (n >= 1e8) return `${(n / 1e8).toFixed(2).replace(/\.?0+$/, "")}억원`;
   if (n >= 1e4) return `${Math.round(n / 1e4).toLocaleString("ko-KR")}만원`;
   return `${n.toLocaleString("ko-KR")}원`;
 }
@@ -23,22 +27,38 @@ export function dday(clse, now = new Date()) {
 }
 
 export const KIND_LIST = ["물품", "용역", "공사"];
-export const REGIONS = ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"];
+// 지역 규칙은 src/collect/region.js 한 곳에 있다 (PC 에이전트와 같은 규칙). 화면·메일은 여기서 가져다 쓴다
+export { REGIONS, shortRegion, sidosOf };
+// bids.regions(참가가능지역 원문을 쉼표로 이은 글자)에서 '이 시·도 업체가 참가할 수 있는 공고'를 고르는 SQL 조건.
+// matches() 의 지역 판정(sidosOf)과 같은 결과를 낸다. 글자 가운데가 아니라 칸의 첫머리만 본다:
+//   "경기도 광주시" 는 광주가 아니고, "부산광역시 해운대구" 는 대구가 아니다.
+// 넣는 값이 모두 이 파일의 고정 글자라 바인딩 없이 쓴다 (LIKE 글자는 D1 한도 50바이트 안이다)
+const REG = "(',' || REPLACE(regions, ', ', ',') || ',')";
+const at = (head, expr = REG) => `${expr} LIKE '%,${head}%'`;
+export const ANY_REGION = "(regions = '' OR regions LIKE '%전국%')";
+export function regionWhere(short) {
+  if (!REGIONS.includes(short)) return "0";
+  const heads = [short, ...REGION_MAP.filter(([p, s]) => s === short && !p.startsWith(short)).map(([p]) => p)];
+  let own;
+  if (short === "광주") own = [at("광주"), ...GWANGJU_GU.map((g) => at(`${MERGED_SIDO} ${g}`)), at(`${MERGED_SIDO},`)];
+  else if (short === "전남") {
+    // 합쳐진 시·도 가운데 광주의 구만 지우고 '전남'으로 시작하는 칸을 찾는다 (전남 시·군과 '전체'가 남는다)
+    const rest = GWANGJU_GU.reduce((e, g) => `REPLACE(${e}, ',${MERGED_SIDO} ${g}', ',')`, REG);
+    own = heads.map((h) => at(h, rest));
+  } else own = heads.map((h) => at(h));
+  return `(${ANY_REGION} OR ${own.join(" OR ")})`;
+}
 
-// 시/도 이름 정규화: "부산광역시 해운대구"·"부산" → "부산", "충청남도" → "충남"
-const REGION_MAP = [
-  ["충청북", "충북"], ["충청남", "충남"], ["전라북", "전북"], ["전북특별", "전북"], ["전라남", "전남"],
-  ["경상북", "경북"], ["경상남", "경남"], ["강원", "강원"], ["제주", "제주"], ["세종", "세종"],
-];
-export function shortRegion(r) {
-  const first = String(r || "").trim().split(/\s+/)[0];
-  for (const [p, s] of REGION_MAP) if (first.startsWith(p)) return s;
-  return first.slice(0, 2);
-}
-// 약칭 → 원문(regions 컬럼)에서 찾을 문자열 목록. 예: "충남" → ["충남", "충청남"]
-export function regionNeedles(short) {
-  return [short, ...REGION_MAP.filter(([p, s]) => s === short && !p.startsWith(short)).map(([p]) => p)];
-}
+// 가상입찰(연습용) 공고: 나라장터가 입찰 연습을 위해 올리는 공고로, 실제 계약이 없다. 공고명에 '가상입찰' 이 들어 있다.
+// 목록·건수·고정 주소·sitemap·메일에서 모두 뺀다 (상세 페이지는 연습용이라고 밝히고 색인만 막는다).
+// 판정은 이 두 줄이 전부다: isPractice()(JS)와 NOT_PRACTICE(SQL)는 같은 결과를 내야 한다 (둘 다 공고명에서 빈칸만 지우고 본다)
+export const isPractice = (b) => String((typeof b === "string" ? b : b?.name) ?? "").replace(/ /g, "").includes("가상입찰");
+export const NOT_PRACTICE = "REPLACE(name, ' ', '') NOT LIKE '%가상입찰%'";
+
+// 정정공고가 나오면 이전 차수는 숨긴다 (같은 공고번호에 더 큰 차수가 있으면 제외). t = 공고 표의 이름(별칭)
+// 끝의 n.ord > '000' 은 부분 인덱스 idx_bids_reord(두 번째 차수부터만 담는다. migrations/0009_reads.sql)를 타게 하는 조건이다.
+// 첫 차수는 '000' 이라 결과는 같고, 공고 한 건을 확인할 때마다 읽는 행이 2개에서 1개로 준다
+export const latestOf = (t) => `NOT EXISTS (SELECT 1 FROM bids n WHERE n.no = ${t}.no AND n.ord > ${t}.ord AND n.ord > '000')`;
 
 export function randomId(bytes = 16) {
   return [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");

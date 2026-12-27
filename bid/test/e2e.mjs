@@ -10,7 +10,7 @@ const PERSIST = process.env.PERSIST ? ` --persist-to "${process.env.PERSIST}"` :
 let passed = 0;
 const ok = (c, m) => { if (!c) { console.error("FAIL:", m); if (!process.env.KEEP) process.exit(1); process.exitCode = 1; return; } passed++; console.log("ok -", m); };
 // wrangler CLI 가 로컬 DB 에 붙다가 가끔 실패하거나 멈춘다(실행 전 단계의 "fetch failed" 등). 그때는 잠깐 쉬고 두 번까지 다시 시도한다
-const sqlOnce = (q) => JSON.parse(execSync(`npx wrangler d1 execute bid-alert --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
+const sqlOnce = (q) => JSON.parse(execSync(`node node_modules/wrangler/bin/wrangler.js d1 execute bid-alert --local --json${PERSIST} --command "${q.replace(/"/g, '\\"')}"`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 90000 }))[0].results;
 const sql = (q) => { for (let i = 0; ; i++) { try { return sqlOnce(q); } catch (e) { if (i >= 2) throw e; console.log("retry sql:", String(e.stdout || e.message).replace(/\s+/g, " ").slice(0, 80)); execSync("node -e \"setTimeout(()=>{},3000)\""); } } };
 // 방문 집계는 봇(기본 node UA 포함)을 사람과 따로 세므로, 검사 요청은 브라우저 UA 로 보낸다
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) e2e";
@@ -20,7 +20,9 @@ const evN = (name, extra = "") => sql(`SELECT COUNT(*) AS n FROM events WHERE na
 const page = async (p) => (await get(p)).text();
 const post = (p, body, headers = {}) => get(p, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const form = (p, o = {}) => get(p, { method: "POST", body: new URLSearchParams(o) });
-const cron = async (c) => { await fetch(`${BASE}/__scheduled?cron=${encodeURIComponent(c)}`); await new Promise((r) => setTimeout(r, 1500)); };
+const cron1 = async (c) => { await fetch(`${BASE}/__scheduled?cron=${encodeURIComponent(c)}`); await new Promise((r) => setTimeout(r, 1500)); };
+// 아침 일은 실행 하나의 몫이 차면 5분 뒤 실행이 이어받는다 (src/morning.js). 손으로 부르는 식 뒤에 배포된 식을 한 번 더 부른다 (다 끝났으면 아무 일도 하지 않는다)
+const cron = async (c) => { await cron1(c); if (c === "0 22 * * *") await cron1("*/5 22 * * *"); };
 const fb = (o) => form("/api/payapp/feedback", o);
 const bids = (html) => (html.match(/class="bid"/g) || []).length;
 const days = (iso) => Math.round((new Date(iso) - Date.now()) / 864e5);
@@ -284,7 +286,7 @@ ok((await get(`/confirm/${sub.id}`)).headers.get("location").endsWith(`/manage/$
 h = await page(`/manage/${sub.id}`);
 ok(h.includes("무료 체험 중") && days(paidUntil(sub.id)) === 7, "confirm starts 7-day trial");
 ok(!h.includes("알림이 시작되었습니다") && h.indexOf('id="subform"') < h.indexOf('id="now"') && !h.includes("지금까지 메일로 보낸 공고"), "plain manage page: no welcome banner, form first, no sent count yet");
-ok(h.includes("아직 보낸 메일 없음 · 조건에 맞는 새 공고가 올라오면 그다음 아침 7시에 보내드립니다") && h.includes("<h2>이용 기간 연장</h2>") && h.includes("30일 연장 · 9,900원 결제"), "manage page: last-mail line, extend wording while a period exists");
+ok(h.includes("아직 보낸 메일 없음 · ") && h.includes("조건에 맞는 새 공고가 올라오면 그다음 아침 7시에 보내드립니다") && h.includes("<h2>이용 기간 연장</h2>") && h.includes("30일 연장 · 9,900원 결제"), "manage page: last-mail line, extend wording while a period exists");
 ok(!h.includes("undefined") && h.includes('id="phone" name="phone"') && h.includes('class="bid-head"') && bids(h) === 1, "manage page lists matching bids with header row");
 ok((await get(`/manage/${sub.id}`)).headers.get("cache-control").includes("no-store"), "manage page is not cached");
 ok(strictCsp(await get(`/manage/${sub.id}`)) && strictCsp(await get(`/unsubscribe/${sub.id}`)) && inlineJs(h) === 0 && h.includes(`data-action="/api/sub/${sub.id}" data-new="0"`) && h.includes(`id="pay" data-sub="${sub.id}"`) && h.includes('<script src="/app.js" defer></script>') && appJs.includes("pay.dataset.sub") && appJs.includes('fetch("/api/order"') && appJs.includes("/^01\\d{8,9}$/"), "manage page: strict CSP, no inline script, save form and pay button wired through /app.js");
@@ -304,14 +306,14 @@ const sentN = sql("SELECT sent_bids FROM subs")[0].sent_bids;
 ok((await page(`/manage/${sub.id}`)).includes(`마지막 메일 ${new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 10)}`), "manage page shows the date of the last mail");
 ok(sentN >= 1 && sentN === (digest[0].html.match(/\/bid\//g) || []).length && (await page(`/manage/${sub.id}`)).includes(`지금까지 메일로 보낸 공고 ${sentN}건`), "sent bid counter equals the bids delivered (not counted again on the second run) and shows on manage page");
 
-// 5-1) 잠시 멈추기: 아침 메일만 쉬고 이용 기간은 그대로
+// 5-1) 잠시 멈추기: 알림 메일(아침·낮)을 쉬고 이용 기간은 그대로
 const beforePause = paidUntil(sub.id);
 h = await page(`/unsubscribe/${sub.id}`);
 ok(h.includes(`action="/pause/${sub.id}"`) && h.includes('name="why" value="nomatch"') && h.includes('id="unsub"') && h.includes("이용 기간은 그대로 지나가며 늘어나지 않습니다"), "unsubscribe page offers pause and an optional reason, delete button kept");
 ok((await form(`/pause/${sub.id}`, {}, )).status === 303 && (await get(`/pause/${sub.id}`, { method: "POST", headers: { origin: "https://evil.example" } })).status === 403, "pause redirects; cross-site pause rejected");
 ok(days(sql("SELECT paused_until FROM subs")[0].paused_until) === 30 && paidUntil(sub.id) === beforePause, "pause sets paused_until and leaves paid time unchanged");
 h = await page(`/manage/${sub.id}`);
-ok(h.includes("아침 메일을 잠시 멈춘 상태입니다") && h.includes(`action="/resume/${sub.id}"`) && !h.includes(`action="/pause/${sub.id}"`) && !(await page(`/unsubscribe/${sub.id}`)).includes(`action="/pause/${sub.id}"`), "paused state shown with a resume button");
+ok(h.includes("알림 메일을 잠시 멈춘 상태입니다") && h.includes(`action="/resume/${sub.id}"`) && !h.includes(`action="/pause/${sub.id}"`) && !(await page(`/unsubscribe/${sub.id}`)).includes(`action="/pause/${sub.id}"`), "paused state shown with a resume button");
 sql("UPDATE subs SET last_sent=NULL");
 await cron("0 22 * * *");
 ok(sql("SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE '%CCTV%'")[0].n === 1 && sql("SELECT sent_bids FROM subs")[0].sent_bids === sentN, "paused subscriber gets no digest");
@@ -517,6 +519,7 @@ ok(sql("SELECT COUNT(*) AS n FROM logs WHERE level='error'")[0].n === 0, "no err
   const bigForm = await get(`/unsubscribe/${"0".repeat(32)}`, { method: "POST", body: new URLSearchParams({ why: "x".repeat(6000) }) });
   ok(chunked.status === 413 && bigForm.status === 413 && sql("SELECT COUNT(*) AS n FROM subs WHERE email='big2@example.com'")[0].n === 0, "body cap also applies to chunked requests without content-length and to form posts");
   // 하루 총량: 확인 메일 60통이 이미 나갔다면 새 신청을 받지 않는다 (로그는 남기지 않음)
+  sql("DELETE FROM rl"); // 앞 신청들이 같은 10분 안에 몰리면 IP당 횟수 제한(429)이 먼저 걸린다
   const nowIso = new Date().toISOString();
   sql(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<60) INSERT INTO outbox (to_email,subject,html,status,created_at) SELECT 'cap'||i||'@example.com','[입찰알리미] 이메일 확인 · 버튼을 눌러야 알림이 시작됩니다','','mock','${nowIso}' FROM c`);
   const capped = await post("/api/subscribe", { email: "late@example.com", keywords: "청소" });
